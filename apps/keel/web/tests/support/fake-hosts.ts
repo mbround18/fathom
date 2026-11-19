@@ -17,9 +17,20 @@
  *   outside Keel. `reportOutside(name)` and `approveBaseline(name)` set and clear the flag as the
  *   server does, pushing `HostChangedOutside` (058 A2).
  */
-import type { Cmd, Event, HostDetail, HostInfo, OutsideRunInfo } from '../../src/protocol/wire'
+import type {
+  Cmd,
+  Event,
+  HostDetail,
+  HostInfo,
+  JoinBatchProblem,
+  JoinRequestInfo,
+  JoinRowProblem,
+  OutsideRunInfo,
+  PreapprovedName,
+  PreapprovedTokenInfo,
+} from '../../src/protocol/wire'
 import type { FakeBackend } from './fake-backend'
-import { HOST_068, HOST_070 } from './defaults'
+import { HOST_068, HOST_070, JOIN_070 } from './defaults'
 import { NOW, WORKSPACE } from './fake-repos'
 
 const EXPIRES = '2026-10-27T12:15:00Z'
@@ -142,7 +153,7 @@ export class FakeHosts {
       ledger_head: null,
       certs: [],
       outside_runs: this.outside.get(host.id) ?? [],
-      preapproved_by: null,
+      preapproved_by: host.preapproved_by,
     }
   }
 
@@ -278,5 +289,335 @@ export class FakeHosts {
       default:
         return undefined
     }
+  }
+}
+
+// --- Spec 070: join requests, bulk accept and pre-approved tokens ------------------------------
+
+export const JOIN_FP = 'SHA256:q0nJ8m1h2pY9cX3s4dV6tW7uZ0aB1eF2gH3iJ4kL5mN'
+
+/** A pending join request from an ordinary token. */
+export function joinRequest(over: Partial<JoinRequestInfo> = {}): JoinRequestInfo {
+  return {
+    id: 'jr-1',
+    workspace: WORKSPACE,
+    fingerprint: JOIN_FP,
+    inventory_name: 'edge-01',
+    allowed_profiles: ['base', 'web'],
+    suggested_profiles: ['web'],
+    require_signed: true,
+    hostname: 'edge-01.lan',
+    os: 'Debian GNU/Linux 13 (trixie)',
+    arch: 'x86_64',
+    runner_version: '0.1.0',
+    source: '192.0.2.10',
+    state: 'pending',
+    reason: null,
+    comment: null,
+    jti: 'jti-1',
+    first_seen_at: '2026-11-17T09:00:00Z',
+    last_seen_at: '2026-11-17T09:30:00Z',
+    decided_by: null,
+    decided_at: null,
+    host: null,
+    ...JOIN_070,
+    ...over,
+  }
+}
+
+export function preName(over: Partial<PreapprovedName> = {}): PreapprovedName {
+  return {
+    name: 'web-1',
+    profiles: ['base'],
+    state: 'waiting',
+    claimed_at: null,
+    fingerprint: null,
+    source: null,
+    host: null,
+    dropped: [],
+    ...over,
+  }
+}
+
+/** The sentence the server's pre-approve preview summary carries (contracts/protocol.md). */
+export const RISK =
+  'Anyone holding this token can enrol a machine under a listed name before the real host does, and no one checks its key first.'
+
+type BatchRowWire = { request: string; inventory_name: string; profiles: string[] }
+
+type JoinPending =
+  | { kind: 'batch'; rows: BatchRowWire[]; skip_failing: boolean }
+  | { kind: 'preapprove'; hours: number; names: { name: string; profiles: string[] }[]; auto_converge: boolean }
+  | { kind: 'retire'; jti: string }
+
+/**
+ * The join side of the hosts fake (spec 070 T017 T028), answering as apps/keel/server does, on
+ * top of a `FakeHosts` whose host list it shares:
+ *
+ * - `ListJoinRequests` filters `requests` by state.
+ * - `PreviewJoinAcceptBatch` checks every row (`not_found`, `not_pending`, `name_taken`,
+ *   `name_repeated`, `profile_not_allowed`; 0 or more than 100 rows is `batch_too_large`). With a
+ *   problem and `skip_failing` false it answers `JoinBatchProblems`; otherwise a `Preview` with
+ *   `step_up`. Its `Confirm` needs step-up, re-checks (`decideBefore` decides a request in between,
+ *   as a racing single accept would), accepts the rest as hosts, pushes `JoinRequestDecided` for
+ *   each and answers `Confirmed` then `JoinBatchAccepted`, or `JoinBatchProblems` when a re-check
+ *   fails and `skip_failing` is false.
+ * - `SuggestJoinProfiles` answers from `suggestions`.
+ * - `PreviewJoinTokenPreapprove` refuses `bad_lifetime`, `batch_too_large`, `name_is_host`,
+ *   `name_repeated` and `preapproved_limit`, else previews with `step_up` and the risk sentence;
+ *   its `Confirm` answers `PreapprovedTokenSecret` once and pushes `PreapprovedTokenChanged`.
+ * - `ListPreapprovedTokens` leaves retired tokens out unless asked; `PreviewPreapprovedTokenRetire`
+ *   previews with `step_up` and its `Confirm` answers `PreapprovedTokens`.
+ */
+export class FakeJoin {
+  requests: JoinRequestInfo[] = []
+  tokens: PreapprovedTokenInfo[] = []
+  /** The repository's group suggestion per inventory name. */
+  suggestions: Record<string, string[]> = {}
+  /** Every pre-approved token minted, in order. */
+  readonly secrets: string[] = []
+  /** A request decided between a batch's preview and its confirm. */
+  decideBefore: string | null = null
+  private readonly pending = new Map<string, JoinPending>()
+  private seq = 0
+  private readonly backend: FakeBackend
+  private readonly hosts: FakeHosts
+
+  constructor(backend: FakeBackend, hosts: FakeHosts) {
+    this.backend = backend
+    this.hosts = hosts
+    for (const type of [
+      'ListJoinRequests',
+      'PreviewJoinAcceptBatch',
+      'SuggestJoinProfiles',
+      'PreviewJoinTokenPreapprove',
+      'ListPreapprovedTokens',
+      'PreviewPreapprovedTokenRetire',
+    ] as const) {
+      backend.on(type, (cmd) => this.respond(cmd))
+    }
+    backend.chain('Confirm', (cmd) => this.respond(cmd))
+  }
+
+  /** A token for `web-1` (claimed, with a dropped profile) and `web-2` (waiting), by Ana. */
+  seedToken(over: Partial<PreapprovedTokenInfo> = {}): PreapprovedTokenInfo {
+    const token: PreapprovedTokenInfo = {
+      jti: 'pre-1',
+      workspace: WORKSPACE,
+      created_by: 'Ana',
+      created_at: '2026-11-19T08:00:00Z',
+      expires_at: '2099-01-01T00:00:00Z',
+      retired_at: null,
+      auto_converge: true,
+      state: 'active',
+      names: [
+        preName({
+          name: 'web-1',
+          profiles: ['base', 'web', 'db'],
+          state: 'claimed',
+          claimed_at: '2026-11-19T09:00:00Z',
+          fingerprint: 'SHA256:claimedweb1key000000000000000000000000000',
+          source: '192.0.2.21',
+          host: 'host-pre-1',
+          dropped: ['db'],
+        }),
+        preName({ name: 'web-2', profiles: ['base', 'web'] }),
+      ],
+      ...over,
+    }
+    this.tokens = [...this.tokens.filter((t) => t.jti !== token.jti), token]
+    return token
+  }
+
+  private problems(rows: BatchRowWire[]): JoinBatchProblem[] {
+    const taken = new Set(this.hosts.hosts.map((h) => h.inventory_name))
+    const count = new Map<string, number>()
+    for (const r of rows) count.set(r.inventory_name, (count.get(r.inventory_name) ?? 0) + 1)
+    const out: JoinBatchProblem[] = []
+    for (const r of rows) {
+      const req = this.requests.find((q) => q.id === r.request)
+      let problem: JoinRowProblem | null = null
+      if (!req) problem = 'not_found'
+      else if (req.state !== 'pending') problem = 'not_pending'
+      else if (taken.has(r.inventory_name)) problem = 'name_taken'
+      else if ((count.get(r.inventory_name) ?? 0) > 1) problem = 'name_repeated'
+      else if (r.profiles.some((p) => !req.allowed_profiles.includes(p))) problem = 'profile_not_allowed'
+      if (problem) out.push({ request: r.request, inventory_name: r.inventory_name, problem })
+    }
+    return out
+  }
+
+  private preview(action: string, summary: string, affected: string[], pending: JoinPending): Event[] {
+    const preview_id = `join-preview-${String(++this.seq)}`
+    this.pending.set(preview_id, pending)
+    return [{ type: 'Preview', data: { preview_id, action, summary, affected, step_up: true, expires_at: EXPIRES } }]
+  }
+
+  private refuse(code: string, message: string): Event[] {
+    return [{ type: 'OpError', data: { code, message } }]
+  }
+
+  private respond(cmd: Cmd): Event[] | undefined {
+    switch (cmd.type) {
+      case 'ListJoinRequests': {
+        const { state } = cmd.data
+        return [{ type: 'JoinRequests', data: { items: this.requests.filter((r) => state === null || r.state === state) } }]
+      }
+      case 'SuggestJoinProfiles':
+        return [
+          {
+            type: 'JoinProfileSuggestions',
+            data: {
+              suggestions: cmd.data.names
+                .filter((n) => this.suggestions[n] !== undefined)
+                .map((name) => ({ name, profiles: this.suggestions[name] ?? [] })),
+            },
+          },
+        ]
+      case 'PreviewJoinAcceptBatch': {
+        const { rows, skip_failing } = cmd.data
+        if (rows.length === 0 || rows.length > 100) return this.refuse('batch_too_large', 'A batch takes 1 to 100 requests.')
+        const problems = this.problems(rows)
+        if (problems.length > 0 && !skip_failing) return [{ type: 'JoinBatchProblems', data: { rows: problems } }]
+        const skipped = new Set(problems.map((p) => p.request))
+        const ok = rows.filter((r) => !skipped.has(r.request))
+        return this.preview(
+          'join_batch_accept',
+          `Accept ${String(ok.length)} hosts into Ops${skipped.size > 0 ? `, skipping ${String(skipped.size)}` : ''}.`,
+          [
+            ...ok.map((r) => `${r.inventory_name}: ${r.profiles.join(', ')}`),
+            ...problems.map((p) => `skip ${p.inventory_name}: ${p.problem}`),
+          ],
+          { kind: 'batch', rows, skip_failing },
+        )
+      }
+      case 'PreviewJoinTokenPreapprove': {
+        const { expires_in_hours, names } = cmd.data
+        if (expires_in_hours < 1 || expires_in_hours > 168) return this.refuse('bad_lifetime', 'A pre-approved token lasts 1 to 168 hours.')
+        if (names.length === 0 || names.length > 100) return this.refuse('batch_too_large', 'A pre-approved token names 1 to 100 hosts.')
+        const host = names.find((n) => this.hosts.hosts.some((h) => h.inventory_name === n.name))
+        if (host) return this.refuse('name_is_host', `${host.name} is already a host.`)
+        const seen = new Set<string>()
+        for (const n of names) {
+          if (seen.has(n.name)) return this.refuse('name_repeated', `${n.name} is listed twice.`)
+          seen.add(n.name)
+        }
+        if (this.tokens.filter((t) => t.state === 'active').length >= 5) {
+          return this.refuse('preapproved_limit', 'This workspace already has 5 pre-approved tokens.')
+        }
+        return this.preview(
+          'join_preapproved_token_issue',
+          `Issue a pre-approved join token for ${String(names.length)} hosts, valid ${String(expires_in_hours)} hours. ${RISK}`,
+          names.map((n) => `${n.name}: ${n.profiles.join(', ')}`),
+          { kind: 'preapprove', hours: expires_in_hours, names, auto_converge: cmd.data.auto_converge ?? true },
+        )
+      }
+      case 'ListPreapprovedTokens': {
+        const all = cmd.data.include_retired === true
+        return [{ type: 'PreapprovedTokens', data: { tokens: this.tokens.filter((t) => all || t.state !== 'retired') } }]
+      }
+      case 'PreviewPreapprovedTokenRetire': {
+        const token = this.tokens.find((t) => t.jti === cmd.data.jti)
+        if (!token) return this.refuse('not_found', 'No such token.')
+        const waiting = token.names.filter((n) => n.state === 'waiting').map((n) => n.name)
+        return this.preview(
+          'join_preapproved_token_retire',
+          `Retire the pre-approved token. ${String(waiting.length)} unclaimed names can no longer join.`,
+          waiting,
+          { kind: 'retire', jti: token.jti },
+        )
+      }
+      case 'Confirm': {
+        const { preview_id, step_up } = cmd.data
+        const p = this.pending.get(preview_id)
+        if (p === undefined) return undefined
+        if (!step_up && !this.backend.me?.verification.verified) {
+          return this.refuse('step_up_required', 'Confirm it’s you with a passkey first.')
+        }
+        this.pending.delete(preview_id)
+        if (p.kind === 'batch') return this.acceptBatch(preview_id, p)
+        if (p.kind === 'preapprove') return this.mint(preview_id, p)
+        return this.retire(preview_id, p.jti)
+      }
+      default:
+        return undefined
+    }
+  }
+
+  private acceptBatch(preview_id: string, p: Extract<JoinPending, { kind: 'batch' }>): Event[] {
+    if (this.decideBefore !== null) {
+      const id = this.decideBefore
+      this.decideBefore = null
+      this.requests = this.requests.map((r) => (r.id === id ? { ...r, state: 'rejected', reason: 'rejected' } : r))
+    }
+    const problems = this.problems(p.rows)
+    if (problems.length > 0 && !p.skip_failing) return [{ type: 'JoinBatchProblems', data: { rows: problems } }]
+    const skipped = new Set(problems.map((x) => x.request))
+    const accepted: JoinRequestInfo[] = []
+    for (const row of p.rows) {
+      if (skipped.has(row.request)) continue
+      const host = hostInfo({ id: `host-b${String(++this.seq)}`, inventory_name: row.inventory_name, profiles: row.profiles })
+      this.hosts.hosts = [...this.hosts.hosts, host]
+      const done: JoinRequestInfo = {
+        ...(this.requests.find((r) => r.id === row.request) ?? joinRequest({ id: row.request })),
+        state: 'accepted',
+        inventory_name: row.inventory_name,
+        host: host.id,
+        decided_by: 'Ada Lovelace',
+        decided_at: NOW,
+      }
+      this.requests = this.requests.map((r) => (r.id === row.request ? done : r))
+      accepted.push(done)
+      this.backend.push({ type: 'JoinRequestDecided', data: { request: done } })
+    }
+    return [
+      { type: 'Confirmed', data: { preview_id } },
+      {
+        type: 'JoinBatchAccepted',
+        data: { batch: `batch-${String(this.seq)}`, accepted, skipped: problems.map((x) => ({ request: x.request, problem: x.problem })) },
+      },
+    ]
+  }
+
+  private mint(preview_id: string, p: Extract<JoinPending, { kind: 'preapprove' }>): Event[] {
+    const jti = `pre-${String(++this.seq)}`
+    const info: PreapprovedTokenInfo = {
+      jti,
+      workspace: WORKSPACE,
+      created_by: 'Ada Lovelace',
+      created_at: NOW,
+      expires_at: new Date(Date.now() + p.hours * 3_600_000).toISOString(),
+      retired_at: null,
+      auto_converge: p.auto_converge,
+      state: 'active',
+      names: p.names.map((n) => preName({ name: n.name, profiles: n.profiles })),
+    }
+    const token = `eyJhbGciOiJFZERTQSJ9.eyJqdGkiOiJ${jti}In0.c2lnbmF0dXJl`
+    this.secrets.push(token)
+    this.tokens = [...this.tokens, info]
+    this.backend.push({ type: 'PreapprovedTokenChanged', data: { token: info } })
+    return [
+      { type: 'Confirmed', data: { preview_id } },
+      { type: 'PreapprovedTokenSecret', data: { info, token } },
+    ]
+  }
+
+  private retire(preview_id: string, jti: string): Event[] {
+    this.tokens = this.tokens.map((t) =>
+      t.jti === jti
+        ? {
+            ...t,
+            state: 'retired',
+            retired_at: NOW,
+            names: t.names.map((n) => (n.state === 'waiting' ? { ...n, state: 'retired' } : n)),
+          }
+        : t,
+    )
+    const token = this.tokens.find((t) => t.jti === jti)
+    if (token) this.backend.push({ type: 'PreapprovedTokenChanged', data: { token } })
+    return [
+      { type: 'Confirmed', data: { preview_id } },
+      { type: 'PreapprovedTokens', data: { tokens: this.tokens.filter((t) => t.state !== 'retired') } },
+    ]
   }
 }
