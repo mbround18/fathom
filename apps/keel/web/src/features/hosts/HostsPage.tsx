@@ -96,6 +96,22 @@ function StateBadge({ state }: { state: HostStatus }) {
   return <span className={`${STATUS} ${tone(state)}`}>{state}</span>
 }
 
+/**
+ * The runner's build: its version, then the commit it was built from, muted (`0.1.0+13aab2b1`).
+ * Every build of one version reports the same number, so the commit is what shows a rollout.
+ */
+function RunnerVersion({ version }: { version: string | null }) {
+  if (!version) return <span className="text-muted-foreground">—</span>
+  const at = version.indexOf('+')
+  if (at < 0) return <span className="whitespace-nowrap">{version}</span>
+  return (
+    <span className="whitespace-nowrap" title={version}>
+      {version.slice(0, at)}
+      <span className="font-mono text-muted-foreground">{version.slice(at)}</span>
+    </span>
+  )
+}
+
 /** The host reported a run Keel did not make (058 A2). */
 function ChangedBadge() {
   return (
@@ -473,7 +489,7 @@ export default function HostsPage() {
           </span>
         ),
       },
-      { key: 'runner', header: 'Runner', className: 'w-20', cell: (h) => h.runner_version ?? '—' },
+      { key: 'runner', header: 'Runner', className: 'w-32', cell: (h) => <RunnerVersion version={h.runner_version} /> },
       { key: 'ansible', header: 'Ansible', className: 'w-20', cell: (h) => h.ansible_version ?? '—' },
       { key: 'seen', header: 'Last seen', cell: (h) => (h.last_seen_at ? <Time at={h.last_seen_at} /> : <span className="text-muted-foreground">—</span>) },
     ],

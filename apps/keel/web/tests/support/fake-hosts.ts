@@ -87,7 +87,7 @@ export class FakeHosts {
       profiles: minted?.profiles ?? ['base'],
       allowed_profiles: minted?.profiles ?? ['base'],
       state: 'online',
-      runner_version: '0.1.0',
+      runner_version: '0.1.0+13aab2b1',
       ansible_version: '2.21.4',
       last_seen_at: NOW,
     })

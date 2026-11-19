@@ -91,6 +91,8 @@ test('a host is enrolled with a one-time token, comes online and is revoked', as
   await expect(row).toHaveAttribute('data-host-state', 'online')
   await expect(row).toContainText('base, web')
   await expect(row).toContainText('2.21.4')
+  // The runner's build: version, then the commit it was built from.
+  await expect(row).toContainText('0.1.0+13aab2b1')
 
   // Revoke: previewed with step-up (the session just verified), then the host is revoked.
   await row.getByRole('button', { name: 'Revoke web-1' }).click()

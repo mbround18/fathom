@@ -55,6 +55,10 @@ Rolling asks for your passkey. **Revoke** cancels a token that hasn't been used 
 The Hosts table shows each host's **State** (online, offline or revoked), its **Profiles**, the
 versions of its **Runner** and **Ansible**, and when it was **Last seen**.
 
+A runner from a release build also shows the commit it was built from, after a `+`
+(`0.1.0+13aab2b1`). Every build of one version reports the same number, so the commit is how you
+see a new release reach each host. A runner built without a commit shows the version alone.
+
 **Revoke** removes a host from Keel. It revokes the host's certificates, and runs in flight on the
 host end as lost. It needs the Workspace admin role and your passkey.
 
