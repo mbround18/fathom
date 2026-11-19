@@ -181,9 +181,12 @@ pub async fn establish(
         groups: &who.groups,
     };
     let mapping = app.cfg.role_mapping.as_ref();
-    let (user, bumped) = match identity::sign_in(&app.db, &sign_in, mapping, context.clone()).await
-    {
-        Ok(u) => u,
+    let identity::SignedIn {
+        user,
+        identity: identity_id,
+        bumped,
+    } = match identity::sign_in(&app.db, &sign_in, mapping, context.clone()).await {
+        Ok(s) => s,
         Err(SignInError::Disabled) => return Err(EstablishError::Disabled),
         Err(SignInError::NotMapped) => {
             refused(app, "role_not_mapped", context).await;
@@ -201,7 +204,7 @@ pub async fn establish(
     let absolute = app.session_cfg.absolute;
     let expires_at =
         app.clock.now() + time::Duration::try_from(absolute).unwrap_or(time::Duration::hours(8));
-    if let Err(e) = identity::open_session(&app.db, &new.id, &user, expires_at).await {
+    if let Err(e) = identity::open_session(&app.db, &new.id, &user, identity_id, expires_at).await {
         tracing::error!(error = %e, "session write failed");
         app.auth.sessions.end(&new.id, EndReason::Revoked);
         return Err(EstablishError::Internal);

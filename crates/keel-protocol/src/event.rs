@@ -15,8 +15,8 @@ use crate::inventory::{
 };
 // Governance (US6)
 use crate::governance::{
-    AdminApiTokenInfo, ApiTokenInfo, IdentityInfo, RoleMappingInfo, TeamInfo, TokenSecret, UserInfo,
-    WorkspaceInfo,
+    AdminApiTokenInfo, ApiTokenInfo, IdentityInfo, RoleMappingInfo, TeamInfo, TokenSecret,
+    UserInfo, WorkspaceInfo,
 };
 // Hosts and the SSH CAs (US7)
 use crate::host::{

@@ -32,7 +32,10 @@ fn provider_spelling_and_issuer() {
     }
     assert!("gitlab".parse::<Provider>().is_err());
     assert_eq!(Provider::of_issuer("https://github.com"), Provider::Github);
-    assert_eq!(Provider::of_issuer("https://discord.com"), Provider::Discord);
+    assert_eq!(
+        Provider::of_issuer("https://discord.com"),
+        Provider::Discord
+    );
     assert_eq!(
         Provider::of_issuer("https://idp.example.com/realms/home"),
         Provider::Oidc
@@ -125,7 +128,10 @@ fn user_info_sign_in_and_merged_into() {
     };
     let v = round_trip(&user);
     assert_eq!(v["sign_in"], json!(["github", "github", "oidc"]));
-    assert_eq!(v["merged_into"], json!({"id": id(1), "display_name": "Ada"}));
+    assert_eq!(
+        v["merged_into"],
+        json!({"id": id(1), "display_name": "Ada"})
+    );
 
     // Older payloads without the new fields still parse.
     let mut old = v.clone();

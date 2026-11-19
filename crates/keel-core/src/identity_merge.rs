@@ -346,10 +346,7 @@ mod tests {
         let mut merged = side(5, "e", User);
         merged.merged_into = Some(id(1));
         merged.disabled = true;
-        assert_eq!(
-            plan_merge(&a, &merged, 1),
-            Err(MergeRefusal::AlreadyMerged)
-        );
+        assert_eq!(plan_merge(&a, &merged, 1), Err(MergeRefusal::AlreadyMerged));
         assert_eq!(MergeRefusal::SelfMerge.code(), "self_merge");
         assert_eq!(MergeRefusal::KeepNotActive.code(), "keep_not_active");
         assert_eq!(MergeRefusal::AlreadyMerged.code(), "already_merged");
@@ -471,7 +468,8 @@ mod tests {
         shuffled.teams.reverse();
         assert_eq!(plan_merge(&a, &shuffled, 1).unwrap().fingerprint(), base);
 
-        let changes: Vec<Box<dyn Fn(&mut MergeSide, &mut MergeSide)>> = vec![
+        type Change = Box<dyn Fn(&mut MergeSide, &mut MergeSide)>;
+        let changes: Vec<Change> = vec![
             Box::new(|_, b| b.identities.push(id(999))),
             Box::new(|_, b| b.passkeys.push(pk("b2", "Other"))),
             Box::new(|_, b| b.teams.push(id(12))),

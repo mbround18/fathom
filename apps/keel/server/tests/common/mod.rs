@@ -25,6 +25,16 @@ pub struct TestDb {
 impl TestDb {
     /// Creates a fresh schema, migrates it and opens both pools.
     pub async fn new(test: &str) -> Option<Self> {
+        Self::migrated_to(test, None).await
+    }
+
+    /// Like [`TestDb::new`], but migrates only up to and including `version`, so a test can
+    /// seed rows an older schema held and then run the rest with `db::migrate`.
+    pub async fn before(test: &str, version: i64) -> Option<Self> {
+        Self::migrated_to(test, Some(version)).await
+    }
+
+    async fn migrated_to(test: &str, version: Option<i64>) -> Option<Self> {
         let Ok(url) = std::env::var("KEEL_TEST_DATABASE_URL") else {
             // Under CI a skip would read as a pass (spec 067 D4): fail instead.
             if std::env::var("CI").is_ok_and(|v| !v.is_empty()) {
@@ -50,7 +60,21 @@ impl TestDb {
             .await
             .expect("create schema");
         let opts = base.options([("search_path", schema.as_str())]);
-        db::migrate(opts.clone()).await.expect("migrate");
+        match version {
+            None => db::migrate(opts.clone()).await.expect("migrate"),
+            Some(v) => {
+                let pool = PgPoolOptions::new()
+                    .max_connections(1)
+                    .connect_with(opts.clone())
+                    .await
+                    .expect("migration pool");
+                db::MIGRATOR
+                    .run_to(v, &pool)
+                    .await
+                    .expect("migrate part way");
+                pool.close().await;
+            }
+        }
         let owner = PgPoolOptions::new()
             .max_connections(2)
             .connect_with(opts.clone())

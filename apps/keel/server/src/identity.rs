@@ -1,6 +1,7 @@
 //! Users and sessions in PostgreSQL (spec 055 T025/T026).
 //!
-//! - Signing in upserts the user by `(issuer, subject)`. Without a role mapping the first user on
+//! - Signing in finds the live sign-in identity for `(issuer, subject)` and its user, or creates
+//!   both (spec 069: a user may have several identities). Without a role mapping the first user on
 //!   an empty instance becomes `owner`; everyone after that is a `user`. A disabled user cannot
 //!   sign in.
 //! - With an OIDC role mapping (spec 060, US5; research R7) the instance role is recomputed from
@@ -106,6 +107,23 @@ type UserRow = (
     Option<OffsetDateTime>,
 );
 
+/// An identity id followed by its user's [`UserRow`] columns.
+type IdentityUserRow = (
+    Uuid,
+    Uuid,
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    i64,
+    Option<OffsetDateTime>,
+);
+
+fn split_identity_row(r: IdentityUserRow) -> (Uuid, UserRow) {
+    (r.0, (r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8))
+}
+
 fn role_of(s: &str) -> Result<InstanceRole, sqlx::Error> {
     s.parse()
         .map_err(|e: keel_core::domain::ParseError| sqlx::Error::Decode(Box::new(e)))
@@ -156,11 +174,35 @@ fn mapped(who: &SignInIdentity<'_>, mapping: Option<&RoleMapping>) -> Result<Map
     }
 }
 
-/// Records a sign-in: creates or refreshes the user and audits it, in one transaction.
+/// A sign-in that went through.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignedIn {
+    pub user: User,
+    /// The `user_identities` row the sign-in came through (spec 069).
+    pub identity: Uuid,
+    /// The sign-in bumped the user's epoch (a mapped role change): the caller tells the sockets.
+    pub bumped: bool,
+}
+
+/// Longest `user_identities.account_name`, in characters.
+const ACCOUNT_NAME_MAX: usize = 256;
+
+/// The account name an identity stores: the provider's name, cut to fit, never empty.
+fn account_name(who: &SignInIdentity<'_>) -> String {
+    let name: String = who.display_name.chars().take(ACCOUNT_NAME_MAX).collect();
+    if name.is_empty() {
+        "?".to_owned()
+    } else {
+        name
+    }
+}
+
+/// Records a sign-in: finds the live identity for `(issuer, subject)` (spec 069) and its user,
+/// or creates both, and audits it, in one transaction.
 ///
 /// `context` goes into the audit row (provider, client address); it must hold no secrets.
-/// `mapping` is the OIDC role mapping, when one is configured. Returns the user and whether
-/// the sign-in bumped their epoch (a mapped role change): the caller then tells the sockets.
+/// `mapping` is the OIDC role mapping, when one is configured; it applies only to OIDC
+/// sign-ins.
 ///
 /// # Errors
 ///
@@ -172,7 +214,7 @@ pub async fn sign_in(
     who: &SignInIdentity<'_>,
     mapping: Option<&RoleMapping>,
     context: Value,
-) -> Result<(User, bool), SignInError> {
+) -> Result<SignedIn, SignInError> {
     let mapped = mapped(who, mapping)?;
     let mut bumped = false;
     let mut tx = pool.begin().await?;
@@ -180,17 +222,20 @@ pub async fn sign_in(
         .bind(SIGN_IN_LOCK)
         .execute(&mut *tx)
         .await?;
-    let existing: Option<UserRow> = sqlx::query_as(
-        "select id, issuer, subject, display_name, email, instance_role, authz_epoch, disabled_at \
-         from users where issuer = $1 and subject = $2",
+    let existing: Option<(Uuid, UserRow)> = sqlx::query_as::<_, IdentityUserRow>(
+        "select i.id, u.id, u.issuer, u.subject, u.display_name, u.email, u.instance_role, \
+         u.authz_epoch, u.disabled_at \
+         from user_identities i join users u on u.id = i.user_id \
+         where i.issuer = $1 and i.subject = $2 and i.removed_at is null",
     )
     .bind(who.issuer)
     .bind(who.subject)
     .fetch_optional(&mut *tx)
-    .await?;
+    .await?
+    .map(split_identity_row);
 
-    let user = match existing {
-        Some(row) => {
+    let (user, identity) = match existing {
+        Some((identity, row)) => {
             let (mut user, disabled_at) = user_of(row)?;
             if disabled_at.is_some() {
                 audit::record(
@@ -220,10 +265,19 @@ pub async fn sign_in(
                 who.display_name.clone_into(&mut user.display_name);
                 user.email = email;
             }
+            sqlx::query(
+                "update user_identities set account_name = $2, email = $3, last_used_at = now() \
+                 where id = $1",
+            )
+            .bind(identity)
+            .bind(account_name(who))
+            .bind(who.email)
+            .execute(&mut *tx)
+            .await?;
             if let Mapped::Role(role) = mapped {
                 bumped = apply_mapped_role(&mut tx, &mut user, role, &context).await?;
             }
-            user
+            (user, identity)
         }
         None => {
             let (count,): (i64,) = sqlx::query_as("select count(*) from users")
@@ -259,6 +313,21 @@ pub async fn sign_in(
             .bind(idp_role)
             .execute(&mut *tx)
             .await?;
+            let identity = Uuid::now_v7();
+            sqlx::query(
+                "insert into user_identities (id, user_id, provider, issuer, subject, \
+                 account_name, email, last_used_at, linked_via) \
+                 values ($1, $2, $3, $4, $5, $6, $7, now(), 'sign_in')",
+            )
+            .bind(identity)
+            .bind(user.id)
+            .bind(who.provider)
+            .bind(who.issuer)
+            .bind(who.subject)
+            .bind(account_name(who))
+            .bind(who.email)
+            .execute(&mut *tx)
+            .await?;
             audit::record(
                 &mut tx,
                 Entry {
@@ -272,7 +341,7 @@ pub async fn sign_in(
                 },
             )
             .await?;
-            user
+            (user, identity)
         }
     };
     audit::record(
@@ -289,7 +358,11 @@ pub async fn sign_in(
     )
     .await?;
     tx.commit().await?;
-    Ok((user, bumped))
+    Ok(SignedIn {
+        user,
+        identity,
+        bumped,
+    })
 }
 
 /// Applies the role the mapping produced to an existing, enabled user, inside the sign-in
@@ -376,7 +449,8 @@ pub async fn idp_names_no_owner(conn: impl sqlx::PgExecutor<'_>) -> Result<bool,
     Ok(!named)
 }
 
-/// Stores a session row for `user` at its current epoch.
+/// Stores a session row for `user` at its current epoch, recording the sign-in method
+/// (`identity`) it came through (spec 069 R3).
 ///
 /// # Errors
 ///
@@ -385,15 +459,18 @@ pub async fn open_session(
     pool: &PgPool,
     session: &str,
     user: &User,
+    identity: Uuid,
     expires_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "insert into sessions (id, user_id, authz_epoch, expires_at) values ($1, $2, $3, $4)",
+        "insert into sessions (id, user_id, authz_epoch, expires_at, identity_id) \
+         values ($1, $2, $3, $4, $5)",
     )
     .bind(session)
     .bind(user.id)
     .bind(user.authz_epoch)
     .bind(expires_at)
+    .bind(identity)
     .execute(pool)
     .await?;
     Ok(())
@@ -728,7 +805,7 @@ pub fn is_recent(at: Option<OffsetDateTime>, window: Duration, now: OffsetDateTi
     at.is_some_and(|at| at <= now && now - at <= window)
 }
 
-/// The user signed in as `(issuer, subject)`, disabled or not.
+/// The user whose live sign-in identity is `(issuer, subject)`, disabled or not.
 ///
 /// # Errors
 ///
@@ -739,8 +816,10 @@ pub async fn find_user(
     subject: &str,
 ) -> Result<Option<User>, sqlx::Error> {
     let row: Option<UserRow> = sqlx::query_as(
-        "select id, issuer, subject, display_name, email, instance_role, authz_epoch, disabled_at \
-         from users where issuer = $1 and subject = $2",
+        "select u.id, u.issuer, u.subject, u.display_name, u.email, u.instance_role, \
+         u.authz_epoch, u.disabled_at \
+         from user_identities i join users u on u.id = i.user_id \
+         where i.issuer = $1 and i.subject = $2 and i.removed_at is null",
     )
     .bind(issuer)
     .bind(subject)

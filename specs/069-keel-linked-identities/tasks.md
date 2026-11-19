@@ -23,8 +23,8 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the runtime flag `identity_linking: bool` (default `true`, env `KEEL_IDENTITY_LINKING`, flag `--identity-linking`) beside `preapproved_join` in `apps/keel/server/src/config.rs`, with a config unit test for the default and for `false`.
-- [ ] T002 Write migration `apps/keel/server/migrations/0023_linked_identities.sql` per `data-model.md`:
+- [x] T001 Add the runtime flag `identity_linking: bool` (default `true`, env `KEEL_IDENTITY_LINKING`, flag `--identity-linking`) beside `preapproved_join` in `apps/keel/server/src/config.rs`, with a config unit test for the default and for `false`.
+- [x] T002 Write migration `apps/keel/server/migrations/0023_linked_identities.sql` per `data-model.md`:
   - A header comment explaining the dropped `users_issuer_subject_key` (research R2).
   - Table `user_identities`, with the columns and checks of data-model.md:
     - `provider` `char_length between 1 and 32`;
@@ -48,18 +48,18 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 [P] DB test `apps/keel/server/tests/identities.rs` (new; shared helpers in `tests/identities_support/mod.rs`):
+- [x] T003 [P] DB test `apps/keel/server/tests/identities.rs` (new; shared helpers in `tests/identities_support/mod.rs`):
   - After migrating, every pre-existing user has exactly one live identity with their `issuer/subject`.
   - `identity::sign_in` through it returns the same user id and role (SC-002).
   - A disabled user's identity is backfilled and still refused.
-- [ ] T004 [P] Unit tests in `crates/keel-core/src/identity_merge.rs`:
+- [x] T004 [P] Unit tests in `crates/keel-core/src/identity_merge.rs`:
   - The role is the max of the two.
   - Refusals: `self_merge`, `keep_not_active`, `already_merged`, and `no_owner_left` (only when the result has zero active owners; merging the only owner into a user is allowed because the kept user becomes owner).
   - A passkey name clash is renamed to `"<name> (<merged display name>)"`, cut to 64 characters, then numbered on a second clash.
   - Teams to add = B's minus A's.
   - `MergePlan::fingerprint()` is stable for the same input and changes when any moved set changes.
-- [ ] T005 Implement `crates/keel-core/src/identity_merge.rs` (pure; `MergeSide`, `MergePlan`, `MergeRefusal`, `plan_merge`), exported from `crates/keel-core/src/lib.rs`, until T004 passes.
-- [ ] T006 [P] Protocol types per `contracts/protocol.md`, with round-trip tests and regenerated ts-rs bindings:
+- [x] T005 Implement `crates/keel-core/src/identity_merge.rs` (pure; `MergeSide`, `MergePlan`, `MergeRefusal`, `plan_merge`), exported from `crates/keel-core/src/lib.rs`, until T004 passes.
+- [x] T006 [P] Protocol types per `contracts/protocol.md`, with round-trip tests and regenerated ts-rs bindings:
   - `Provider`, `IdentityInfo`, `UserRef`;
   - `UserInfo.sign_in`, `UserInfo.merged_into`;
   - `Me.identities`;
@@ -68,7 +68,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
   - events `Identities`, `IdentityLinkReady`.
 
   Files: `crates/keel-protocol/src/{cmd.rs,event.rs,governance.rs,types.rs}`.
-- [ ] T007 Move sign-in onto identities in `apps/keel/server/src/identity.rs`:
+- [x] T007 Move sign-in onto identities in `apps/keel/server/src/identity.rs`:
   - `sign_in` looks up live `user_identities` by `(issuer, subject)`, joining the user. Found: it refreshes `account_name`, `email` and `last_used_at`.
   - New user: it inserts both the `users` row and its identity (`linked_via = 'sign_in'`).
   - It returns the identity id as well.
