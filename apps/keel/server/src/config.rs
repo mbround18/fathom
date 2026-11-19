@@ -128,6 +128,10 @@ pub struct Flags {
     /// [env: KEEL_PREAPPROVED_JOIN] [default: true]
     #[arg(long, global = true)]
     pub preapproved_join: Option<String>,
+    /// Let a signed-in person add another sign-in method to themselves (spec 069)
+    /// [env: KEEL_IDENTITY_LINKING] [default: true]
+    #[arg(long, global = true)]
+    pub identity_linking: Option<String>,
     /// External origin, like https://keel.example.com (required) [env: KEEL_PUBLIC_URL]
     #[arg(long, global = true)]
     pub public_url: Option<String>,
@@ -437,6 +441,9 @@ pub struct Config {
     /// (`preapproved_join_disabled`) and every claim falls back to a flagged pending request
     /// (`preapproval_disabled`). Listing and retiring still work.
     pub preapproved_join: bool,
+    /// Linking another sign-in method (spec 069). Off: a new link is refused (`link_disabled`);
+    /// listing, removing methods and merging users still work.
+    pub identity_linking: bool,
     /// An origin only (no path).
     pub public_url: Url,
     /// May carry a password: never logged.
@@ -1006,6 +1013,13 @@ impl Config {
         );
         let preapproved_join =
             parse_bool("KEEL_PREAPPROVED_JOIN", pre.as_deref().unwrap_or("true"))?;
+        let link = r.pick(
+            "identity_linking",
+            flags.identity_linking,
+            "KEEL_IDENTITY_LINKING",
+        );
+        let identity_linking =
+            parse_bool("KEEL_IDENTITY_LINKING", link.as_deref().unwrap_or("true"))?;
 
         let cap = r.pick("run_log_cap", flags.run_log_cap, "KEEL_RUN_LOG_CAP");
         let run_log_cap = parse_bytes("KEEL_RUN_LOG_CAP", cap.as_deref().unwrap_or("64MiB"))?;
@@ -1166,6 +1180,7 @@ impl Config {
             relay_limits,
             converge,
             preapproved_join,
+            identity_linking,
             public_url,
             database_url,
             master_key_file,
@@ -1411,6 +1426,10 @@ mod tests {
             c.preapproved_join,
             "pre-approved join is on by default (spec 070 T001)"
         );
+        assert!(
+            c.identity_linking,
+            "identity linking is on by default (spec 069 T001)"
+        );
         assert!(c.flags().is_empty());
         assert_eq!(c.data_dir, PathBuf::from("/var/lib/keel"));
         assert_eq!(c.static_dir, PathBuf::from("/usr/share/keel/web"));
@@ -1552,6 +1571,29 @@ mod tests {
 
         pairs.pop();
         pairs.push(("KEEL_PREAPPROVED_JOIN", "maybe"));
+        assert!(resolve(&pairs).is_err());
+    }
+
+    #[test]
+    fn identity_linking_can_be_turned_off() {
+        let mut pairs = BASE.to_vec();
+        pairs.push(("KEEL_IDENTITY_LINKING", "false"));
+        assert!(!resolve(&pairs).unwrap().identity_linking);
+
+        let env = env_of(BASE);
+        let flags = Flags {
+            identity_linking: Some("false".into()),
+            ..Flags::default()
+        };
+        let c = Config::resolve(flags, &env).unwrap();
+        assert!(!c.identity_linking);
+        assert!(
+            c.sources
+                .contains(&("identity_linking", "--identity-linking".into()))
+        );
+
+        pairs.pop();
+        pairs.push(("KEEL_IDENTITY_LINKING", "maybe"));
         assert!(resolve(&pairs).is_err());
     }
 
