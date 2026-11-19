@@ -9,6 +9,7 @@ pub mod converge;
 pub mod domain;
 pub mod enroll_template;
 pub mod env_names;
+pub mod identity_merge;
 pub mod inventory;
 pub mod inventory_edit;
 pub mod join;
