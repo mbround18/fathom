@@ -1407,7 +1407,10 @@ mod tests {
         assert_eq!(c.join_rate, 10);
         assert_eq!(c.relay_limits, RelayLimits::default());
         assert!(!c.converge, "converge is off by default (spec 068 T003)");
-        assert!(c.preapproved_join, "pre-approved join is on by default (spec 070 T001)");
+        assert!(
+            c.preapproved_join,
+            "pre-approved join is on by default (spec 070 T001)"
+        );
         assert!(c.flags().is_empty());
         assert_eq!(c.data_dir, PathBuf::from("/var/lib/keel"));
         assert_eq!(c.static_dir, PathBuf::from("/usr/share/keel/web"));

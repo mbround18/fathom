@@ -26,13 +26,13 @@ use std::time::{Duration, Instant};
 
 use keel_core::WorkspaceId;
 use keel_core::authz::Capability;
+use keel_core::join::narrow;
 use keel_exec::ca;
 use keel_exec::codec;
 use keel_exec::frames::Frame;
 use keel_exec::join_token::{
     self, AUDIENCE, JoinClaims, JoinSigningKey, JoinTokenError, JoinVerifyingKey,
 };
-use keel_core::join::narrow;
 use keel_exec::server_config::Access;
 use keel_protocol::{
     Cmd, Event, JoinRequestInfo, JoinRequestState, JoinTokenInfo, JoinTokenSecret,
@@ -173,7 +173,7 @@ pub fn source_key(path: &RunnerPath) -> String {
 }
 
 /// What a request shows as its source.
-fn source_shown(path: &RunnerPath) -> String {
+pub(crate) fn source_shown(path: &RunnerPath) -> String {
     let s = match path {
         RunnerPath::Direct { peer: Some(p) } => p.ip().to_string(),
         other => other.to_string(),
@@ -187,7 +187,7 @@ fn key_aad(kid: &str) -> Vec<u8> {
     format!("join_signing_key:{kid}").into_bytes()
 }
 
-async fn lock(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn lock(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("select pg_advisory_xact_lock(hashtext('keel_join'))")
         .execute(conn)
         .await
@@ -231,7 +231,7 @@ async fn create_key(
 }
 
 /// The active signing key, made if there is none. The caller holds the lock.
-async fn active_key(
+pub(crate) async fn active_key(
     conn: &mut PgConnection,
     master: &crate::seal::MasterKey,
     actor: &Actor,
@@ -289,7 +289,7 @@ async fn verifying_keys(db: &sqlx::PgPool) -> Result<Vec<JoinVerifyingKey>, sqlx
 }
 
 /// The issuer every token names and is checked against: Keel's public origin.
-fn issuer(app: &AppState) -> String {
+pub(crate) fn issuer(app: &AppState) -> String {
     crate::settings::public_url(&app.cfg)
 }
 
@@ -299,14 +299,14 @@ fn now_unix() -> i64 {
 
 // ---- requests --------------------------------------------------------------------------------
 
-const REQUEST_COLUMNS: &str = "j.id, j.workspace_id, j.ssh_key_fingerprint, j.inventory_name, \
+pub(crate) const REQUEST_COLUMNS: &str = "j.id, j.workspace_id, j.ssh_key_fingerprint, j.inventory_name, \
      j.allowed_profiles, t.profiles as token_profiles, j.require_signed, j.hostname, j.os, j.arch, \
      j.runner_version, j.source_addr, j.state, j.reason, j.comment, j.jti, j.first_seen_at, \
      j.last_seen_at, (select u.display_name from users u where u.id = j.decided_by) as decided_by, \
      j.decided_at, j.host_id, j.preapproval_miss, j.via_preapproval";
 
 #[derive(sqlx::FromRow)]
-struct RequestRow {
+pub(crate) struct RequestRow {
     id: Uuid,
     workspace_id: Uuid,
     ssh_key_fingerprint: String,
@@ -333,6 +333,10 @@ struct RequestRow {
 }
 
 impl RequestRow {
+    pub(crate) const fn id(&self) -> Uuid {
+        self.id
+    }
+
     /// The wire form. `groups` holds the repository's `groups:` suggestion per inventory name
     /// ([`group_profiles`]): it wins over the token's profiles (spec 070 FR-003), and either is
     /// narrowed to what the host allows.
@@ -376,7 +380,10 @@ impl RequestRow {
     }
 }
 
-async fn request_row(conn: &mut PgConnection, id: Uuid) -> Result<Option<RequestRow>, sqlx::Error> {
+pub(crate) async fn request_row(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<RequestRow>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select {REQUEST_COLUMNS} from join_requests j join join_tokens t on t.jti = j.jti \
          where j.id = $1"
@@ -389,16 +396,14 @@ async fn request_row(conn: &mut PgConnection, id: Uuid) -> Result<Option<Request
 /// `rows` (all of workspace `ws`) as the wire shows them, reading the `groups:` suggestions once
 /// for all of them. Reading them never fails the caller: a failure is logged and the token's
 /// profiles prefill instead.
-async fn infos(app: &AppState, ws: Uuid, rows: Vec<RequestRow>) -> Vec<JoinRequestInfo> {
+pub(crate) async fn infos(app: &AppState, ws: Uuid, rows: Vec<RequestRow>) -> Vec<JoinRequestInfo> {
     let mut names: Vec<String> = rows.iter().map(|r| r.inventory_name.clone()).collect();
     names.sort();
     names.dedup();
-    let groups = group_profiles(app, ws, &names)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(workspace = %ws, error = %e, "join: reading group suggestions failed");
-            HashMap::new()
-        });
+    let groups = group_profiles(app, ws, &names).await.unwrap_or_else(|e| {
+        tracing::error!(workspace = %ws, error = %e, "join: reading group suggestions failed");
+        HashMap::new()
+    });
     rows.into_iter().map(|r| r.info(&groups)).collect()
 }
 
@@ -466,7 +471,10 @@ pub(crate) async fn group_profiles(
 }
 
 /// Pending requests older than [`PENDING_TTL`] become `expired`.
-async fn expire_stale(conn: &mut PgConnection, workspace: Uuid) -> Result<(), sqlx::Error> {
+pub(crate) async fn expire_stale(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "update join_requests set state = 'expired', reason = 'expired' \
          where workspace_id = $1 and state = 'pending' and first_seen_at < $2",
@@ -497,7 +505,7 @@ async fn reject_for_tokens(
 }
 
 /// Pushes `JoinRequestDecided` for each of `ids` to its workspace.
-async fn push_decided(app: &AppState, ids: &[Uuid]) {
+pub(crate) async fn push_decided(app: &AppState, ids: &[Uuid]) {
     let Ok(mut conn) = app.db.acquire().await else {
         return;
     };
@@ -1036,15 +1044,15 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
         } => preview_rotate(app, req, workspace, expires_in_days).await,
         Cmd::PreviewJoinTokenDisable { workspace } => preview_disable(app, req, workspace).await,
         Cmd::PreviewJoinSigningKeyRotate => preview_key_rotate(app, req).await,
-        // Spec 070: later phases implement these.
-        other @ (Cmd::PreviewJoinAcceptBatch { .. }
-        | Cmd::SuggestJoinProfiles { .. }
-        | Cmd::PreviewJoinTokenPreapprove { .. }
+        // Spec 070.
+        cmd @ (Cmd::PreviewJoinAcceptBatch { .. } | Cmd::SuggestJoinProfiles { .. }) => {
+            crate::join_batch::handle(app, req, cmd).await
+        }
+        cmd @ (Cmd::PreviewJoinTokenPreapprove { .. }
         | Cmd::ListPreapprovedTokens { .. }
-        | Cmd::PreviewPreapprovedTokenRetire { .. }) => vec![Event::op_error(
-            "not_implemented",
-            format!("{} is not available yet.", other.name()),
-        )],
+        | Cmd::PreviewPreapprovedTokenRetire { .. }) => {
+            crate::join_preapproved::handle(app, req, cmd).await
+        }
         _ => internal(),
     }
 }
@@ -1283,6 +1291,99 @@ enum Decided {
     },
 }
 
+/// What an accept makes of a pending request (spec 070 T019: shared by single and bulk accept).
+pub(crate) struct Accept<'a> {
+    pub name: &'a str,
+    pub profiles: &'a [String],
+    pub auto_converge: bool,
+    /// The bulk accept this row belongs to, recorded in its `join_accepted` entry.
+    pub batch: Option<Uuid>,
+}
+
+/// Accepts `request` in `tx`: creates its host (offline, no certificate yet) with
+/// `a.profiles`, marks the request accepted by `caller` and audits `join_accepted`. Returns the
+/// host, or `None` when the request is gone or no longer pending. The caller has checked the
+/// name, the profiles and the key.
+pub(crate) async fn accept_in_tx(
+    tx: &mut PgConnection,
+    caller: &Caller,
+    ws: Uuid,
+    request: Uuid,
+    a: &Accept<'_>,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    type Row = (String, String, String, Vec<String>, bool);
+    let row: Option<Row> = sqlx::query_as(
+        "select state, ssh_key_fingerprint, ssh_public_key, allowed_profiles, require_signed \
+         from join_requests where id = $1 for update",
+    )
+    .bind(request)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((state, fp, line, allowed, require_signed)) = row else {
+        return Ok(None);
+    };
+    if state != "pending" {
+        return Ok(None);
+    }
+    let host = Uuid::now_v7();
+    sqlx::query(
+        "insert into hosts (id, workspace_id, inventory_name, ssh_key_fingerprint, \
+         ssh_public_key, allowed_profiles, require_signed, state) \
+         values ($1, $2, $3, $4, $5, $6, $7, 'offline')",
+    )
+    .bind(host)
+    .bind(ws)
+    .bind(a.name)
+    .bind(&fp)
+    .bind(&line)
+    .bind(&allowed)
+    .bind(require_signed)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "insert into host_profiles (host_id, profile_id, assigned_by) \
+         select $1, id, $3 from profiles where workspace_id = $2 and name = any($4)",
+    )
+    .bind(host)
+    .bind(ws)
+    .bind(caller.user.id)
+    .bind(a.profiles)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "update join_requests set state = 'accepted', decided_by = $2, \
+         decided_at = now(), host_id = $3 where id = $1",
+    )
+    .bind(request)
+    .bind(caller.user.id)
+    .bind(host)
+    .execute(&mut *tx)
+    .await?;
+    let mut context = json!({
+        "inventory_name": a.name,
+        "profiles": a.profiles,
+        "fingerprint": fp,
+        "auto_converge": a.auto_converge,
+    });
+    if let Some(batch) = a.batch {
+        context["batch"] = json!(batch);
+    }
+    audit::record(
+        tx,
+        Entry {
+            actor: &caller.actor(),
+            action: "join_accepted",
+            workspace: Some(WorkspaceId(ws)),
+            target: json!({ "join_request": request, "host": host }),
+            decision: Decision::Allowed,
+            reason: None,
+            context,
+        },
+    )
+    .await?;
+    Ok(Some(host))
+}
+
 async fn decide(
     app: &AppState,
     caller: &Caller,
@@ -1294,83 +1395,34 @@ async fn decide(
     let mut converge = None;
     let result: Result<Option<RequestRow>, sqlx::Error> = async {
         let mut tx = app.db.begin().await?;
-        type Row = (String, String, String, Vec<String>, bool);
-        let row: Option<Row> = sqlx::query_as(
-            "select state, ssh_key_fingerprint, ssh_public_key, allowed_profiles, require_signed \
-             from join_requests where id = $1 for update",
-        )
-        .bind(request)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let Some((state, fp, line, allowed, require_signed)) = row else {
-            return Ok(None);
-        };
-        if state != "pending" {
-            return Ok(None);
-        }
         match decided {
             Decided::Accept {
                 name,
                 profiles,
                 auto_converge,
             } => {
-                let host = Uuid::now_v7();
-                sqlx::query(
-                    "insert into hosts (id, workspace_id, inventory_name, ssh_key_fingerprint, \
-                     ssh_public_key, allowed_profiles, require_signed, state) \
-                     values ($1, $2, $3, $4, $5, $6, $7, 'offline')",
-                )
-                .bind(host)
-                .bind(ws)
-                .bind(&name)
-                .bind(&fp)
-                .bind(&line)
-                .bind(&allowed)
-                .bind(require_signed)
-                .execute(&mut *tx)
-                .await?;
-                sqlx::query(
-                    "insert into host_profiles (host_id, profile_id, assigned_by) \
-                     select $1, id, $3 from profiles where workspace_id = $2 and name = any($4)",
-                )
-                .bind(host)
-                .bind(ws)
-                .bind(caller.user.id)
-                .bind(&profiles)
-                .execute(&mut *tx)
-                .await?;
-                sqlx::query(
-                    "update join_requests set state = 'accepted', decided_by = $2, \
-                     decided_at = now(), host_id = $3 where id = $1",
-                )
-                .bind(request)
-                .bind(caller.user.id)
-                .bind(host)
-                .execute(&mut *tx)
-                .await?;
-                audit::record(
-                    &mut tx,
-                    Entry {
-                        actor: &caller.actor(),
-                        action: "join_accepted",
-                        workspace: Some(WorkspaceId(ws)),
-                        target: json!({ "join_request": request, "host": host }),
-                        decision: Decision::Allowed,
-                        reason: None,
-                        context: json!({
-                            "inventory_name": name,
-                            "profiles": profiles,
-                            "fingerprint": fp,
-                            "auto_converge": auto_converge,
-                        }),
-                    },
-                )
-                .await?;
+                let a = Accept {
+                    name: &name,
+                    profiles: &profiles,
+                    auto_converge,
+                    batch: None,
+                };
+                let Some(host) = accept_in_tx(&mut tx, caller, ws, request, &a).await? else {
+                    return Ok(None);
+                };
                 if auto_converge {
                     converge = Some(host);
                 }
             }
             Decided::Reject { comment } => {
+                let fp: Option<(String,)> = sqlx::query_as(
+                    "select ssh_key_fingerprint from join_requests \
+                     where id = $1 and state = 'pending' for update",
+                )
+                .bind(request)
+                .fetch_optional(&mut *tx)
+                .await?;
+                let Some((fp,)) = fp else { return Ok(None) };
                 sqlx::query(
                     "update join_requests set state = 'rejected', reason = 'rejected', \
                      comment = $2, decided_by = $3, decided_at = now() where id = $1",
@@ -1489,7 +1541,7 @@ async fn pending_for_active(db: &sqlx::PgPool, ws: Uuid) -> Result<Vec<String>, 
 }
 
 /// What issuing needs: the master key, the CAs and a runner address.
-fn issue_ready(app: &AppState) -> Result<(), Vec<Event>> {
+pub(crate) fn issue_ready(app: &AppState) -> Result<(), Vec<Event>> {
     if app.repos.master_key.is_none() || app.ssh.get().is_none() {
         return Err(op_error(
             "ssh_ca_unavailable",
