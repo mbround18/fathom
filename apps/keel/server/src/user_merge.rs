@@ -247,7 +247,10 @@ async fn preview_merge(app: &AppState, req: &Request<'_>, keep: Uuid, merge: Uui
 }
 
 enum Outcome {
-    Done { sessions: Vec<String>, bumped: Vec<Uuid> },
+    Done {
+        sessions: Vec<String>,
+        bumped: Vec<Uuid>,
+    },
     Refused(&'static str),
 }
 

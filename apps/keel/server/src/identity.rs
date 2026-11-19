@@ -209,6 +209,17 @@ fn account_name(who: &SignInIdentity<'_>) -> String {
 /// [`SignInError::Disabled`] for a disabled account (audited `denied`),
 /// [`SignInError::NotMapped`] when the mapping refuses the identity (nothing written), or a
 /// database error.
+/// The sign-in audit context plus which method was used (spec 069).
+fn with_identity(mut context: Value, identity: Uuid, provider: &str) -> Value {
+    if let Value::Object(m) = &mut context {
+        m.insert("identity".into(), json!(identity));
+        m.insert("provider".into(), json!(provider));
+        context
+    } else {
+        json!({ "identity": identity, "provider": provider, "context": context })
+    }
+}
+
 pub async fn sign_in(
     pool: &PgPool,
     who: &SignInIdentity<'_>,
@@ -247,7 +258,7 @@ pub async fn sign_in(
                         target: json!({}),
                         decision: Decision::Denied,
                         reason: Some("account_disabled"),
-                        context,
+                        context: with_identity(context, identity, who.provider),
                     },
                 )
                 .await?;
@@ -353,7 +364,7 @@ pub async fn sign_in(
             target: json!({}),
             decision: Decision::Allowed,
             reason: None,
-            context,
+            context: with_identity(context, identity, who.provider),
         },
     )
     .await?;

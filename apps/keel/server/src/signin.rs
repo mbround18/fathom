@@ -226,6 +226,12 @@ pub async fn establish(
     })
 }
 
+fn link_failed(clear: HeaderValue) -> Response {
+    let mut r = Redirect::to("/account/sign-in?link=invalid").into_response();
+    r.headers_mut().append(header::SET_COOKIE, clear);
+    r
+}
+
 pub async fn callback(
     State(app): State<AppState>,
     Path(provider_id): Path<String>,
@@ -240,8 +246,8 @@ pub async fn callback(
     let ctx = context(provider.id(), peer);
     let state = q.get("state").map(String::as_str).unwrap_or_default();
     // Consumed whatever happens next: a login is single-use.
-    let pending = match app.logins.finish(&headers, state) {
-        Ok((pending, _)) => pending,
+    let (pending, return_to) = match app.logins.finish(&headers, state) {
+        Ok(found) => found,
         Err(why) => {
             tracing::warn!(provider = provider.id(), reason = %why, "sign-in callback refused");
             refused(&app, "login_state", ctx).await;
@@ -252,7 +258,12 @@ pub async fn callback(
             );
         }
     };
+    // A link attempt (spec 069): never signs in; every failure is the `invalid` outcome.
+    let link = return_to.strip_prefix("link:").map(str::to_owned);
     if q.contains_key("error") {
+        if link.is_some() {
+            return link_failed(clear);
+        }
         refused(&app, "provider_denied", ctx).await;
         return sign_in_failed(
             StatusCode::UNAUTHORIZED,
@@ -261,6 +272,9 @@ pub async fn callback(
         );
     }
     let Some(code) = q.get("code") else {
+        if link.is_some() {
+            return link_failed(clear);
+        }
         return sign_in_failed(
             StatusCode::BAD_REQUEST,
             clear,
@@ -269,6 +283,14 @@ pub async fn callback(
     };
     let completed = match provider.complete(pending, code, state).await {
         Ok(c) => c,
+        Err(e) if link.is_some() => {
+            tracing::warn!(
+                provider = provider.id(),
+                error = category(&e),
+                "link failed"
+            );
+            return link_failed(clear);
+        }
         Err(e) => {
             tracing::warn!(
                 provider = provider.id(),
@@ -288,6 +310,17 @@ pub async fn callback(
             );
         }
     };
+    if let Some(attempt) = link {
+        return crate::identities::complete_link(
+            &app,
+            &headers,
+            &attempt,
+            provider.id(),
+            completed.identity,
+            clear,
+        )
+        .await;
+    }
     match establish(&app, completed.identity, completed.tokens, ctx).await {
         Ok(est) => {
             // Only ever `/`: no return path from the request is followed.
@@ -329,12 +362,26 @@ pub async fn logout(
     SessionUser(session): SessionUser,
 ) -> Response {
     let provider = session.identity.provider.as_str();
-    match identity::find_user(&app.db, &session.identity.issuer, &session.identity.sub).await {
-        Ok(Some(user)) => {
+    // By the session row, not the identity: after a merge or a link the signed-in account may
+    // name a different user than the session's (spec 069).
+    let user: Result<Option<(uuid::Uuid, String, String, String)>, sqlx::Error> = sqlx::query_as(
+        "select u.id, u.issuer, u.subject, u.display_name \
+         from sessions s join users u on u.id = s.user_id where s.id = $1",
+    )
+    .bind(&session.id)
+    .fetch_optional(&app.db)
+    .await;
+    match user {
+        Ok(Some((id, issuer, subject, display_name))) => {
             record(
                 &app,
                 Entry {
-                    actor: &user.actor(),
+                    actor: &crate::audit::Actor::User {
+                        id,
+                        issuer,
+                        subject,
+                        display_name,
+                    },
                     action: "sign_out",
                     workspace: None,
                     target: json!({}),

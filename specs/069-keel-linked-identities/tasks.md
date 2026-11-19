@@ -83,10 +83,10 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 **Independent test**: quickstart scenario 2.
 
-- [ ] T008 [P] [US1] DB tests in `apps/keel/server/tests/identities.rs`:
+- [x] T008 [P] [US1] DB tests in `apps/keel/server/tests/identities.rs`:
   - `ListIdentities` returns only the caller's live methods, with `current` set for the session's identity and `sets_role` for OIDC under a role mapping.
   - The user list carries `sign_in` providers.
-- [ ] T009 [US1] Implement `ListIdentities` and the `Identities` push in the new `apps/keel/server/src/identities.rs`, wired in `dispatch.rs`. Fill `UserInfo.sign_in` in `governance.rs::users` and `Me.identities` in `identity.rs::me`.
+- [x] T009 [US1] Implement `ListIdentities` and the `Identities` push in the new `apps/keel/server/src/identities.rs`, wired in `dispatch.rs`. Fill `UserInfo.sign_in` in `governance.rs::users` and `Me.identities` in `identity.rs::me`.
 - [ ] T010 [P] [US1] Vitest `apps/keel/web/tests/unit/identities.test.ts` for `apps/keel/web/src/features/account/identities.ts`:
   - provider label and icon;
   - `removable` (false for the only live method);
@@ -105,7 +105,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 **Independent test**: quickstart scenarios 3 and 4.
 
-- [ ] T013 [P] [US2] DB tests `apps/keel/server/tests/user_merge.rs`:
+- [x] T013 [P] [US2] DB tests `apps/keel/server/tests/user_merge.rs`:
   - the preview lists what moves and changes nothing;
   - confirm moves identities, passkeys (renamed on clash), team memberships (shared team once), API tokens and trusted-signer keys (`user_id`);
   - role = max;
@@ -114,7 +114,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
   - a sign-in through B's former identity lands as A;
   - refusals `owner_only` (an admin, audited), `self_merge`, `keep_not_active`, `already_merged`, `changed_since_preview` (B joins a team between preview and confirm);
   - all or nothing (force a failure mid-transaction: nothing moved).
-- [ ] T014 [US2] Implement `apps/keel/server/src/user_merge.rs`:
+- [x] T014 [US2] Implement `apps/keel/server/src/user_merge.rs`:
   - `PreviewUserMerge`: owner only. It builds `MergeSide`s from the database and calls `plan_merge`. The `Draft` summary lists every moved item and the role before and after.
   - Pending op: re-check the owner, lock both users `for update` in id order and lock the active owners, rebuild the plan, and compare fingerprints. Then:
     - move rows, with team memberships via `insert … on conflict do nothing` then delete B's;
@@ -122,7 +122,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
     - mark B, bump both epochs as needed, delete B's sessions;
     - audit, commit, call `app.epoch_changed` for both, push `Users`, and push `Identities` to A.
   - Span `identity.merge`.
-- [ ] T015 [US2] History notes (research R7): add `merged_into_name` to the user lookups in `audit.rs` (actor), `runs.rs` (requested_by, approvals) and `review.rs` (approvers), with one DB test asserting "B" plus "A" after a merge. Hide merged users from the main `Users` list and return them with `merged_into` set.
+- [x] T015 [US2] History notes (research R7): add `merged_into_name` to the user lookups in `audit.rs` (actor), `runs.rs` (requested_by, approvals) and `review.rs` (approvers), with one DB test asserting "B" plus "A" after a merge. Hide merged users from the main `Users` list and return them with `merged_into` set.
 - [ ] T016 [US2] Web:
   - `features/users/MergeDialog.tsx`: pick the user to keep (searchable list of active users other than B), the preview summary, then Confirm with step-up via the existing preview/confirm flow.
   - **Merge** in the user row menu, owners only.
@@ -139,7 +139,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 **Independent test**: quickstart scenarios 5 and 6.
 
-- [ ] T018 [P] [US3] DB and HTTP tests in `apps/keel/server/tests/identities.rs`, driving the callback with the test provider the existing `signin` tests use:
+- [x] T018 [P] [US3] DB and HTTP tests in `apps/keel/server/tests/identities.rs`, driving the callback with the test provider the existing `signin` tests use:
   - **Success:** link, then sign out, then sign in through the new identity lands as the same user. The current session is unchanged, and no new session is created by the link.
   - **Refusals:**
     - `belongs_to_other_user` (nothing changes for either user);
@@ -149,11 +149,11 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
     - the ticket reused, expired (advance the test clock past 10 min), from another session of the same user, from another user's session, or with no session: each `invalid`/`expired`, nothing linked;
     - a preview without a passkey: `no_passkey`.
   - Every outcome is audited `identity_link` with the provider and account name, and no token fields.
-- [ ] T019 [US3] Implement link start in `apps/keel/server/src/identities.rs`:
+- [x] T019 [US3] Implement link start in `apps/keel/server/src/identities.rs`:
   - `PreviewIdentityLink`: refuse `no_passkey`, `link_disabled`, `unknown_provider`, `mapping_required`.
   - Confirm with step-up: insert `link_attempts` (ticket of 32 random bytes, base64url; store its SHA-256; `expires_at = now + 10 min`) and reply `IdentityLinkReady { url: "/auth/link/<ticket>" }`.
   - Route `GET /auth/link/{ticket}` in `serve.rs` per `contracts/http.md`: one `update … returning` that checks the user, session, unused and unexpired; then `provider.authorize` with `app.logins.begin(pending, format!("link:{id}"))`.
-- [ ] T020 [US3] Implement the callback branch in `apps/keel/server/src/signin.rs::callback`:
+- [x] T020 [US3] Implement the callback branch in `apps/keel/server/src/signin.rs::callback`:
   - When the return path from `logins.finish` starts with `link:`, complete the provider exchange and call `identities::complete_link`.
   - `complete_link` locks the attempt, re-checks the provider, session and expiry, decides the outcome per `contracts/http.md`, inserts the identity (`linked_via = 'link'`), mapping a unique violation to `belongs_to_other_user`, sets `completed_at`/`outcome`, and audits, all in one transaction.
   - Redirect to `/account/sign-in?link=<outcome>`, clearing the login cookie. Never call `establish`.
@@ -170,14 +170,14 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 **Independent test**: quickstart scenario 7.
 
-- [ ] T023 [P] [US4] DB tests in `apps/keel/server/tests/identities.rs`:
+- [x] T023 [P] [US4] DB tests in `apps/keel/server/tests/identities.rs`:
   - removing one of two methods sets `removed_at`;
   - it deletes the sessions with that `identity_id`, and the null-`identity_id` sessions when it is the backfilled identity (research R3), but not the remover's other-method session;
   - it is audited `identity_remove`;
   - the last method is refused `last_method`;
   - another user's identity gives `not_found`;
   - a later sign-in through the removed account creates a new user.
-- [ ] T024 [US4] Implement `PreviewIdentityRemove` in `apps/keel/server/src/identities.rs`: Confirm with step-up, the transaction above, `app.epoch_changed(user)` so sockets whose session row is gone close, then push `Identities`. Span `identity.remove`.
+- [x] T024 [US4] Implement `PreviewIdentityRemove` in `apps/keel/server/src/identities.rs`: Confirm with step-up, the transaction above, `app.epoch_changed(user)` so sockets whose session row is gone close, then push `Identities`. Span `identity.remove`.
 - [ ] T025 [US4] Web: **Remove** on each removable row of `SignInMethodsPage.tsx` (preview, then Confirm with step-up). Add the remove case to `s069/methods.spec.ts`.
 
 ## Phase 7: Polish

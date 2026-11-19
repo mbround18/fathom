@@ -161,6 +161,17 @@ impl Harness {
 
     /// Signs `sub` in through `provider`, as the callback would.
     pub async fn sign_in(&self, provider: Provider, sub: &str, name: &str) -> Established {
+        self.sign_in_with(provider, sub, name, &[]).await
+    }
+
+    /// [`Harness::sign_in`] carrying these groups (to match an OIDC role mapping).
+    pub async fn sign_in_with(
+        &self,
+        provider: Provider,
+        sub: &str,
+        name: &str,
+        groups: &[&str],
+    ) -> Established {
         let issuer = match provider {
             Provider::Github => GITHUB,
             Provider::Discord => DISCORD,
@@ -171,12 +182,17 @@ impl Harness {
             issuer: issuer.into(),
             sub: sub.into(),
             username: name.into(),
-            groups: vec![],
+            groups: groups.iter().map(|g| (*g).to_owned()).collect(),
             email: None,
         };
-        signin::establish(&self.app, who, tokens(), json!({ "provider": provider.as_str() }))
-            .await
-            .unwrap_or_else(|e| panic!("establish: {e:?}"))
+        signin::establish(
+            &self.app,
+            who,
+            tokens(),
+            json!({ "provider": provider.as_str() }),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("establish: {e:?}"))
     }
 
     /// Marks the session as having verified a passkey just now (step-up is then satisfied).
@@ -190,13 +206,15 @@ impl Harness {
 
     /// Gives `user` a passkey row named `name` (no ceremony; step-up is faked by `verified`).
     pub async fn passkey(&self, user: Uuid, id: &str, name: &str) {
-        sqlx::query("insert into passkeys (id, user_id, name, credential) values ($1, $2, $3, '{}')")
-            .bind(id)
-            .bind(user)
-            .bind(name)
-            .execute(&self.db.owner)
-            .await
-            .expect("passkey");
+        sqlx::query(
+            "insert into passkeys (id, user_id, name, credential) values ($1, $2, $3, '{}')",
+        )
+        .bind(id)
+        .bind(user)
+        .bind(name)
+        .execute(&self.db.owner)
+        .await
+        .expect("passkey");
     }
 
     pub async fn try_cmd(&self, est: &Established, cmd: Cmd) -> (StatusCode, Vec<Event>) {

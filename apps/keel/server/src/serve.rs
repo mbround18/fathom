@@ -340,6 +340,7 @@ pub fn router(app: AppState) -> Router {
         .route("/auth/login", get(crate::signin::login_query))
         .route("/auth/login/{provider}", get(crate::signin::login_path))
         .route("/auth/callback/{provider}", get(crate::signin::callback))
+        .route("/auth/link/{ticket}", get(crate::identities::link_start))
         .route("/auth/logout", post(crate::signin::logout).layer(csrf))
         .route("/api/v1/ws", get(crate::ws::upgrade))
         .route("/api/v1/cmd", post(crate::api::cmd))

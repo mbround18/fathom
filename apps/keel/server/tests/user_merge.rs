@@ -20,7 +20,9 @@ async fn exec(pool: &PgPool, sql: &str, ids: &[Uuid]) {
     for id in ids {
         q = q.bind(*id);
     }
-    q.execute(pool).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+    q.execute(pool)
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
 async fn team(pool: &PgPool, name: &str) -> Uuid {
@@ -138,7 +140,12 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
     let bea2 = h.sign_in(Provider::Discord, "2", "Bea").await; // a second session of B
     let (a, b) = (ada.user.id, bea.user.id);
     h.verified(&ada).await;
-    exec(&h.db.owner, "update users set instance_role = 'admin' where id = $1", &[b]).await;
+    exec(
+        &h.db.owner,
+        "update users set instance_role = 'admin' where id = $1",
+        &[b],
+    )
+    .await;
     let pool = &h.db.owner;
     let (shared, only_b) = (team(pool, "ops").await, team(pool, "web").await);
     join(pool, shared, a).await;
@@ -160,16 +167,34 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
         .await;
     assert!(p.step_up, "a merge needs step-up");
     for needle in [
-        "Bea", "Ada", "discord", "YubiKey (Bea)", "Phone", "web", "ops", "ci", "laptop", "admin",
+        "Bea",
+        "Ada",
+        "discord",
+        "YubiKey (Bea)",
+        "Phone",
+        "web",
+        "ops",
+        "ci",
+        "laptop",
+        "admin",
         "owner",
     ] {
         assert!(p.summary.contains(needle), "{needle} in {:?}", p.summary);
     }
-    assert_eq!(live_identities(&h.db.owner, b).await.len(), 1, "nothing moved");
+    assert_eq!(
+        live_identities(&h.db.owner, b).await.len(),
+        1,
+        "nothing moved"
+    );
 
     // Confirm.
     let events = h.confirm(&ada, p.preview_id).await;
-    assert_eq!(events.first(), Some(&Event::Confirmed { preview_id: p.preview_id }));
+    assert_eq!(
+        events.first(),
+        Some(&Event::Confirmed {
+            preview_id: p.preview_id
+        })
+    );
     let list = users(&events);
     let kept = list.iter().find(|u| u.id == a).expect("a");
     assert_eq!(kept.sign_in.len(), 2, "{kept:?}");
@@ -198,15 +223,30 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
     want.sort();
     assert_eq!(teams, want);
     assert_eq!(
-        count(pool, "select count(*) from team_members where user_id = $1", b).await,
+        count(
+            pool,
+            "select count(*) from team_members where user_id = $1",
+            b
+        )
+        .await,
         0
     );
     assert_eq!(
-        count(pool, "select count(*) from api_tokens where owner_user_id = $1", a).await,
+        count(
+            pool,
+            "select count(*) from api_tokens where owner_user_id = $1",
+            a
+        )
+        .await,
         1
     );
     assert_eq!(
-        count(pool, "select count(*) from trusted_signers where user_id = $1", a).await,
+        count(
+            pool,
+            "select count(*) from trusted_signers where user_id = $1",
+            a
+        )
+        .await,
         1
     );
 
@@ -220,7 +260,11 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
         .fetch_one(pool)
         .await
         .unwrap();
-    assert_eq!((merged_into, merged_at, disabled), (Some(a), true, true), "{role}");
+    assert_eq!(
+        (merged_into, merged_at, disabled),
+        (Some(a), true, true),
+        "{role}"
+    );
     assert_eq!(kept.instance_role, InstanceRole::Owner);
     assert!(h.epoch(b).await > epoch_b);
     assert_eq!(h.sessions_of(b).await, 0);
@@ -239,7 +283,10 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
     assert_eq!(t["teams_dropped_duplicate"], json!([shared]));
     assert_eq!(t["tokens"], json!([tok]));
     assert_eq!(t["signing_keys"], json!([key]));
-    assert_eq!(t["role_before"], json!({ "keep": "owner", "merge": "admin" }));
+    assert_eq!(
+        t["role_before"],
+        json!({ "keep": "owner", "merge": "admin" })
+    );
     assert_eq!(t["role_after"], "owner");
     assert_eq!(t["sessions_ended"], 2);
 
@@ -269,8 +316,18 @@ async fn merge_refusals() {
     let gone = h.sign_in(Provider::Github, "4", "Dot").await;
     let (a, b, c, d) = (ada.user.id, bea.user.id, cid.user.id, gone.user.id);
     h.verified(&ada).await;
-    exec(&h.db.owner, "update users set instance_role = 'admin' where id = $1", &[c]).await;
-    exec(&h.db.owner, "update users set disabled_at = now() where id = $1", &[d]).await;
+    exec(
+        &h.db.owner,
+        "update users set instance_role = 'admin' where id = $1",
+        &[c],
+    )
+    .await;
+    exec(
+        &h.db.owner,
+        "update users set disabled_at = now() where id = $1",
+        &[d],
+    )
+    .await;
 
     // An admin may not merge (audited).
     let events = h
@@ -282,10 +339,11 @@ async fn merge_refusals() {
     assert_eq!(audit[0]["decision"], "denied");
     assert_eq!(audit[0]["reason"], "owner_only");
 
-    let refused = async |keep, merge| {
-        h.cmd(&ada, Cmd::PreviewUserMerge { keep, merge }).await
-    };
-    assert_eq!(refused(a, a).await, vec![denied("preview_user_merge", "self_merge")]);
+    let refused = async |keep, merge| h.cmd(&ada, Cmd::PreviewUserMerge { keep, merge }).await;
+    assert_eq!(
+        refused(a, a).await,
+        vec![denied("preview_user_merge", "self_merge")]
+    );
     assert_eq!(
         refused(d, b).await,
         vec![denied("preview_user_merge", "keep_not_active")]
@@ -328,7 +386,10 @@ async fn merge_refusals() {
         .iter()
         .map(|r| r["reason"].as_str().unwrap_or("allowed").to_owned())
         .collect();
-    assert!(reasons.contains(&"changed_since_preview".to_owned()), "{reasons:?}");
+    assert!(
+        reasons.contains(&"changed_since_preview".to_owned()),
+        "{reasons:?}"
+    );
     h.db.drop().await;
 }
 
@@ -364,11 +425,21 @@ async fn a_failed_merge_moves_nothing() {
     );
     assert_eq!(live_identities(&h.db.owner, b).await.len(), 1);
     assert_eq!(
-        count(&h.db.owner, "select count(*) from passkeys where user_id = $1", b).await,
+        count(
+            &h.db.owner,
+            "select count(*) from passkeys where user_id = $1",
+            b
+        )
+        .await,
         1
     );
     assert_eq!(
-        count(&h.db.owner, "select count(*) from team_members where user_id = $1", b).await,
+        count(
+            &h.db.owner,
+            "select count(*) from team_members where user_id = $1",
+            b
+        )
+        .await,
         1
     );
     assert!(h.session_alive(&bea).await);

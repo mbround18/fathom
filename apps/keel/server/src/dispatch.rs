@@ -452,10 +452,12 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         Cmd::PreviewUserMerge { keep, merge } => {
             crate::user_merge::handle(app, req, keep, merge).await
         }
-        other @ (Cmd::PreviewIdentityLink { .. } | Cmd::PreviewIdentityRemove { .. }) => vec![Event::op_error(
-            "not_implemented",
-            format!("{} is not available yet.", other.name()),
-        )],
+        Cmd::PreviewIdentityLink { provider } => {
+            crate::identities::preview_link(app, req, provider).await
+        }
+        Cmd::PreviewIdentityRemove { identity } => {
+            crate::identities::preview_remove(app, req, identity).await
+        }
         // Governance (US6)
         other @ (Cmd::ListWorkspaces
         | Cmd::PreviewWorkspaceCreate { .. }
