@@ -706,7 +706,10 @@ const HOST_COLUMNS: &str = "h.id, h.workspace_id, h.inventory_name, h.state, h.a
      h.python_version, h.override_quorum, h.ledger_head, h.changed_outside, h.age_recipient, \
      h.zone_id, h.last_path, \
      (select count(*) from profile_suggestions s where s.host_id = h.id \
-       and s.dismissed_at is null) as suggestions";
+       and s.dismissed_at is null) as suggestions, \
+     (select u.display_name from join_requests j join users u on u.id = j.decided_by \
+       where j.host_id = h.id and j.via_preapproval and j.state = 'accepted' \
+       limit 1) as preapproved_by";
 
 #[derive(sqlx::FromRow)]
 struct HostRow {
@@ -730,6 +733,7 @@ struct HostRow {
     zone_id: Option<Uuid>,
     last_path: Option<serde_json::Value>,
     suggestions: i64,
+    preapproved_by: Option<String>,
 }
 
 impl HostRow {
@@ -771,8 +775,8 @@ impl HostRow {
             // Spec 068: the open converge is not filled in yet.
             converge: None,
             suggestions: u16::try_from(self.suggestions).unwrap_or(u16::MAX),
-            // Spec 070 US2 (T033) fills this in.
-            preapproved_by: None,
+            // Spec 070 US2 (T033).
+            preapproved_by: self.preapproved_by.clone(),
         }
     }
 }
@@ -832,7 +836,7 @@ async fn detail(app: &AppState, host: Uuid) -> Result<Option<HostDetail>, sqlx::
     let relays = crate::relays::relay_infos(app, row.workspace_id).await?;
     Ok(Some(HostDetail {
         outside_runs,
-        preapproved_by: None,
+        preapproved_by: row.preapproved_by.clone(),
         host: row.info(app, &listing, &relays),
         python_version: row.python_version.clone(),
         override_quorum: row.override_quorum.and_then(|q| u32::try_from(q).ok()),

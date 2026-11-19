@@ -751,13 +751,46 @@ async fn join_admitted(
     let mut allowed = req.allowed_profiles.to_vec();
     allowed.sort();
     allowed.dedup();
+    // Spec 070 US2: a pre-approved token enrols a listed name at once, or says why it did not.
+    let claimant = crate::join_preapproved::Claimant {
+        ws,
+        jti: &claims.jti,
+        existing: existing.as_ref().map(|e| e.0),
+        fingerprint: &fp,
+        line: &line,
+        attempt: req,
+        allowed: &allowed,
+        source: &source,
+    };
+    let miss = match crate::join_preapproved::claim(app, &mut tx, &claimant).await? {
+        crate::join_preapproved::Claim::Ordinary => None,
+        crate::join_preapproved::Claim::Miss(m) => Some(m),
+        crate::join_preapproved::Claim::Enrolled {
+            host,
+            request,
+            auto_converge,
+        } => {
+            let out = enrol_accepted(app, tx, key, ws, request, Some(host), &source).await?;
+            if matches!(out, JoinOutcome::Enrolled { .. })
+                && auto_converge
+                && let Err(err) = crate::converge::on_enrolled(app, host).await
+            {
+                tracing::error!(%host, error = %err, "converge on pre-approved join failed");
+            }
+            crate::join_preapproved::push_changed(app, ws, &claims.jti).await;
+            return Ok(out);
+        }
+    };
+    let miss = crate::join_preapproved::miss_str(miss);
     let id = match &existing {
         Some((id, state, ..)) if state == "pending" => {
-            // A retry: new facts, same request, same decision.
+            // A retry: new facts, same request, same decision. It records the token it came
+            // with, so a fallback from a pre-approved token links to that token (spec 070).
             sqlx::query(
                 "update join_requests set inventory_name = $2, allowed_profiles = $3, \
                  require_signed = $4, hostname = $5, os = $6, arch = $7, runner_version = $8, \
-                 source_addr = $9, last_seen_at = now() where id = $1",
+                 source_addr = $9, preapproval_miss = $10, jti = $11, last_seen_at = now() \
+                 where id = $1",
             )
             .bind(id)
             .bind(req.inventory_name)
@@ -768,6 +801,8 @@ async fn join_admitted(
             .bind(req.arch)
             .bind(req.runner_version)
             .bind(&source)
+            .bind(&miss)
+            .bind(&claims.jti)
             .execute(&mut *tx)
             .await?;
             *id
@@ -786,8 +821,8 @@ async fn join_admitted(
             sqlx::query(
                 "insert into join_requests (id, workspace_id, jti, ssh_key_fingerprint, \
                  ssh_public_key, inventory_name, allowed_profiles, require_signed, hostname, os, \
-                 arch, runner_version, source_addr) \
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
+                 arch, runner_version, source_addr, preapproval_miss) \
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
                  on conflict (workspace_id, ssh_key_fingerprint) do update set \
                  jti = excluded.jti, ssh_public_key = excluded.ssh_public_key, \
                  inventory_name = excluded.inventory_name, \
@@ -796,7 +831,8 @@ async fn join_admitted(
                  os = excluded.os, arch = excluded.arch, \
                  runner_version = excluded.runner_version, source_addr = excluded.source_addr, \
                  state = 'pending', reason = null, comment = null, first_seen_at = now(), \
-                 last_seen_at = now(), decided_by = null, decided_at = null, host_id = null",
+                 last_seen_at = now(), decided_by = null, decided_at = null, host_id = null, \
+                 via_preapproval = false, preapproval_miss = excluded.preapproval_miss",
             )
             .bind(id)
             .bind(ws)
@@ -811,6 +847,7 @@ async fn join_admitted(
             .bind(req.arch)
             .bind(req.runner_version)
             .bind(&source)
+            .bind(&miss)
             .execute(&mut *tx)
             .await?;
             audit::record(
@@ -822,7 +859,11 @@ async fn join_admitted(
                     target: json!({ "join_request": id, "fingerprint": fp }),
                     decision: Decision::Allowed,
                     reason: None,
-                    context: json!({ "jti": claims.jti, "source": source }),
+                    context: json!({
+                        "jti": claims.jti,
+                        "source": source,
+                        "preapproval_miss": miss,
+                    }),
                 },
             )
             .await?;
