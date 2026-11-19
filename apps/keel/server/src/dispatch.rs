@@ -449,9 +449,10 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         Cmd::RecoverPasskeys { code } => passkeys::recover(app, req, &code).await,
         // Sign-in methods (spec 069): the caller's own.
         Cmd::ListIdentities => crate::identities::list(app, req).await,
-        other @ (Cmd::PreviewIdentityLink { .. }
-        | Cmd::PreviewIdentityRemove { .. }
-        | Cmd::PreviewUserMerge { .. }) => vec![Event::op_error(
+        Cmd::PreviewUserMerge { keep, merge } => {
+            crate::user_merge::handle(app, req, keep, merge).await
+        }
+        other @ (Cmd::PreviewIdentityLink { .. } | Cmd::PreviewIdentityRemove { .. }) => vec![Event::op_error(
             "not_implemented",
             format!("{} is not available yet.", other.name()),
         )],

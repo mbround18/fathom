@@ -292,7 +292,7 @@ pub(crate) fn preview(
     vec![Event::Preview(app.previews.create(&key, draft, op))]
 }
 
-fn draft(action: &str, summary: String, affected: Vec<String>, step_up: bool) -> Draft {
+pub(crate) fn draft(action: &str, summary: String, affected: Vec<String>, step_up: bool) -> Draft {
     Draft {
         action: action.to_owned(),
         summary,
@@ -324,7 +324,7 @@ fn core_instance_role(r: InstanceRole) -> keel_core::InstanceRole {
     }
 }
 
-fn decode<T: std::str::FromStr<Err = keel_core::domain::ParseError>>(
+pub(crate) fn decode<T: std::str::FromStr<Err = keel_core::domain::ParseError>>(
     s: &str,
 ) -> Result<T, sqlx::Error> {
     s.parse::<T>().map_err(|e| sqlx::Error::Decode(Box::new(e)))
@@ -1343,7 +1343,7 @@ async fn list_users(app: &AppState, req: &Request<'_>) -> Vec<Event> {
     users(app).await
 }
 
-async fn users(app: &AppState) -> Vec<Event> {
+pub(crate) async fn users(app: &AppState) -> Vec<Event> {
     let result: Result<Vec<UserInfo>, sqlx::Error> = async {
         let rows: Vec<UserListRow> = sqlx::query_as(
             "select u.id, u.display_name, u.email, u.instance_role, u.disabled_at is not null, \

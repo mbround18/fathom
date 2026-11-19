@@ -790,10 +790,13 @@ async fn review_event(app: &AppState, group: Uuid) -> Vec<Event> {
         Option<String>,
         OffsetDateTime,
         Option<OffsetDateTime>,
+        Option<String>,
     );
     let decisions: Vec<DecisionRow> = match sqlx::query_as(
-        "select coalesce(u.email, u.display_name), a.decision, a.comment, a.at, a.expires_at \
+        "select coalesce(u.email, u.display_name), a.decision, a.comment, a.at, a.expires_at, \
+         m.display_name \
          from approvals a join users u on u.id = a.approver_user_id \
+         left join users m on m.id = u.merged_into \
          where a.review_group_id = $1 and a.kind = 'override' order by a.at, a.id",
     )
     .bind(group)
@@ -810,10 +813,10 @@ async fn review_event(app: &AppState, group: Uuid) -> Vec<Event> {
         decisions: decisions
             .into_iter()
             .map(
-                |(approver, decision, comment, at, expires)| ReviewDecision {
+                |(approver, decision, comment, at, expires, merged_into_name)| ReviewDecision {
                     approver,
-                    // Filled once merges exist (spec 069 US4).
-                    merged_into_name: None,
+                    // A merged approver keeps their name, noting who they became (spec 069).
+                    merged_into_name,
                     approve: decision == "approve",
                     comment,
                     at: ts(at),

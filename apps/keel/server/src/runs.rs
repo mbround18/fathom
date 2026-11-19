@@ -1537,8 +1537,10 @@ const RUN_COLUMNS: &str = "r.id, r.workspace_id, r.binding_id, r.job_id, r.job_n
        from run_check_states c where c.run_id = r.id) as checks, \
      (select coalesce(jsonb_agg(jsonb_build_object( \
          'user', a.approver_user_id, \
-         'name', case when u.id is null or u.disabled_at is not null then 'Deleted user' \
+         'name', case when u.id is null \
+           or (u.disabled_at is not null and u.merged_into is null) then 'Deleted user' \
            else u.display_name end, \
+         'merged_into_name', (select m.display_name from users m where m.id = u.merged_into), \
          'role', a.approver_role, \
          'at_us', (extract(epoch from a.at) * 1000000)::bigint, \
          'decision', a.decision, \
@@ -1551,6 +1553,8 @@ const RUN_COLUMNS: &str = "r.id, r.workspace_id, r.binding_id, r.job_id, r.job_n
 struct AnswerRow {
     user: Uuid,
     name: String,
+    #[serde(default)]
+    merged_into_name: Option<String>,
     role: Option<String>,
     at_us: i64,
     decision: String,
@@ -1566,8 +1570,8 @@ impl AnswerRow {
             ApprovalEntry {
                 user: self.user,
                 name: self.name,
-                // Filled once merges exist (spec 069 US4).
-                merged_into_name: None,
+                // A merged approver keeps their name, noting who they became (spec 069).
+                merged_into_name: self.merged_into_name,
                 role: self.role,
                 at: ts(at),
                 reason: self.reason,

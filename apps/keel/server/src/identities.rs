@@ -7,9 +7,11 @@
 //!   command that changed them; other sockets re-read with `ListIdentities`.
 
 use keel_protocol::{Event, IdentityInfo, Provider};
+use serde_json::Value;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::audit::{self, Actor, Decision, Entry};
 use crate::dispatch::Request;
 use crate::governance::{internal, ts};
 use crate::serve::AppState;
@@ -81,4 +83,42 @@ pub async fn reply(app: &AppState, user: Uuid, session: Option<&str>) -> Vec<Eve
 /// `ListIdentities`: the caller's own live methods.
 pub async fn list(app: &AppState, req: &Request<'_>) -> Vec<Event> {
     reply(app, req.caller.user.id, req.session).await
+}
+
+/// Audits a refusal as `audit_action` (denied, with `target`) in its own transaction and
+/// replies `Denied` naming `cmd` (the preview command, or the action at confirm time).
+pub(crate) async fn refuse(
+    app: &AppState,
+    actor: &Actor,
+    cmd: &str,
+    audit_action: &str,
+    reason: &str,
+    target: Value,
+    context: Value,
+) -> Vec<Event> {
+    let result = async {
+        let mut tx = app.db.begin().await?;
+        audit::record(
+            &mut tx,
+            Entry {
+                actor,
+                action: audit_action,
+                workspace: None,
+                target,
+                decision: Decision::Denied,
+                reason: Some(reason),
+                context,
+            },
+        )
+        .await?;
+        tx.commit().await
+    }
+    .await;
+    if let Err(e) = result {
+        tracing::error!(error = %e, "audit write failed");
+    }
+    vec![Event::Denied {
+        action: cmd.to_owned(),
+        reason: reason.to_owned(),
+    }]
 }
