@@ -38,6 +38,19 @@ use tokio::net::TcpListener;
 use crate::config::Config;
 use crate::link::Shared;
 
+/// This build's version: the package version, plus the commit when the release build named one
+/// (`KEEL_BUILD_REVISION` at compile time; [`keel_exec::build_version`]). Keel shows it on the
+/// Relays tab, so a rollout of a new build is visible even when the package version is unchanged.
+pub fn version() -> &'static str {
+    static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        keel_exec::build_version::build_version(
+            env!("CARGO_PKG_VERSION"),
+            option_env!("KEEL_BUILD_REVISION"),
+        )
+    });
+    &VERSION
+}
+
 /// The relay's own limits (contracts/relay.md "Limits"). Keel enforces its own again (T060).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {

@@ -150,7 +150,7 @@ impl Runner {
 
         let hello = Frame::Hello {
             host_id,
-            version: env!("CARGO_PKG_VERSION").to_owned(),
+            version: crate::version().to_owned(),
             ansible_core: crate::venv::ansible_core_version(&self.cfg.venv),
             python: crate::venv::python_version(&self.cfg.venv),
             allowed_profiles: self.policy.allowed_profiles.clone(),

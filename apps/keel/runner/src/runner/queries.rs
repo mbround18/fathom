@@ -785,7 +785,7 @@ impl Answerer {
             "kernel": uname_field(|u| &u.release[..]),
             "arch": std::env::consts::ARCH,
             "uptime_s": uptime_s,
-            "runner_version": env!("CARGO_PKG_VERSION"),
+            "runner_version": crate::version(),
             "ansible_core": crate::venv::ansible_core_version(&self.cfg.venv),
         })
     }

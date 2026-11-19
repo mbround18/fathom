@@ -71,8 +71,12 @@ RUNNER_DIST_OUT ?= $(ROOT)/target/keel-runner-release
 keel-runner-release: ## Static runner and relay binaries (x86_64, aarch64) + SHA256SUMS into RUNNER_DIST_OUT
 	@$(MAKE) --no-print-directory -C $(ROOT) gc
 	rm -rf $(RUNNER_DIST_OUT)
+	@# The same REVISION as `image` (the commit, -dirty for a dirty tree), so the files match.
+	rev=$$(git -C $(ROOT) rev-parse HEAD); \
+	if [ -n "$$(git -C $(ROOT) status --porcelain)" ]; then rev="$$rev-dirty"; fi; \
 	docker build -f $(ROOT)/apps/keel/Dockerfile --target runner-dist \
 	  --build-arg RUST_VERSION=$(RUST_VERSION) \
+	  --build-arg REVISION="$$rev" \
 	  --output type=local,dest=$(RUNNER_DIST_OUT) $(ROOT)
 	cd $(RUNNER_DIST_OUT) && sha256sum --check --quiet SHA256SUMS
 	@cd $(RUNNER_DIST_OUT) && for f in x86_64/keel-runner x86_64/keel-executor x86_64/keel-relay \

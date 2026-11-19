@@ -164,7 +164,7 @@ impl Runner {
             hostname: facts.hostname,
             os: facts.os,
             arch: facts.arch,
-            runner_version: env!("CARGO_PKG_VERSION").to_owned(),
+            runner_version: crate::version().to_owned(),
         };
         write_frame(&mut stream, &request)
             .await

@@ -276,7 +276,7 @@ async fn control_loop(
     shared: &Shared,
     peer: SocketAddr,
 ) -> String {
-    let version = env!("CARGO_PKG_VERSION");
+    let version = crate::version();
     let hello = Frame::Hello {
         version: version.to_owned(),
         relay_key_fingerprint: shared.fingerprint.clone(),

@@ -358,7 +358,7 @@ async fn pending_backs_off_and_enrolled_saves_the_cert_and_deletes_the_token() {
                 assert!(hostname.len() <= 253);
                 assert!(os.len() <= 128);
                 assert_eq!(arch, std::env::consts::ARCH);
-                assert_eq!(runner_version, env!("CARGO_PKG_VERSION"));
+                assert_eq!(runner_version, keel_runner::version());
             }
             other => panic!("{other:?}"),
         }

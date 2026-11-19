@@ -2,6 +2,7 @@
 //!
 //! Spec 055 (Keel). Phase 1 scaffolding: modules are filled by later phases, tests first.
 
+pub mod build_version;
 pub mod ca;
 pub mod client_config;
 pub mod codec;

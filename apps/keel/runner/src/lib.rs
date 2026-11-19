@@ -15,6 +15,19 @@ pub mod policy;
 pub mod runner;
 pub mod venv;
 
+/// This build's version: the package version, plus the commit when the release build named one
+/// (`KEEL_BUILD_REVISION` at compile time; [`keel_exec::build_version`]). Keel shows it on the
+/// Hosts page, so a rollout of a new build is visible even when the package version is unchanged.
+pub fn version() -> &'static str {
+    static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        keel_exec::build_version::build_version(
+            env!("CARGO_PKG_VERSION"),
+            option_env!("KEEL_BUILD_REVISION"),
+        )
+    });
+    &VERSION
+}
+
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;

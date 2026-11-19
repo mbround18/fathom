@@ -458,7 +458,7 @@ async fn facts_and_applied_revision() {
     assert_eq!(facts["uptime_s"], 12345);
     assert_eq!(facts["os"], "Debian GNU/Linux 13 (trixie)");
     assert_eq!(facts["arch"], std::env::consts::ARCH);
-    assert_eq!(facts["runner_version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(facts["runner_version"], keel_runner::version());
     for key in ["hostname", "kernel", "ansible_core"] {
         assert!(facts.get(key).is_some(), "{key}");
     }

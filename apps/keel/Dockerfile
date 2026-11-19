@@ -72,13 +72,17 @@ COPY . .
 # Ansible roles key keel_runner_sha256 and keel_relay_sha256: keel-relay (spec 067 T048) is in the
 # same SHA256SUMS. Neither binary links OpenSSL since 067 T067; the static check below fails the
 # build if one starts to.
+# REVISION (the commit, as on the server stage's label) is compiled in, so a runner or relay reports
+# `<version>+<short commit>` and a rollout shows on the Hosts page. `make image` and
+# `make keel-runner-release` pass the same value, so the image's runner files match the release.
+ARG REVISION=
 RUN --mount=type=cache,id=keel-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=keel-cargo-git,target=/usr/local/cargo/git \
     set -eu; \
     pkgs="-p keel-runner -p keel-relay"; bins="keel-runner keel-executor keel-relay"; \
     for arch in x86_64 aarch64; do \
       target="$arch-unknown-linux-musl"; \
-      cargo zigbuild --release --locked --target "$target" $pkgs --bins \
+      KEEL_BUILD_REVISION="$REVISION" cargo zigbuild --release --locked --target "$target" $pkgs --bins \
         --features keel-runner/vendored-openssl; \
       mkdir -p "/out/$arch"; \
       for bin in $bins; do \

@@ -232,7 +232,7 @@ async fn hello_comes_first_then_a_pong_for_each_ping() {
     else {
         panic!("first frame {:?}", keel.hello);
     };
-    assert_eq!(version, env!("CARGO_PKG_VERSION"));
+    assert_eq!(version, keel_relay::version());
     assert_eq!(
         relay_key_fingerprint,
         keel_relay::key::public_lines(&relay.host)[1]
