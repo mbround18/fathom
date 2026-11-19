@@ -113,3 +113,10 @@ Remove `KEEL_OIDC_ROLE_CLAIM` and the value lists, then restart Keel.
 - People keep the role they last had.
 - Their roles stay tagged "Identity provider" until an admin changes them on the Users page.
 - From then on, Keel manages those roles again.
+
+## People with more than one sign-in method
+
+Someone can sign in through your identity provider and also through GitHub or Discord, once they
+add those methods or an owner merges their accounts. Only a sign-in through your identity provider
+recomputes their role; the others leave it as it is. See
+[Sign-in methods and merging people](sign-in.md).

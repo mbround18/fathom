@@ -182,7 +182,7 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
 
 ## Phase 7: Polish
 
-- [ ] T026 [P] Guide `docs/guides/keel/sign-in.md` (sign-in methods, adding and removing one, owner merge and what moves, roles with an identity provider, the `KEEL_IDENTITY_LINKING` switch). Link it from `docs/guides/keel/README.md` and `docs/guides/keel/oidc-roles.md`.
+- [x] T026 [P] Guide `docs/guides/keel/sign-in.md` (sign-in methods, adding and removing one, owner merge and what moves, roles with an identity provider, the `KEEL_IDENTITY_LINKING` switch). Link it from `docs/guides/keel/README.md` and `docs/guides/keel/oidc-roles.md`.
 - [x] T027 Impeccable polish pass on `SignInMethodsPage.tsx`, `MergeDialog.tsx` and the People page changes, with their surroundings.
 - [ ] T028 Main session only: `scripts/ci.sh` once on the merged branch, reporting wall time, the slowest steps, the delta from the last pass and one speed-up idea.
 - [ ] T029 `scripts/hygiene.sh`, removing worktrees and branches.
