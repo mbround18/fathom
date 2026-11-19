@@ -20,9 +20,9 @@ use crate::governance::{
 };
 // Hosts and the SSH CAs (US7)
 use crate::host::{
-    EnrollToken, EnrollmentInfo, HostDetail, HostInfo, HostStatus, JoinBatchProblem,
-    JoinBatchSkip, JoinProfileSuggestion, JoinRequestInfo, JoinTokenInfo, JoinTokenSecret,
-    PreapprovedTokenInfo, SshCaInfo,
+    EnrollToken, EnrollmentInfo, HostDetail, HostInfo, HostStatus, JoinBatchProblem, JoinBatchSkip,
+    JoinProfileSuggestion, JoinRequestInfo, JoinTokenInfo, JoinTokenSecret, PreapprovedTokenInfo,
+    SshCaInfo,
 };
 // Signed mode: review and signers (US8)
 use crate::review::{

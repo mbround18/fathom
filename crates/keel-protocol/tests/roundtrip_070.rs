@@ -155,7 +155,9 @@ fn bulk_enrolment_commands() {
             "list_preapproved_tokens",
         ),
         (
-            Cmd::PreviewPreapprovedTokenRetire { jti: "a".repeat(32) },
+            Cmd::PreviewPreapprovedTokenRetire {
+                jti: "a".repeat(32),
+            },
             "preview_preapproved_token_retire",
         ),
     ];
@@ -206,10 +208,13 @@ fn command_inputs_are_checked() {
             "data": {"workspace": id(2), "rows": [row], "skip_failing": false}
         }))
     };
-    assert!(batch(json!({"request": id(7), "inventory_name": "web-1", "profiles": ["web"]})).is_ok());
+    assert!(
+        batch(json!({"request": id(7), "inventory_name": "web-1", "profiles": ["web"]})).is_ok()
+    );
     assert!(batch(json!({"request": id(7), "inventory_name": "-web", "profiles": []})).is_err());
     assert!(
-        batch(json!({"request": id(7), "inventory_name": "web-1", "profiles": ["a", "a"]})).is_err(),
+        batch(json!({"request": id(7), "inventory_name": "web-1", "profiles": ["a", "a"]}))
+            .is_err(),
         "duplicate profiles"
     );
     assert!(
@@ -270,7 +275,9 @@ fn bulk_enrolment_events() {
         Event::PreapprovedTokens {
             tokens: vec![token_info()],
         },
-        Event::PreapprovedTokenChanged { token: token_info() },
+        Event::PreapprovedTokenChanged {
+            token: token_info(),
+        },
     ];
     for e in &events {
         round_trip(e);

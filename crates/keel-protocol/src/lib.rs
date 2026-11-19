@@ -72,9 +72,9 @@ pub use host::{
     JoinBatchProblem, JoinBatchRow, JoinBatchSkip, JoinComment, JoinProfileSuggestion,
     JoinRequestInfo, JoinRequestState, JoinRowProblem, JoinTokenInfo, JoinTokenSecret, MAX_BATCH,
     MAX_HOST_PROFILES, MAX_JOIN_TOKEN_DAYS, MAX_PREAPPROVED_HOURS, MAX_PREAPPROVED_NAMES,
-    MAX_PREAPPROVED_TOKENS, OutsideRunInfo, PreapprovalMiss, PreapprovedName,
-    PreapprovedNameSpec, PreapprovedNameState, PreapprovedTokenInfo, PreapprovedTokenState,
-    SshCaInfo, SshCaKind, SshCaState, SuggestedFrom,
+    MAX_PREAPPROVED_TOKENS, OutsideRunInfo, PreapprovalMiss, PreapprovedName, PreapprovedNameSpec,
+    PreapprovedNameState, PreapprovedTokenInfo, PreapprovedTokenState, SshCaInfo, SshCaKind,
+    SshCaState, SuggestedFrom,
 };
 
 pub const PROTOCOL_VERSION: u32 = 1;
