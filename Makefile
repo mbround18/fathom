@@ -55,7 +55,7 @@ export CARGO_BUILD_JOBS
 # otherwise. It never fails a build.
 GC_DAYS        ?= 14
 # A day of feature/profile churn once left 130G in target/ with nothing older than GC_DAYS.
-GC_CARGO_MAX   ?= 60GB
+GC_CARGO_MAX   ?= 30GB
 GC_DOCKER_KEEP ?= 40GB
 
 WIN_TRIPLE := x86_64-pc-windows-msvc
