@@ -136,7 +136,7 @@ function Merged({ users }: { users: readonly UserInfo[] }) {
       </summary>
       <ul aria-label="Merged people" className="min-w-0">
         {users.map((u) => (
-          <li key={u.id} data-merged-user={u.display_name} className={ROW}>
+          <li key={u.id} data-merged-user={u.display_name} className={`${ROW} pl-7`}>
             <span className="font-medium">{u.display_name}</span>
             <span className="text-muted-foreground">merged into {u.merged_into?.display_name}</span>
           </li>

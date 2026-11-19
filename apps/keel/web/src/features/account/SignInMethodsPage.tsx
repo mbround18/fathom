@@ -68,7 +68,7 @@ function AccountCell({ identity }: { identity: IdentityInfo }) {
 }
 
 const COLUMNS: readonly Column<IdentityInfo>[] = [
-  { key: 'provider', header: 'Provider', className: 'w-40', cell: (i) => <ProviderCell identity={i} /> },
+  { key: 'provider', header: 'Provider', className: 'w-56', cell: (i) => <ProviderCell identity={i} /> },
   { key: 'account', header: 'Account', cell: (i) => <AccountCell identity={i} /> },
   {
     key: 'email',

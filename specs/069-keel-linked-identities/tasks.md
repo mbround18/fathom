@@ -87,17 +87,17 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
   - `ListIdentities` returns only the caller's live methods, with `current` set for the session's identity and `sets_role` for OIDC under a role mapping.
   - The user list carries `sign_in` providers.
 - [x] T009 [US1] Implement `ListIdentities` and the `Identities` push in the new `apps/keel/server/src/identities.rs`, wired in `dispatch.rs`. Fill `UserInfo.sign_in` in `governance.rs::users` and `Me.identities` in `identity.rs::me`.
-- [ ] T010 [P] [US1] Vitest `apps/keel/web/tests/unit/identities.test.ts` for `apps/keel/web/src/features/account/identities.ts`:
+- [x] T010 [P] [US1] Vitest `apps/keel/web/tests/unit/identities.test.ts` for `apps/keel/web/src/features/account/identities.ts`:
   - provider label and icon;
   - `removable` (false for the only live method);
   - the outcome banner copy for every outcome in `contracts/http.md`.
-- [ ] T011 [US1] Web:
+- [x] T011 [US1] Web:
   - `features/account/identities.ts` and `features/account/store.ts`;
   - `features/account/SignInMethodsPage.tsx`, a table that becomes stacked cards under 640 px, with columns provider, account, email, linked, last used, and a "role set by your identity provider" note;
   - the only method shows "This is your only way in" instead of Remove;
   - route `ACCOUNT_SIGN_IN = '/account/sign-in'` in `app/nav.ts` and `app/routes.tsx` (`React.lazy`), and an account menu entry next to Passkeys in `app/Shell.tsx`;
   - provider chips per user in `features/users/UsersPage.tsx`.
-- [ ] T012 [US1] Fake backend `apps/keel/web/tests/support/fake-identities.ts`, and Playwright `apps/keel/web/tests/e2e/s069/methods.spec.ts`: one method with no Remove, an OIDC method with the role note, provider chips on People. Add a `s069` project to `apps/keel/web/playwright.config.ts`.
+- [x] T012 [US1] Fake backend `apps/keel/web/tests/support/fake-identities.ts`, and Playwright `apps/keel/web/tests/e2e/s069/methods.spec.ts`: one method with no Remove, an OIDC method with the role note, provider chips on People. Add a `s069` project to `apps/keel/web/playwright.config.ts`.
 
 ## Phase 4: User Story 2, merge two users (P1)
 
@@ -123,12 +123,12 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
     - audit, commit, call `app.epoch_changed` for both, push `Users`, and push `Identities` to A.
   - Span `identity.merge`.
 - [x] T015 [US2] History notes (research R7): add `merged_into_name` to the user lookups in `audit.rs` (actor), `runs.rs` (requested_by, approvals) and `review.rs` (approvers), with one DB test asserting "B" plus "A" after a merge. Hide merged users from the main `Users` list and return them with `merged_into` set.
-- [ ] T016 [US2] Web:
+- [x] T016 [US2] Web:
   - `features/users/MergeDialog.tsx`: pick the user to keep (searchable list of active users other than B), the preview summary, then Confirm with step-up via the existing preview/confirm flow.
   - **Merge** in the user row menu, owners only.
   - A collapsed **Merged** disclosure on `UsersPage.tsx` ("B, merged into A on <date>").
   - Render "B (merged into A)" where the audit, run and review views show a user name.
-- [ ] T017 [US2] Playwright `apps/keel/web/tests/e2e/s069/merge.spec.ts`:
+- [x] T017 [US2] Playwright `apps/keel/web/tests/e2e/s069/merge.spec.ts`:
   - an owner merges B into A, and A is listed once with both chips, B under Merged;
   - an admin sees no Merge;
   - `changed_since_preview` shows its message.
@@ -158,11 +158,11 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
   - `complete_link` locks the attempt, re-checks the provider, session and expiry, decides the outcome per `contracts/http.md`, inserts the identity (`linked_via = 'link'`), mapping a unique violation to `belongs_to_other_user`, sets `completed_at`/`outcome`, and audits, all in one transaction.
   - Redirect to `/account/sign-in?link=<outcome>`, clearing the login cookie. Never call `establish`.
   - Span `identity.link`.
-- [ ] T021 [US3] Web:
+- [x] T021 [US3] Web:
   - **Add a sign-in method** on `SignInMethodsPage.tsx`: a provider picker listing the configured providers, then the preview, Confirm with step-up, then `window.location.assign(url)`.
   - The `?link=` outcome banner (strip the query after showing it).
   - "Add a passkey first" with a link to Passkeys when the user has none.
-- [ ] T022 [US3] Playwright `apps/keel/web/tests/e2e/s069/link.spec.ts` (fake backend): the flow up to the redirect URL, each outcome banner, and the no-passkey message.
+- [x] T022 [US3] Playwright `apps/keel/web/tests/e2e/s069/link.spec.ts` (fake backend): the flow up to the redirect URL, each outcome banner, and the no-passkey message.
 
 ## Phase 6: User Story 4, remove a sign-in method (P3)
 
@@ -178,12 +178,12 @@ data-model.md, contracts/protocol.md, contracts/http.md and quickstart.md.
   - another user's identity gives `not_found`;
   - a later sign-in through the removed account creates a new user.
 - [x] T024 [US4] Implement `PreviewIdentityRemove` in `apps/keel/server/src/identities.rs`: Confirm with step-up, the transaction above, `app.epoch_changed(user)` so sockets whose session row is gone close, then push `Identities`. Span `identity.remove`.
-- [ ] T025 [US4] Web: **Remove** on each removable row of `SignInMethodsPage.tsx` (preview, then Confirm with step-up). Add the remove case to `s069/methods.spec.ts`.
+- [x] T025 [US4] Web: **Remove** on each removable row of `SignInMethodsPage.tsx` (preview, then Confirm with step-up). Add the remove case to `s069/methods.spec.ts`.
 
 ## Phase 7: Polish
 
 - [ ] T026 [P] Guide `docs/guides/keel/sign-in.md` (sign-in methods, adding and removing one, owner merge and what moves, roles with an identity provider, the `KEEL_IDENTITY_LINKING` switch). Link it from `docs/guides/keel/README.md` and `docs/guides/keel/oidc-roles.md`.
-- [ ] T027 Impeccable polish pass on `SignInMethodsPage.tsx`, `MergeDialog.tsx` and the People page changes, with their surroundings.
+- [x] T027 Impeccable polish pass on `SignInMethodsPage.tsx`, `MergeDialog.tsx` and the People page changes, with their surroundings.
 - [ ] T028 Main session only: `scripts/ci.sh` once on the merged branch, reporting wall time, the slowest steps, the delta from the last pass and one speed-up idea.
 - [ ] T029 `scripts/hygiene.sh`, removing worktrees and branches.
 
