@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod harness;
+
 use keel_server::identity::SignInIdentity;
 use sqlx::PgPool;
 use uuid::Uuid;

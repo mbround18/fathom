@@ -30,6 +30,8 @@ pub mod ws;
 
 // Governance (US6)
 pub mod governance;
+// Linked sign-in identities and user merge (spec 069)
+pub mod identities;
 
 // Runs (US2)
 pub mod runs;

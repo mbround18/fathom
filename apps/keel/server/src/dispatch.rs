@@ -447,9 +447,9 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         Cmd::ListPasskeys => passkeys::list(app, req.caller).await,
         Cmd::PreviewPasskeyRemove { id } => passkeys::preview_remove(app, req, id).await,
         Cmd::RecoverPasskeys { code } => passkeys::recover(app, req, &code).await,
-        // Sign-in methods (spec 069): handlers land with US1-US4 (T009, T014, T019, T024).
-        other @ (Cmd::ListIdentities
-        | Cmd::PreviewIdentityLink { .. }
+        // Sign-in methods (spec 069): the caller's own.
+        Cmd::ListIdentities => crate::identities::list(app, req).await,
+        other @ (Cmd::PreviewIdentityLink { .. }
         | Cmd::PreviewIdentityRemove { .. }
         | Cmd::PreviewUserMerge { .. }) => vec![Event::op_error(
             "not_implemented",

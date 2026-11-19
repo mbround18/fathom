@@ -6,14 +6,17 @@ mod common;
 mod identities_support;
 
 use common::TestDb;
+use identities_support::harness::Harness;
 use identities_support::{
     DISCORD, GITHUB, LINKED_IDENTITIES, OIDC, live_identities, seed_user, who,
 };
 use keel_core::InstanceRole;
+use keel_protocol::{Cmd, Event, IdentityInfo, Provider as Pv};
 use keel_server::db;
 use keel_server::identity::{self, SignInError};
 use serde_json::json;
 use time::{Duration, OffsetDateTime};
+use web_auth::session::Provider;
 
 #[tokio::test]
 async fn backfill_keeps_every_sign_in_on_its_user() {
@@ -118,4 +121,124 @@ async fn new_sign_in_creates_user_and_identity_and_session_records_it() {
             .unwrap();
     assert_eq!(stored, Some(first.identity));
     t.drop().await;
+}
+
+// ---- US1: see how I sign in (T008) ---------------------------------------------------------
+
+/// Links `(issuer, subject)` to `user` directly, as a finished link would.
+async fn link_row(
+    h: &Harness,
+    user: uuid::Uuid,
+    provider: &str,
+    issuer: &str,
+    subject: &str,
+) -> uuid::Uuid {
+    let id = uuid::Uuid::now_v7();
+    sqlx::query(
+        "insert into user_identities (id, user_id, provider, issuer, subject, account_name, \
+         linked_via) values ($1, $2, $3, $4, $5, $6, 'link')",
+    )
+    .bind(id)
+    .bind(user)
+    .bind(provider)
+    .bind(issuer)
+    .bind(subject)
+    .bind(format!("acct-{subject}"))
+    .execute(&h.db.owner)
+    .await
+    .expect("link row");
+    id
+}
+
+fn identities(events: &[Event]) -> Vec<IdentityInfo> {
+    match events.last() {
+        Some(Event::Identities { items }) => items.clone(),
+        other => panic!("expected Identities, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn list_identities_shows_only_my_live_methods_with_current_and_sets_role() {
+    let mapping = [
+        ("KEEL_OIDC_ROLE_CLAIM", "groups"),
+        ("KEEL_OIDC_USER_VALUES", "keel-users"),
+    ];
+    let Some(h) = Harness::new("list_identities_live_current", &mapping).await else {
+        return;
+    };
+    let ada = h.sign_in(Provider::Github, "1", "Ada").await;
+    let bob = h.sign_in(Provider::Github, "2", "Bob").await;
+    let oidc = link_row(&h, ada.user.id, "oidc", OIDC, "ada-sub").await;
+    let gone = link_row(&h, ada.user.id, "discord", DISCORD, "9").await;
+    sqlx::query("update user_identities set removed_at = now() where id = $1")
+        .bind(gone)
+        .execute(&h.db.owner)
+        .await
+        .unwrap();
+    link_row(&h, bob.user.id, "discord", DISCORD, "8").await;
+
+    let items = identities(&h.cmd(&ada, Cmd::ListIdentities).await);
+    assert_eq!(items.len(), 2, "{items:?}");
+    let gh = items
+        .iter()
+        .find(|i| i.provider == Pv::Github)
+        .expect("github");
+    assert!(gh.current, "the session came through GitHub");
+    assert!(!gh.sets_role);
+    assert_eq!(gh.account_name, "Ada");
+    assert!(gh.last_used_at.is_some());
+    let o = items.iter().find(|i| i.id == oidc).expect("oidc");
+    assert_eq!(o.provider, Pv::Oidc);
+    assert!(!o.current);
+    assert!(o.sets_role, "OIDC under a role mapping sets the role");
+    assert!(o.last_used_at.is_none());
+
+    // The user list carries each user's sign-in providers, sorted. (Under a mapping GitHub
+    // sign-ins start as users: make Ada an admin to read it.)
+    sqlx::query("update users set instance_role = 'admin' where id = $1")
+        .bind(ada.user.id)
+        .execute(&h.db.owner)
+        .await
+        .unwrap();
+    let events = h.cmd(&ada, Cmd::ListUsers).await;
+    let Some(Event::Users { items }) = events.last() else {
+        panic!("expected Users, got {events:?}");
+    };
+    let a = items.iter().find(|u| u.id == ada.user.id).expect("ada");
+    assert_eq!(a.sign_in, vec![Pv::Github, Pv::Oidc]);
+    let b = items.iter().find(|u| u.id == bob.user.id).expect("bob");
+    assert_eq!(b.sign_in, vec![Pv::Github, Pv::Discord]);
+    h.db.drop().await;
+
+    // Without a mapping nothing sets the role.
+    let Some(plain) = Harness::new("list_identities_no_mapping", &[]).await else {
+        return;
+    };
+    let carl = plain.sign_in(Provider::Oidc, "carl", "Carl").await;
+    let items = identities(&plain.cmd(&carl, Cmd::ListIdentities).await);
+    assert_eq!(items.len(), 1);
+    assert!(items[0].current && !items[0].sets_role, "{items:?}");
+    plain.db.drop().await;
+}
+
+#[tokio::test]
+async fn a_backfilled_identity_is_current_for_a_session_from_before_0023() {
+    let Some(h) = Harness::new("backfilled_identity_current", &[]).await else {
+        return;
+    };
+    let ada = h.sign_in(Provider::Github, "1", "Ada").await;
+    sqlx::query("update user_identities set linked_via = 'backfill' where user_id = $1")
+        .bind(ada.user.id)
+        .execute(&h.db.owner)
+        .await
+        .unwrap();
+    sqlx::query("update sessions set identity_id = null where id = $1")
+        .bind(&ada.session)
+        .execute(&h.db.owner)
+        .await
+        .unwrap();
+    let items = identities(&h.cmd(&ada, Cmd::ListIdentities).await);
+    assert_eq!(items.len(), 1);
+    assert!(items[0].current, "{items:?}");
+    h.db.drop().await;
 }
