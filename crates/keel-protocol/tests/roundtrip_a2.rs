@@ -41,6 +41,7 @@ fn host_info() -> HostInfo {
         reach: HostReach::Disconnected,
         converge: None,
         suggestions: 0,
+        preapproved_by: None,
     }
 }
 
@@ -78,6 +79,7 @@ fn host_detail_carries_the_hosts_claims() {
                 received_at: "2026-10-27T12:01:00Z".into(),
             },
         ],
+        preapproved_by: None,
     };
     let v = round_trip(&Event::Host(detail));
     assert_eq!(

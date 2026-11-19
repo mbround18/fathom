@@ -199,7 +199,12 @@ pub fn authorize(caller: &Caller, cmd: &Cmd) -> Result<(), Refused> {
         | Cmd::PreviewJoinTokenIssue { .. }
         | Cmd::PreviewJoinTokenRotate { .. }
         | Cmd::PreviewJoinTokenDisable { .. }
-        | Cmd::PreviewJoinSigningKeyRotate => Ok(()),
+        | Cmd::PreviewJoinSigningKeyRotate
+        | Cmd::PreviewJoinAcceptBatch { .. }
+        | Cmd::SuggestJoinProfiles { .. }
+        | Cmd::PreviewJoinTokenPreapprove { .. }
+        | Cmd::ListPreapprovedTokens { .. }
+        | Cmd::PreviewPreapprovedTokenRetire { .. } => Ok(()),
         // Signed mode (US8): each handler checks the workspace capability.
         Cmd::ListReviews { .. }
         | Cmd::GetReview { .. }
@@ -486,7 +491,12 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         | Cmd::PreviewJoinTokenIssue { .. }
         | Cmd::PreviewJoinTokenRotate { .. }
         | Cmd::PreviewJoinTokenDisable { .. }
-        | Cmd::PreviewJoinSigningKeyRotate) => crate::join::handle(app, req, other).await,
+        | Cmd::PreviewJoinSigningKeyRotate
+        | Cmd::PreviewJoinAcceptBatch { .. }
+        | Cmd::SuggestJoinProfiles { .. }
+        | Cmd::PreviewJoinTokenPreapprove { .. }
+        | Cmd::ListPreapprovedTokens { .. }
+        | Cmd::PreviewPreapprovedTokenRetire { .. }) => crate::join::handle(app, req, other).await,
         other @ (Cmd::ListReviews { .. }
         | Cmd::GetReview { .. }
         | Cmd::GetReviewDiff { .. }

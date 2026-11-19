@@ -9,6 +9,7 @@ import {
   upsertRequest,
 } from '@/features/hosts/join'
 import type { JoinRequestInfo } from '@/protocol/wire'
+import { JOIN_070 } from '../support/defaults'
 
 function b64url(value: unknown): string {
   return btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -54,6 +55,7 @@ function req(over: Partial<JoinRequestInfo> = {}): JoinRequestInfo {
     decided_by: null,
     decided_at: null,
     host: null,
+    ...JOIN_070,
     ...over,
   }
 }

@@ -161,6 +161,10 @@ pub struct HostInfo {
     /// Open profile suggestions from the inventory's `groups:` (spec 068).
     #[serde(default)]
     pub suggestions: u16,
+    /// The display name of the admin whose pre-approved join token enrolled it (spec 070), while
+    /// the user exists.
+    #[serde(default)]
+    pub preapproved_by: Option<String>,
 }
 
 /// One run outside Keel, as the host reported it: the host's claim, not something Keel checked
@@ -202,6 +206,9 @@ pub struct HostDetail {
     pub certs: Vec<HostCertInfo>,
     /// The newest 20 runs outside Keel the host reported, newest first.
     pub outside_runs: Vec<OutsideRunInfo>,
+    /// As `host.preapproved_by` (spec 070).
+    #[serde(default)]
+    pub preapproved_by: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -271,7 +278,9 @@ pub struct JoinRequestInfo {
     pub inventory_name: String,
     /// The host's own ceiling.
     pub allowed_profiles: Vec<String>,
-    /// Profiles the token suggests, within `allowed_profiles`: the accept form's prefill.
+    /// The accept form's prefill, within `allowed_profiles`: the repository's `groups:`
+    /// suggestion for `inventory_name` when there is one, else the token's profiles (spec 070
+    /// FR-003). `suggested_from` says which.
     pub suggested_profiles: Vec<String>,
     pub require_signed: bool,
     pub hostname: String,
@@ -295,6 +304,15 @@ pub struct JoinRequestInfo {
     /// The host an accepted request created.
     #[ts(type = "string | null")]
     pub host: Option<Uuid>,
+    /// Where `suggested_profiles` came from (spec 070).
+    #[serde(default)]
+    pub suggested_from: SuggestedFrom,
+    /// Why a join with a pre-approved token became an ordinary request (spec 070).
+    #[serde(default)]
+    pub preapproval_miss: Option<PreapprovalMiss>,
+    /// Accepted by a pre-approved token's claim, not by an operator (spec 070).
+    #[serde(default)]
+    pub via_preapproval: bool,
 }
 
 /// A workspace's join token, without the token.
@@ -323,4 +341,171 @@ impl fmt::Debug for JoinTokenSecret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("JoinTokenSecret(..)")
     }
+}
+
+// ---- bulk enrolment (spec 070, contracts/protocol.md) ----------------------------------------
+
+/// The most requests one `PreviewJoinAcceptBatch` may accept.
+pub const MAX_BATCH: usize = 100;
+/// The most names one pre-approved join token may list.
+pub const MAX_PREAPPROVED_NAMES: usize = 100;
+/// The longest lifetime a pre-approved join token may have, in hours.
+pub const MAX_PREAPPROVED_HOURS: u16 = 168;
+/// The lifetime a pre-approved join token is issued with unless the admin picks another.
+pub const DEFAULT_PREAPPROVED_HOURS: u16 = 24;
+/// The most unexpired, unretired pre-approved join tokens a workspace may hold.
+pub const MAX_PREAPPROVED_TOKENS: usize = 5;
+
+/// Where a join request's `suggested_profiles` came from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SuggestedFrom {
+    /// The repository's `groups:` mapping for the request's inventory name.
+    Groups,
+    /// The join token's profiles.
+    Token,
+    /// Nothing to suggest.
+    #[default]
+    None,
+}
+
+/// Why a join with a pre-approved token fell back to an ordinary pending request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PreapprovalMiss {
+    /// The token does not list the host's inventory name.
+    NotListed,
+    /// Another host already claimed the name.
+    Claimed,
+    /// A host in the workspace already has the name.
+    NameTaken,
+    /// Pre-approved joins are turned off (`KEEL_PREAPPROVED_JOIN`).
+    PreapprovalDisabled,
+}
+
+/// Why a row of a bulk accept was refused or skipped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum JoinRowProblem {
+    NotPending,
+    NameTaken,
+    NameRepeated,
+    ProfileNotAllowed,
+    KeyKnown,
+    NotFound,
+}
+
+impl From<keel_core::join::RowProblem> for JoinRowProblem {
+    fn from(p: keel_core::join::RowProblem) -> Self {
+        use keel_core::join::RowProblem as P;
+        match p {
+            P::NotPending => Self::NotPending,
+            P::NameTaken => Self::NameTaken,
+            P::NameRepeated => Self::NameRepeated,
+            P::ProfileNotAllowed => Self::ProfileNotAllowed,
+            P::KeyKnown => Self::KeyKnown,
+            P::NotFound => Self::NotFound,
+        }
+    }
+}
+
+/// One row of `PreviewJoinAcceptBatch`: a pending request and what to accept it as.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct JoinBatchRow {
+    #[ts(type = "string")]
+    pub request: Uuid,
+    pub inventory_name: HostName,
+    pub profiles: HostProfiles,
+}
+
+/// A row of a bulk accept that cannot be accepted, in `JoinBatchProblems`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct JoinBatchProblem {
+    #[ts(type = "string")]
+    pub request: Uuid,
+    pub inventory_name: String,
+    pub problem: JoinRowProblem,
+}
+
+/// A row a bulk accept skipped, in `JoinBatchAccepted`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct JoinBatchSkip {
+    #[ts(type = "string")]
+    pub request: Uuid,
+    pub problem: JoinRowProblem,
+}
+
+/// The repository's `groups:` suggestion for a host that does not exist yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct JoinProfileSuggestion {
+    pub name: String,
+    pub profiles: Vec<String>,
+}
+
+/// A name to pre-approve, and the profiles the host that claims it gets (within its own
+/// `allowed_profiles`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct PreapprovedNameSpec {
+    pub name: HostName,
+    pub profiles: HostProfiles,
+}
+
+/// A pre-approved join token's state: `active` until every name is claimed (`spent`), it
+/// expires, or it is retired.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PreapprovedTokenState {
+    Active,
+    Spent,
+    Expired,
+    Retired,
+}
+
+/// A pre-approved name's state. `expired` and `retired` mean its token died unclaimed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PreapprovedNameState {
+    Waiting,
+    Claimed,
+    Expired,
+    Retired,
+}
+
+/// One name on a pre-approved join token.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PreapprovedName {
+    pub name: String,
+    pub profiles: Vec<String>,
+    pub state: PreapprovedNameState,
+    /// RFC 3339 UTC, once claimed.
+    pub claimed_at: Option<String>,
+    /// The claiming host's key, `SHA256:…`.
+    pub fingerprint: Option<String>,
+    /// Where the claim came from: an address, or the relay that carried it.
+    pub source: Option<String>,
+    /// The host the claim created.
+    #[ts(type = "string | null")]
+    pub host: Option<Uuid>,
+    /// Listed profiles the claiming host did not allow.
+    pub dropped: Vec<String>,
+}
+
+/// A pre-approved join token, without the token.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PreapprovedTokenInfo {
+    pub jti: String,
+    #[ts(type = "string")]
+    pub workspace: Uuid,
+    /// The creator's display name, while the user exists.
+    pub created_by: Option<String>,
+    pub created_at: String,
+    pub expires_at: String,
+    pub retired_at: Option<String>,
+    /// Whether claimed hosts are converged to their profiles once enrolled.
+    pub auto_converge: bool,
+    pub state: PreapprovedTokenState,
+    /// In the order the admin gave them.
+    pub names: Vec<PreapprovedName>,
 }

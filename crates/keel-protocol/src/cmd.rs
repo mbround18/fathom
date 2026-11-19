@@ -25,7 +25,8 @@ use crate::run::{ApprovalReason, Pattern, PolicySpec, RunPhase};
 // Hosts and the SSH CAs (US7)
 use crate::governance::ProfileName;
 use crate::host::{
-    EnrollmentState, HostName, HostProfiles, JoinComment, JoinRequestState, SshCaKind,
+    EnrollmentState, HostName, HostProfiles, JoinBatchRow, JoinComment, JoinRequestState,
+    PreapprovedNameSpec, SshCaKind,
 };
 // Workspaces, the repository catalog and hosts (spec 066)
 use crate::repository::{ApiBase, ForgeProvider, HostGroups, RepositorySpec};
@@ -715,6 +716,55 @@ pub enum Cmd {
     /// workspace's join token stops working, and replies `JoinSigningKey`.
     PreviewJoinSigningKeyRotate,
 
+    // Bulk enrolment (spec 070, contracts/protocol.md)
+    /// `Preview` (`Operate`, step-up) of accepting 1 to 100 pending requests at once. When a row
+    /// fails and `skip_failing` is false, replies `JoinBatchProblems` and nothing is pending.
+    /// `Confirm` accepts the rows in one transaction and replies `JoinBatchAccepted` (or
+    /// `JoinBatchProblems`, changing nothing, if a re-check failed and `skip_failing` is false).
+    /// The row count is checked by the handler (`batch_too_large`).
+    PreviewJoinAcceptBatch {
+        #[ts(type = "string")]
+        workspace: Uuid,
+        rows: Vec<JoinBatchRow>,
+        /// As for `PreviewJoinAccept`: absent means yes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        auto_converge: Option<bool>,
+        /// Accept the rows that pass and skip the rest.
+        skip_failing: bool,
+    },
+    /// `JoinProfileSuggestions` (`Operate`): the `groups:` suggestion for 1 to 100 names that are
+    /// not hosts yet.
+    SuggestJoinProfiles {
+        #[ts(type = "string")]
+        workspace: Uuid,
+        names: Vec<HostName>,
+    },
+    /// `Preview` (`Administer`, step-up) of a pre-approved join token for 1 to 100 names, valid
+    /// 1 to 168 hours. `Confirm` replies `PreapprovedTokenSecret` once.
+    PreviewJoinTokenPreapprove {
+        #[ts(type = "string")]
+        workspace: Uuid,
+        expires_in_hours: u16,
+        names: Vec<PreapprovedNameSpec>,
+        /// Converge claimed hosts to their profiles. Absent means yes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        auto_converge: Option<bool>,
+    },
+    /// `PreapprovedTokens` (`Operate`): the workspace's pre-approved join tokens, newest first.
+    ListPreapprovedTokens {
+        #[ts(type = "string")]
+        workspace: Uuid,
+        /// Include retired tokens. Absent means no.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        include_retired: Option<bool>,
+    },
+    /// `Preview` (`Administer`, step-up); `Confirm` retires the token, so its unclaimed names
+    /// can no longer be claimed, and replies `PreapprovedTokens`.
+    PreviewPreapprovedTokenRetire { jti: String },
+
     // Signed mode: review and signers (US8)
     /// `Reviews`: review groups the caller may see, newest first.
     ListReviews {
@@ -1157,6 +1207,11 @@ impl Cmd {
             Cmd::PreviewJoinTokenRotate { .. } => "preview_join_token_rotate",
             Cmd::PreviewJoinTokenDisable { .. } => "preview_join_token_disable",
             Cmd::PreviewJoinSigningKeyRotate => "preview_join_signing_key_rotate",
+            Cmd::PreviewJoinAcceptBatch { .. } => "preview_join_accept_batch",
+            Cmd::SuggestJoinProfiles { .. } => "suggest_join_profiles",
+            Cmd::PreviewJoinTokenPreapprove { .. } => "preview_join_token_preapprove",
+            Cmd::ListPreapprovedTokens { .. } => "list_preapproved_tokens",
+            Cmd::PreviewPreapprovedTokenRetire { .. } => "preview_preapproved_token_retire",
             // Signed mode: review and signers (US8)
             Cmd::ListReviews { .. } => "list_reviews",
             Cmd::GetReview { .. } => "get_review",
@@ -1319,7 +1374,12 @@ impl Cmd {
             | Cmd::PreviewJoinTokenIssue { .. }
             | Cmd::PreviewJoinTokenRotate { .. }
             | Cmd::PreviewJoinTokenDisable { .. }
-            | Cmd::PreviewJoinSigningKeyRotate => false,
+            | Cmd::PreviewJoinSigningKeyRotate
+            | Cmd::PreviewJoinAcceptBatch { .. }
+            | Cmd::SuggestJoinProfiles { .. }
+            | Cmd::PreviewJoinTokenPreapprove { .. }
+            | Cmd::ListPreapprovedTokens { .. }
+            | Cmd::PreviewPreapprovedTokenRetire { .. } => false,
             // Signed mode: review and signers (US8)
             Cmd::ListReviews { .. }
             | Cmd::GetReview { .. }

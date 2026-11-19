@@ -19,7 +19,7 @@
  */
 import type { Cmd, Event, HostDetail, HostInfo, OutsideRunInfo } from '../../src/protocol/wire'
 import type { FakeBackend } from './fake-backend'
-import { HOST_068 } from './defaults'
+import { HOST_068, HOST_070 } from './defaults'
 import { NOW, WORKSPACE } from './fake-repos'
 
 const EXPIRES = '2026-10-27T12:15:00Z'
@@ -46,6 +46,7 @@ export function hostInfo(over: Partial<HostInfo> = {}): HostInfo {
     zone: null,
     reach: { kind: 'disconnected' },
     ...HOST_068,
+    ...HOST_070,
     ...over,
   }
 }
@@ -141,6 +142,7 @@ export class FakeHosts {
       ledger_head: null,
       certs: [],
       outside_runs: this.outside.get(host.id) ?? [],
+      preapproved_by: null,
     }
   }
 

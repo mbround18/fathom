@@ -35,7 +35,7 @@ use keel_exec::join_token::{
 use keel_exec::server_config::Access;
 use keel_protocol::{
     Cmd, Event, JoinRequestInfo, JoinRequestState, JoinTokenInfo, JoinTokenSecret,
-    MAX_JOIN_TOKEN_DAYS,
+    MAX_JOIN_TOKEN_DAYS, SuggestedFrom,
 };
 use russh::keys::{PublicKey, ssh_key::public::KeyData};
 use serde_json::json;
@@ -302,7 +302,7 @@ const REQUEST_COLUMNS: &str = "j.id, j.workspace_id, j.ssh_key_fingerprint, j.in
      j.allowed_profiles, t.profiles as token_profiles, j.require_signed, j.hostname, j.os, j.arch, \
      j.runner_version, j.source_addr, j.state, j.reason, j.comment, j.jti, j.first_seen_at, \
      j.last_seen_at, (select u.display_name from users u where u.id = j.decided_by) as decided_by, \
-     j.decided_at, j.host_id";
+     j.decided_at, j.host_id, j.preapproval_miss, j.via_preapproval";
 
 #[derive(sqlx::FromRow)]
 struct RequestRow {
@@ -327,17 +327,24 @@ struct RequestRow {
     decided_by: Option<String>,
     decided_at: Option<OffsetDateTime>,
     host_id: Option<Uuid>,
+    preapproval_miss: Option<String>,
+    via_preapproval: bool,
 }
 
 impl RequestRow {
     fn info(self) -> JoinRequestInfo {
         let allowed: BTreeSet<&String> = self.allowed_profiles.iter().collect();
-        let suggested = self
+        let suggested: Vec<String> = self
             .token_profiles
             .iter()
             .filter(|p| allowed.contains(p))
             .cloned()
             .collect();
+        let suggested_from = if suggested.is_empty() {
+            SuggestedFrom::None
+        } else {
+            SuggestedFrom::Token
+        };
         JoinRequestInfo {
             id: self.id,
             workspace: self.workspace_id,
@@ -361,6 +368,9 @@ impl RequestRow {
             decided_by: self.decided_by,
             decided_at: self.decided_at.map(ts),
             host: self.host_id,
+            suggested_from,
+            preapproval_miss: self.preapproval_miss.as_deref().and_then(enum_from),
+            via_preapproval: self.via_preapproval,
         }
     }
 }
@@ -941,6 +951,15 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
         } => preview_rotate(app, req, workspace, expires_in_days).await,
         Cmd::PreviewJoinTokenDisable { workspace } => preview_disable(app, req, workspace).await,
         Cmd::PreviewJoinSigningKeyRotate => preview_key_rotate(app, req).await,
+        // Spec 070: later phases implement these.
+        other @ (Cmd::PreviewJoinAcceptBatch { .. }
+        | Cmd::SuggestJoinProfiles { .. }
+        | Cmd::PreviewJoinTokenPreapprove { .. }
+        | Cmd::ListPreapprovedTokens { .. }
+        | Cmd::PreviewPreapprovedTokenRetire { .. }) => vec![Event::op_error(
+            "not_implemented",
+            format!("{} is not available yet.", other.name()),
+        )],
         _ => internal(),
     }
 }

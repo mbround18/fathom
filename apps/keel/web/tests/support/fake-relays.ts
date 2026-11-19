@@ -435,7 +435,7 @@ export class FakeRelays {
         if (!host) return this.err('not_found', 'No such host.')
         return [
           ok,
-          { type: 'Host', data: { host, python_version: null, override_quorum: null, ledger_head: null, certs: [], outside_runs: [] } },
+          { type: 'Host', data: { host, python_version: null, override_quorum: null, ledger_head: null, certs: [], outside_runs: [], preapproved_by: null } },
         ]
       }
       case 'register':

@@ -23,6 +23,7 @@ const host = (over: Partial<HostInfo> = {}): HostInfo => ({
   reach: { kind: 'disconnected' },
   converge: null,
   suggestions: 0,
+  preapproved_by: null,
   ...over,
 })
 

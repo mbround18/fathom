@@ -12,6 +12,7 @@ import { expect, fixtures, test, type FakeBackend } from '../../support/fake-bac
 import { WORKSPACE } from '../../support/fake-repos'
 import { FakeHosts } from '../../support/fake-hosts'
 import type { Event, JoinRequestInfo, JoinTokenInfo } from '../../../src/protocol/wire'
+import { JOIN_070 } from '../../support/defaults'
 
 const EXPIRES = '2099-01-01T00:00:00Z'
 const FINGERPRINT = 'SHA256:q0nJ8m1h2pY9cX3s4dV6tW7uZ0aB1eF2gH3iJ4kL5mN'
@@ -58,6 +59,7 @@ function request(over: Partial<JoinRequestInfo>): JoinRequestInfo {
     decided_by: null,
     decided_at: null,
     host: null,
+    ...JOIN_070,
     ...over,
   }
 }

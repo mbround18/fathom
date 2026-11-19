@@ -67,10 +67,14 @@ pub use converge::{
 /// The version a client states in `Hello.protocol_version`.
 pub mod host;
 pub use host::{
-    DEFAULT_JOIN_TOKEN_DAYS, EnrollToken, EnrollmentInfo, EnrollmentState, HostCertInfo,
-    HostDetail, HostInfo, HostName, HostProfiles, HostStatus, JoinComment, JoinRequestInfo,
-    JoinRequestState, JoinTokenInfo, JoinTokenSecret, MAX_HOST_PROFILES, MAX_JOIN_TOKEN_DAYS,
-    OutsideRunInfo, SshCaInfo, SshCaKind, SshCaState,
+    DEFAULT_JOIN_TOKEN_DAYS, DEFAULT_PREAPPROVED_HOURS, EnrollToken, EnrollmentInfo,
+    EnrollmentState, HostCertInfo, HostDetail, HostInfo, HostName, HostProfiles, HostStatus,
+    JoinBatchProblem, JoinBatchRow, JoinBatchSkip, JoinComment, JoinProfileSuggestion,
+    JoinRequestInfo, JoinRequestState, JoinRowProblem, JoinTokenInfo, JoinTokenSecret, MAX_BATCH,
+    MAX_HOST_PROFILES, MAX_JOIN_TOKEN_DAYS, MAX_PREAPPROVED_HOURS, MAX_PREAPPROVED_NAMES,
+    MAX_PREAPPROVED_TOKENS, OutsideRunInfo, PreapprovalMiss, PreapprovedName,
+    PreapprovedNameSpec, PreapprovedNameState, PreapprovedTokenInfo, PreapprovedTokenState,
+    SshCaInfo, SshCaKind, SshCaState, SuggestedFrom,
 };
 
 pub const PROTOCOL_VERSION: u32 = 1;

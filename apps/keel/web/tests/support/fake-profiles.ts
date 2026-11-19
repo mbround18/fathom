@@ -167,7 +167,7 @@ export class FakeProfiles {
           { type: 'Confirmed', data: { preview_id } },
           {
             type: 'Host',
-            data: { host, python_version: null, override_quorum: null, ledger_head: null, certs: [], outside_runs: [] },
+            data: { host, python_version: null, override_quorum: null, ledger_head: null, certs: [], outside_runs: [], preapproved_by: null },
           },
         ]
       }

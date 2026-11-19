@@ -771,6 +771,8 @@ impl HostRow {
             // Spec 068: the open converge is not filled in yet.
             converge: None,
             suggestions: u16::try_from(self.suggestions).unwrap_or(u16::MAX),
+            // Spec 070 US2 (T033) fills this in.
+            preapproved_by: None,
         }
     }
 }
@@ -830,6 +832,7 @@ async fn detail(app: &AppState, host: Uuid) -> Result<Option<HostDetail>, sqlx::
     let relays = crate::relays::relay_infos(app, row.workspace_id).await?;
     Ok(Some(HostDetail {
         outside_runs,
+        preapproved_by: None,
         host: row.info(app, &listing, &relays),
         python_version: row.python_version.clone(),
         override_quorum: row.override_quorum.and_then(|q| u32::try_from(q).ok()),

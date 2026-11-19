@@ -6,7 +6,7 @@
  * Spec 068 (converge): `RunInfo`, `RunHostInfo`, `BindingInfo` and `HostInfo` gained the fields
  * below; the values are what the server sends for a run, host or binding converge never touched.
  */
-import type { BindingInfo, HostInfo, RunHostInfo, RunInfo } from '../../src/protocol/wire'
+import type { BindingInfo, HostInfo, JoinRequestInfo, RunHostInfo, RunInfo } from '../../src/protocol/wire'
 
 type Added<T, K extends keyof T> = Pick<T, K>
 
@@ -41,4 +41,20 @@ export type RunHostInput = Omit<RunHostInfo, keyof typeof RUN_HOST_068> & Partia
 
 export function runHost(row: RunHostInput): RunHostInfo {
   return { ...RUN_HOST_068, ...row }
+}
+
+/**
+ * Spec 070 (bulk enrolment): `HostInfo` and `HostDetail` gained `preapproved_by`, and
+ * `JoinRequestInfo` gained the fields below; the values are what the server sends for a host an
+ * operator enrolled and a request from an ordinary join token.
+ */
+export const HOST_070: Added<HostInfo, 'preapproved_by'> = {
+  preapproved_by: null,
+}
+
+/** A request whose prefill came from its token, not pre-approved. */
+export const JOIN_070: Added<JoinRequestInfo, 'suggested_from' | 'preapproval_miss' | 'via_preapproval'> = {
+  suggested_from: 'token',
+  preapproval_miss: null,
+  via_preapproval: false,
 }

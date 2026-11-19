@@ -14,4 +14,8 @@ certs: Array<HostCertInfo>,
 /**
  * The newest 20 runs outside Keel the host reported, newest first.
  */
-outside_runs: Array<OutsideRunInfo>, };
+outside_runs: Array<OutsideRunInfo>, 
+/**
+ * As `host.preapproved_by` (spec 070).
+ */
+preapproved_by: string | null, };

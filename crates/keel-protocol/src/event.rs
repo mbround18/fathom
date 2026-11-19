@@ -20,8 +20,9 @@ use crate::governance::{
 };
 // Hosts and the SSH CAs (US7)
 use crate::host::{
-    EnrollToken, EnrollmentInfo, HostDetail, HostInfo, HostStatus, JoinRequestInfo, JoinTokenInfo,
-    JoinTokenSecret, SshCaInfo,
+    EnrollToken, EnrollmentInfo, HostDetail, HostInfo, HostStatus, JoinBatchProblem,
+    JoinBatchSkip, JoinProfileSuggestion, JoinRequestInfo, JoinTokenInfo, JoinTokenSecret,
+    PreapprovedTokenInfo, SshCaInfo,
 };
 // Signed mode: review and signers (US8)
 use crate::review::{
@@ -333,6 +334,34 @@ pub enum Event {
         /// Join tokens the rotation retired.
         retired_tokens: u32,
     },
+
+    // Bulk enrolment (spec 070)
+    /// Reply to `PreviewJoinAcceptBatch` (or its `Confirm`) when a row fails and `skip_failing`
+    /// is false: nothing is pending, nothing changed.
+    JoinBatchProblems { rows: Vec<JoinBatchProblem> },
+    /// A confirmed `PreviewJoinAcceptBatch`. Each accepted request is also pushed to the
+    /// workspace as `JoinRequestDecided`.
+    JoinBatchAccepted {
+        #[ts(type = "string")]
+        batch: Uuid,
+        accepted: Vec<JoinRequestInfo>,
+        skipped: Vec<JoinBatchSkip>,
+    },
+    /// Reply to `SuggestJoinProfiles`: the `groups:` suggestion per name. Empty when converge is
+    /// off.
+    JoinProfileSuggestions {
+        suggestions: Vec<JoinProfileSuggestion>,
+    },
+    /// A confirmed `PreviewJoinTokenPreapprove`. `token` is shown this once; Keel keeps only its
+    /// `jti` and hash.
+    PreapprovedTokenSecret {
+        info: PreapprovedTokenInfo,
+        token: JoinTokenSecret,
+    },
+    /// Reply to `ListPreapprovedTokens` and to a confirmed `PreviewPreapprovedTokenRetire`.
+    PreapprovedTokens { tokens: Vec<PreapprovedTokenInfo> },
+    /// Pushed to the workspace when a pre-approved token is created, claimed from or retired.
+    PreapprovedTokenChanged { token: PreapprovedTokenInfo },
 
     // Signed mode: review and signers (US8)
     /// Reply to `ListReviews`.

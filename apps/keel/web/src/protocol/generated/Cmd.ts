@@ -20,6 +20,7 @@ import type { HostProfilesChange } from "./HostProfilesChange";
 import type { InstanceRole } from "./InstanceRole";
 import type { Instant } from "./Instant";
 import type { InventoryText } from "./InventoryText";
+import type { JoinBatchRow } from "./JoinBatchRow";
 import type { JoinComment } from "./JoinComment";
 import type { JoinRequestState } from "./JoinRequestState";
 import type { Label } from "./Label";
@@ -29,6 +30,7 @@ import type { PasskeyPurpose } from "./PasskeyPurpose";
 import type { PasskeyResponse } from "./PasskeyResponse";
 import type { Pattern } from "./Pattern";
 import type { PolicySpec } from "./PolicySpec";
+import type { PreapprovedNameSpec } from "./PreapprovedNameSpec";
 import type { PreviewId } from "./PreviewId";
 import type { ProfileName } from "./ProfileName";
 import type { QueryKind } from "./QueryKind";
@@ -103,7 +105,23 @@ expires_in_days: number, inventory_name: HostName | null, profiles: HostProfiles
 /**
  * 1 to 365.
  */
-expires_in_days: number, } } | { "type": "PreviewJoinTokenDisable", "data": { workspace: string, } } | { "type": "PreviewJoinSigningKeyRotate" } | { "type": "ListReviews", "data": { workspace: string | null, state: ReviewState | null, } } | { "type": "GetReview", "data": { group: string, } } | { "type": "GetReviewDiff", "data": { group: string, path: RepoPath | null, page: number | null, } } | { "type": "PreviewOverride", "data": { group: string, comment: ReviewComment, } } | { "type": "PreviewOverrideDeny", "data": { group: string, comment: ReviewComment, } } | { "type": "PreviewBaseline", "data": { binding: string, job: string, hosts: BaselineHosts, commit: CommitSha, comment: ReviewComment, } } | { "type": "ListSigners", "data": { workspace: string, } } | { "type": "PreviewSignerAdd", "data": { workspace: string, kind: SignerKind, public_key: SignerKey, label: Label, user: string | null, } } | { "type": "PreviewSignerRemove", "data": { signer: string, } } | { "type": "GetSettings" } | { "type": "PreviewSettingsUpdate", "data": { template: string, instructions: string, version: number, } } | { "type": "ListEnrollments", "data": { state: EnrollmentState | null, workspace: string | null, } } | { "type": "PreviewEnrollmentRevoke", "data": { enrollment: string, } } | { "type": "PreviewEnrollmentRoll", "data": { enrollment: string, } } | { "type": "ListAllApiTokens", "data": { holder: string | null, state: ApiTokenState | null, } } | { "type": "GetSystem" } | { "type": "PreviewSystemConfigure", "data": { allowed_profiles: HostProfiles, version: number, } } | { "type": "PreviewSystemRemove" } | { "type": "GetKeelBuild" } | { "type": "GetUpdateStatus" } | { "type": "CheckForUpdates" } | { "type": "DismissUpdateDot", "data": { digest: string, } } | { "type": "PreviewKeelUpdate", "data": { digest: string, } } | { "type": "GetCatalog", "data": { workspace: string, } } | { "type": "DraftJob", "data": { workspace: string, playbook: RepoPath, } } | { "type": "PreviewHostAdd", "data": { workspace: string, inventory_name: HostName, groups: HostGroups, profiles: HostProfiles, 
+expires_in_days: number, } } | { "type": "PreviewJoinTokenDisable", "data": { workspace: string, } } | { "type": "PreviewJoinSigningKeyRotate" } | { "type": "PreviewJoinAcceptBatch", "data": { workspace: string, rows: Array<JoinBatchRow>, 
+/**
+ * As for `PreviewJoinAccept`: absent means yes.
+ */
+auto_converge?: boolean, 
+/**
+ * Accept the rows that pass and skip the rest.
+ */
+skip_failing: boolean, } } | { "type": "SuggestJoinProfiles", "data": { workspace: string, names: Array<HostName>, } } | { "type": "PreviewJoinTokenPreapprove", "data": { workspace: string, expires_in_hours: number, names: Array<PreapprovedNameSpec>, 
+/**
+ * Converge claimed hosts to their profiles. Absent means yes.
+ */
+auto_converge?: boolean, } } | { "type": "ListPreapprovedTokens", "data": { workspace: string, 
+/**
+ * Include retired tokens. Absent means no.
+ */
+include_retired?: boolean, } } | { "type": "PreviewPreapprovedTokenRetire", "data": { jti: string, } } | { "type": "ListReviews", "data": { workspace: string | null, state: ReviewState | null, } } | { "type": "GetReview", "data": { group: string, } } | { "type": "GetReviewDiff", "data": { group: string, path: RepoPath | null, page: number | null, } } | { "type": "PreviewOverride", "data": { group: string, comment: ReviewComment, } } | { "type": "PreviewOverrideDeny", "data": { group: string, comment: ReviewComment, } } | { "type": "PreviewBaseline", "data": { binding: string, job: string, hosts: BaselineHosts, commit: CommitSha, comment: ReviewComment, } } | { "type": "ListSigners", "data": { workspace: string, } } | { "type": "PreviewSignerAdd", "data": { workspace: string, kind: SignerKind, public_key: SignerKey, label: Label, user: string | null, } } | { "type": "PreviewSignerRemove", "data": { signer: string, } } | { "type": "GetSettings" } | { "type": "PreviewSettingsUpdate", "data": { template: string, instructions: string, version: number, } } | { "type": "ListEnrollments", "data": { state: EnrollmentState | null, workspace: string | null, } } | { "type": "PreviewEnrollmentRevoke", "data": { enrollment: string, } } | { "type": "PreviewEnrollmentRoll", "data": { enrollment: string, } } | { "type": "ListAllApiTokens", "data": { holder: string | null, state: ApiTokenState | null, } } | { "type": "GetSystem" } | { "type": "PreviewSystemConfigure", "data": { allowed_profiles: HostProfiles, version: number, } } | { "type": "PreviewSystemRemove" } | { "type": "GetKeelBuild" } | { "type": "GetUpdateStatus" } | { "type": "CheckForUpdates" } | { "type": "DismissUpdateDot", "data": { digest: string, } } | { "type": "PreviewKeelUpdate", "data": { digest: string, } } | { "type": "GetCatalog", "data": { workspace: string, } } | { "type": "DraftJob", "data": { workspace: string, playbook: RepoPath, } } | { "type": "PreviewHostAdd", "data": { workspace: string, inventory_name: HostName, groups: HostGroups, profiles: HostProfiles, 
 /**
  * The inventory file to edit; defaults to the manifest's.
  */

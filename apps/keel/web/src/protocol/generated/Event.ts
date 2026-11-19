@@ -29,6 +29,9 @@ import type { InventoryRevisionInfo } from "./InventoryRevisionInfo";
 import type { InventoryRevisionSummary } from "./InventoryRevisionSummary";
 import type { JobInfo } from "./JobInfo";
 import type { JobSummary } from "./JobSummary";
+import type { JoinBatchProblem } from "./JoinBatchProblem";
+import type { JoinBatchSkip } from "./JoinBatchSkip";
+import type { JoinProfileSuggestion } from "./JoinProfileSuggestion";
 import type { JoinRequestInfo } from "./JoinRequestInfo";
 import type { JoinTokenInfo } from "./JoinTokenInfo";
 import type { JoinTokenSecret } from "./JoinTokenSecret";
@@ -41,6 +44,7 @@ import type { PasskeyRefusedReason } from "./PasskeyRefusedReason";
 import type { PasskeyRequest } from "./PasskeyRequest";
 import type { PolicyCheck } from "./PolicyCheck";
 import type { PolicyInfo } from "./PolicyInfo";
+import type { PreapprovedTokenInfo } from "./PreapprovedTokenInfo";
 import type { Preview } from "./Preview";
 import type { PreviewId } from "./PreviewId";
 import type { ProfileSuggestion } from "./ProfileSuggestion";
@@ -100,7 +104,7 @@ rejected: number, } } | { "type": "JoinSigningKey", "data": { kid: string, creat
 /**
  * Join tokens the rotation retired.
  */
-retired_tokens: number, } } | { "type": "Reviews", "data": { items: Array<ReviewInfo>, } } | { "type": "Review", "data": { review: ReviewInfo, commits: Array<ReviewCommit>, flags: Array<ReviewFlag>, decisions: Array<ReviewDecision>, } } | { "type": "ReviewDiff", "data": { group: string, files: Array<DiffFile>, page: DiffPage | null, } } | { "type": "OverrideChallenge", "data": OverrideChallenge } | { "type": "ReviewRequested", "data": { group: string, run: string, workspace: string, } } | { "type": "Signers", "data": { workspace: string, items: Array<SignerInfo>, } } | { "type": "Settings", "data": { template: string, instructions: string, 
+retired_tokens: number, } } | { "type": "JoinBatchProblems", "data": { rows: Array<JoinBatchProblem>, } } | { "type": "JoinBatchAccepted", "data": { batch: string, accepted: Array<JoinRequestInfo>, skipped: Array<JoinBatchSkip>, } } | { "type": "JoinProfileSuggestions", "data": { suggestions: Array<JoinProfileSuggestion>, } } | { "type": "PreapprovedTokenSecret", "data": { info: PreapprovedTokenInfo, token: JoinTokenSecret, } } | { "type": "PreapprovedTokens", "data": { tokens: Array<PreapprovedTokenInfo>, } } | { "type": "PreapprovedTokenChanged", "data": { token: PreapprovedTokenInfo, } } | { "type": "Reviews", "data": { items: Array<ReviewInfo>, } } | { "type": "Review", "data": { review: ReviewInfo, commits: Array<ReviewCommit>, flags: Array<ReviewFlag>, decisions: Array<ReviewDecision>, } } | { "type": "ReviewDiff", "data": { group: string, files: Array<DiffFile>, page: DiffPage | null, } } | { "type": "OverrideChallenge", "data": OverrideChallenge } | { "type": "ReviewRequested", "data": { group: string, run: string, workspace: string, } } | { "type": "Signers", "data": { workspace: string, items: Array<SignerInfo>, } } | { "type": "Settings", "data": { template: string, instructions: string, 
 /**
  * 0 while no settings have been saved.
  */

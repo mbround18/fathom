@@ -41,4 +41,9 @@ converge: ConvergeHostSummary | null,
 /**
  * Open profile suggestions from the inventory's `groups:` (spec 068).
  */
-suggestions: number, };
+suggestions: number, 
+/**
+ * The display name of the admin whose pre-approved join token enrolled it (spec 070), while
+ * the user exists.
+ */
+preapproved_by: string | null, };

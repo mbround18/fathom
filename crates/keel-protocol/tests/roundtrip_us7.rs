@@ -48,6 +48,7 @@ fn host_info() -> HostInfo {
         reach: HostReach::Disconnected,
         converge: None,
         suggestions: 0,
+        preapproved_by: None,
     }
 }
 
@@ -178,6 +179,7 @@ fn host_events() {
                 revoked_at: Some("2026-10-27T11:00:00Z".into()),
             }],
             outside_runs: vec![],
+            preapproved_by: None,
         }),
         Event::HostEnrollment {
             id: id(3),
@@ -268,6 +270,9 @@ fn join_request() -> JoinRequestInfo {
         decided_by: None,
         decided_at: None,
         host: None,
+        suggested_from: SuggestedFrom::Token,
+        preapproval_miss: None,
+        via_preapproval: false,
     }
 }
 
