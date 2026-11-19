@@ -124,6 +124,10 @@ pub struct Flags {
     /// Converge hosts to their profiles (spec 068) [env: KEEL_CONVERGE] [default: false]
     #[arg(long, global = true)]
     pub converge: Option<String>,
+    /// Let a pre-approved join token enrol its listed names without an operator (spec 070)
+    /// [env: KEEL_PREAPPROVED_JOIN] [default: true]
+    #[arg(long, global = true)]
+    pub preapproved_join: Option<String>,
     /// External origin, like https://keel.example.com (required) [env: KEEL_PUBLIC_URL]
     #[arg(long, global = true)]
     pub public_url: Option<String>,
@@ -429,6 +433,10 @@ pub struct Config {
     pub relay_limits: RelayLimits,
     /// Converge commands (spec 068). Off: every converge command answers `feature_disabled`.
     pub converge: bool,
+    /// Pre-approved join tokens (spec 070). Off: creating one is refused
+    /// (`preapproved_join_disabled`) and every claim falls back to a flagged pending request
+    /// (`preapproval_disabled`). Listing and retiring still work.
+    pub preapproved_join: bool,
     /// An origin only (no path).
     pub public_url: Url,
     /// May carry a password: never logged.
@@ -991,6 +999,13 @@ impl Config {
         let relay_limits = RelayLimits::resolve(&mut r)?;
         let conv = r.pick("converge", flags.converge, "KEEL_CONVERGE");
         let converge = parse_bool("KEEL_CONVERGE", conv.as_deref().unwrap_or("false"))?;
+        let pre = r.pick(
+            "preapproved_join",
+            flags.preapproved_join,
+            "KEEL_PREAPPROVED_JOIN",
+        );
+        let preapproved_join =
+            parse_bool("KEEL_PREAPPROVED_JOIN", pre.as_deref().unwrap_or("true"))?;
 
         let cap = r.pick("run_log_cap", flags.run_log_cap, "KEEL_RUN_LOG_CAP");
         let run_log_cap = parse_bytes("KEEL_RUN_LOG_CAP", cap.as_deref().unwrap_or("64MiB"))?;
@@ -1150,6 +1165,7 @@ impl Config {
             join_rate,
             relay_limits,
             converge,
+            preapproved_join,
             public_url,
             database_url,
             master_key_file,
@@ -1391,6 +1407,7 @@ mod tests {
         assert_eq!(c.join_rate, 10);
         assert_eq!(c.relay_limits, RelayLimits::default());
         assert!(!c.converge, "converge is off by default (spec 068 T003)");
+        assert!(c.preapproved_join, "pre-approved join is on by default (spec 070 T001)");
         assert!(c.flags().is_empty());
         assert_eq!(c.data_dir, PathBuf::from("/var/lib/keel"));
         assert_eq!(c.static_dir, PathBuf::from("/usr/share/keel/web"));
@@ -1510,6 +1527,29 @@ mod tests {
             c.sources
                 .contains(&("public_url", "KEEL_PUBLIC_URL".into()))
         );
+    }
+
+    #[test]
+    fn preapproved_join_can_be_turned_off() {
+        let mut pairs = BASE.to_vec();
+        pairs.push(("KEEL_PREAPPROVED_JOIN", "false"));
+        assert!(!resolve(&pairs).unwrap().preapproved_join);
+
+        let env = env_of(BASE);
+        let flags = Flags {
+            preapproved_join: Some("false".into()),
+            ..Flags::default()
+        };
+        let c = Config::resolve(flags, &env).unwrap();
+        assert!(!c.preapproved_join);
+        assert!(
+            c.sources
+                .contains(&("preapproved_join", "--preapproved-join".into()))
+        );
+
+        pairs.pop();
+        pairs.push(("KEEL_PREAPPROVED_JOIN", "maybe"));
+        assert!(resolve(&pairs).is_err());
     }
 
     #[test]
