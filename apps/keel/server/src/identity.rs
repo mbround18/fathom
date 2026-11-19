@@ -265,8 +265,13 @@ pub async fn sign_in(
                 tx.commit().await?;
                 return Err(SignInError::Disabled);
             }
+            // Only the user's own first method, or the organisation's identity provider, names
+            // the user. A linked or merged-in method keeps its name on its own identity row, so
+            // the name on People doesn't flip with whichever account signed in last.
+            let names_user = who.provider == "oidc"
+                || (user.issuer == who.issuer && user.subject == who.subject);
             let email = who.email.map(str::to_owned);
-            if user.display_name != who.display_name || user.email != email {
+            if names_user && (user.display_name != who.display_name || user.email != email) {
                 sqlx::query("update users set display_name = $2, email = $3 where id = $1")
                     .bind(user.id)
                     .bind(who.display_name)

@@ -302,6 +302,14 @@ async fn an_owner_merges_b_into_a_and_everything_moves_once() {
     // A sign-in through B's former identity lands as A.
     let again = h.sign_in(Provider::Discord, "2", "Bea").await;
     assert_eq!(again.user.id, a);
+    // ... and keeps A's name: a merged-in GitHub/Discord method doesn't rename the user.
+    assert_eq!(again.user.display_name, "Ada");
+    let name: String = sqlx::query_scalar("select display_name from users where id = $1")
+        .bind(a)
+        .fetch_one(&h.db.app)
+        .await
+        .unwrap();
+    assert_eq!(name, "Ada");
     h.db.drop().await;
 }
 
