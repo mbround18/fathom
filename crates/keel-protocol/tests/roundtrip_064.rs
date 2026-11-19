@@ -150,6 +150,7 @@ fn run_info_carries_its_approval() {
         approvals: vec![ApprovalEntry {
             user: id(7),
             name: "Ada".into(),
+            merged_into_name: None,
             role: Some("approver".into()),
             at: "2026-10-31T09:05:00Z".into(),
             reason: None,
@@ -165,6 +166,7 @@ fn run_info_carries_its_approval() {
     r.approval.as_mut().unwrap().denial = Some(ApprovalEntry {
         user: id(8),
         name: "Deleted user".into(),
+        merged_into_name: None,
         role: None,
         at: "2026-10-31T09:06:00Z".into(),
         reason: Some("Not during the freeze.".into()),

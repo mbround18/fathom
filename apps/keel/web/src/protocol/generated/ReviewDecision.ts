@@ -3,7 +3,11 @@
 /**
  * Someone's decision on a review group.
  */
-export type ReviewDecision = { approver: string, approve: boolean, comment: string | null, 
+export type ReviewDecision = { approver: string, 
+/**
+ * The display name of the user the approver was merged into, if any (spec 069).
+ */
+merged_into_name: string | null, approve: boolean, comment: string | null, 
 /**
  * RFC 3339 UTC.
  */

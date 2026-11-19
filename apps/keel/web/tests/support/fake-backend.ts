@@ -150,6 +150,7 @@ export const fixtures = {
     verification: fixtures.verification(),
     keel_version: null,
     update_dot_dismissed: null,
+    identities: 1,
     ...over,
   }),
 }

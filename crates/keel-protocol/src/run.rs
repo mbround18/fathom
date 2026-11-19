@@ -66,6 +66,9 @@ pub struct ApprovalEntry {
     pub user: Uuid,
     /// Their display name; "Deleted user" when they are gone.
     pub name: String,
+    /// The display name of the user they were merged into, if any (spec 069).
+    #[serde(default)]
+    pub merged_into_name: Option<String>,
     /// Their effective role in the workspace when they answered (`approver`, `ws_admin`,
     /// `owner`, `admin`); absent on answers recorded before spec 064.
     pub role: Option<String>,

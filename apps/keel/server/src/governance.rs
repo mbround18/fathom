@@ -18,8 +18,8 @@ use std::future::Future;
 use keel_core::authz::{self, Capability, Refusal, Subject};
 use keel_core::domain::WorkspaceId;
 use keel_protocol::{
-    Cmd, Event, GrantInfo, GrantProfiles, InstanceRole, Label, ProjectInfo, RoleSource, Slug,
-    TeamInfo, TeamMemberInfo, TeamRole, UserInfo, WorkspaceInfo,
+    Cmd, Event, GrantInfo, GrantProfiles, InstanceRole, Label, ProjectInfo, Provider, RoleSource,
+    Slug, TeamInfo, TeamMemberInfo, TeamRole, UserInfo, UserRef, WorkspaceInfo,
 };
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -1324,6 +1324,8 @@ type UserListRow = (
     bool,
     OffsetDateTime,
     String,
+    Option<Uuid>,
+    Option<String>,
 );
 
 async fn list_users(app: &AppState, req: &Request<'_>) -> Vec<Event> {
@@ -1344,11 +1346,29 @@ async fn list_users(app: &AppState, req: &Request<'_>) -> Vec<Event> {
 async fn users(app: &AppState) -> Vec<Event> {
     let result: Result<Vec<UserInfo>, sqlx::Error> = async {
         let rows: Vec<UserListRow> = sqlx::query_as(
-            "select id, display_name, email, instance_role, disabled_at is not null, created_at, \
-             role_source from users order by display_name, id",
+            "select u.id, u.display_name, u.email, u.instance_role, u.disabled_at is not null, \
+             u.created_at, u.role_source, u.merged_into, m.display_name \
+             from users u left join users m on m.id = u.merged_into \
+             order by u.display_name, u.id",
         )
         .fetch_all(&app.db)
         .await?;
+        // Live sign-in methods per user (spec 069), sorted by provider.
+        let methods: Vec<(Uuid, String)> = sqlx::query_as(
+            "select user_id, provider from user_identities where removed_at is null \
+             order by user_id, provider",
+        )
+        .fetch_all(&app.db)
+        .await?;
+        let mut sign_in: BTreeMap<Uuid, Vec<Provider>> = BTreeMap::new();
+        for (u, p) in methods {
+            if let Ok(p) = p.parse::<Provider>() {
+                sign_in.entry(u).or_default().push(p);
+            }
+        }
+        for list in sign_in.values_mut() {
+            list.sort();
+        }
         let teams: Vec<(Uuid, String)> = sqlx::query_as(
             "select m.user_id, t.name from team_members m join teams t on t.id = m.team_id \
              order by t.name",
@@ -1361,7 +1381,7 @@ async fn users(app: &AppState) -> Vec<Event> {
         }
         rows.into_iter()
             .map(
-                |(id, display_name, email, role, disabled, created, source)| {
+                |(id, display_name, email, role, disabled, created, source, into, into_name)| {
                     Ok(UserInfo {
                         id,
                         display_name,
@@ -1375,6 +1395,11 @@ async fn users(app: &AppState) -> Vec<Event> {
                         } else {
                             RoleSource::Keel
                         },
+                        sign_in: sign_in.remove(&id).unwrap_or_default(),
+                        merged_into: into.map(|id| UserRef {
+                            id,
+                            display_name: into_name.unwrap_or_default(),
+                        }),
                     })
                 },
             )

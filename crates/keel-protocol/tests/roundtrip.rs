@@ -58,6 +58,7 @@ fn me() -> Me {
         },
         keel_version: None,
         update_dot_dismissed: None,
+        identities: 1,
     }
 }
 
@@ -660,6 +661,8 @@ fn governance_events_round_trip() {
             teams: vec!["SRE".into()],
             created: "2026-10-27T12:00:00Z".into(),
             role_source: RoleSource::Keel,
+            sign_in: vec![Provider::Github],
+            merged_into: None,
         }],
     });
     assert_eq!(v["data"]["items"][0]["instance_role"], "owner");

@@ -62,6 +62,8 @@ export const people = {
     teams: [],
     created: NOW,
     role_source: 'keel',
+    sign_in: ['oidc'],
+    merged_into: null,
   }),
   grace: (): UserInfo => ({
     id: '01J000000000000000000GRACE',
@@ -72,6 +74,8 @@ export const people = {
     teams: [],
     created: NOW,
     role_source: 'keel',
+    sign_in: ['oidc'],
+    merged_into: null,
   }),
   linus: (): UserInfo => ({
     id: '01J000000000000000000LINUS',
@@ -82,6 +86,8 @@ export const people = {
     teams: [],
     created: NOW,
     role_source: 'keel',
+    sign_in: ['oidc'],
+    merged_into: null,
   }),
 }
 

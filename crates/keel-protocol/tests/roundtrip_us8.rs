@@ -300,6 +300,7 @@ fn review_events() {
             ],
             decisions: vec![ReviewDecision {
                 approver: "carol@example.com".into(),
+                merged_into_name: None,
                 approve: true,
                 comment: Some("checked".into()),
                 at: "2026-10-27T10:05:00Z".into(),

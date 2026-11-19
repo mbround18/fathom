@@ -183,6 +183,9 @@ pub struct Me {
     pub keel_version: Option<String>,
     /// The available digest whose dot the owner dismissed; `None` for everyone else (spec 061).
     pub update_dot_dismissed: Option<String>,
+    /// How many live sign-in methods the user has (spec 069).
+    #[serde(default)]
+    pub identities: u32,
 }
 
 /// A two-step mutation awaiting `Confirm`.

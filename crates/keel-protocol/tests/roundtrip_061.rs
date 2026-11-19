@@ -222,6 +222,7 @@ fn me_carries_the_version_and_dismissed_dot() {
         },
         keel_version: Some("0.2.0".into()),
         update_dot_dismissed: Some(DIGEST.into()),
+        identities: 1,
     };
     let v = round_trip(&Event::Me(me));
     assert_eq!(v["data"]["keel_version"], "0.2.0");

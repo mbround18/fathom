@@ -216,6 +216,84 @@ pub struct UserInfo {
     pub created: String,
     /// Whether the instance role is Keel's to change or comes from the identity provider.
     pub role_source: RoleSource,
+    /// The providers of the user's live sign-in methods, sorted, duplicates kept (two GitHub
+    /// accounts show twice). Spec 069.
+    #[serde(default)]
+    pub sign_in: Vec<Provider>,
+    /// Set when this user was merged into another (spec 069). A merged user is also disabled.
+    #[serde(default)]
+    pub merged_into: Option<UserRef>,
+}
+
+/// A sign-in provider (spec 069).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    Github,
+    Discord,
+    Oidc,
+}
+
+impl Provider {
+    /// The wire spelling, which is also web-auth's provider id.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Provider::Github => "github",
+            Provider::Discord => "discord",
+            Provider::Oidc => "oidc",
+        }
+    }
+
+    /// The provider an issuer belongs to: GitHub and Discord have fixed issuers, anything else
+    /// is OIDC (as migration 0023's backfill decides).
+    #[must_use]
+    pub fn of_issuer(issuer: &str) -> Self {
+        match issuer {
+            "https://github.com" => Provider::Github,
+            "https://discord.com" => Provider::Discord,
+            _ => Provider::Oidc,
+        }
+    }
+}
+
+impl std::str::FromStr for Provider {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "github" => Ok(Provider::Github),
+            "discord" => Ok(Provider::Discord),
+            "oidc" => Ok(Provider::Oidc),
+            _ => Err(()),
+        }
+    }
+}
+
+/// One of the caller's sign-in methods (spec 069).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct IdentityInfo {
+    #[ts(type = "string")]
+    pub id: Uuid,
+    pub provider: Provider,
+    /// What the provider last reported as the account name.
+    pub account_name: String,
+    pub email: Option<String>,
+    /// RFC 3339 UTC.
+    pub linked_at: String,
+    /// RFC 3339 UTC; `None` until first used after linking.
+    pub last_used_at: Option<String>,
+    /// This method's provider sets the instance role (OIDC with a role mapping).
+    pub sets_role: bool,
+    /// The caller's current session came through this method.
+    pub current: bool,
+}
+
+/// A user by id and display name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UserRef {
+    #[ts(type = "string")]
+    pub id: Uuid,
+    pub display_name: String,
 }
 
 /// Where a user's instance role comes from (spec 060, US5).

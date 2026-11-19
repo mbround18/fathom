@@ -17,7 +17,7 @@ use crate::types::{B64Url, ClientName, CsrfToken, PreviewId, RequestId};
 // Inventories (US4)
 use crate::inventory::InventoryText;
 // Governance (US6)
-use crate::governance::{ApiTokenState, GrantProfiles, Label, Slug, TokenActions};
+use crate::governance::{ApiTokenState, GrantProfiles, Label, Provider, Slug, TokenActions};
 use crate::types::{InstanceRole, TeamRole};
 // Runs (US2)
 use crate::converge::{ConvergeTarget, HostProfilesChange, SuggestionAction};
@@ -439,6 +439,26 @@ pub enum Cmd {
     PreviewUserRemove {
         #[ts(type = "string")]
         user: Uuid,
+    },
+    // Sign-in methods (spec 069)
+    /// `Identities`: the caller's own live sign-in methods. Sessions only.
+    ListIdentities,
+    /// `Preview` (step-up); `Confirm` replies `IdentityLinkReady` with a single-use,
+    /// 10-minute URL the browser follows to the provider. Any signed-in user with a passkey.
+    PreviewIdentityLink { provider: Provider },
+    /// `Preview` (step-up); `Confirm` removes one of the caller's own methods, ends the
+    /// sessions that started through it and replies `Identities`. Never the last method.
+    PreviewIdentityRemove {
+        #[ts(type = "string")]
+        identity: Uuid,
+    },
+    /// `Preview` (step-up) listing everything that moves; `Confirm` merges `merge` into `keep`
+    /// and replies `Users`. Owners only.
+    PreviewUserMerge {
+        #[ts(type = "string")]
+        keep: Uuid,
+        #[ts(type = "string")]
+        merge: Uuid,
     },
     /// `ApiTokens`: the caller's own. Sessions only.
     ListApiTokens,
@@ -1165,6 +1185,10 @@ impl Cmd {
             Cmd::ListUsers => "list_users",
             Cmd::PreviewUserRole { .. } => "preview_user_role",
             Cmd::PreviewUserRemove { .. } => "preview_user_remove",
+            Cmd::ListIdentities => "list_identities",
+            Cmd::PreviewIdentityLink { .. } => "preview_identity_link",
+            Cmd::PreviewIdentityRemove { .. } => "preview_identity_remove",
+            Cmd::PreviewUserMerge { .. } => "preview_user_merge",
             Cmd::ListApiTokens => "list_api_tokens",
             Cmd::PreviewApiTokenCreate { .. } => "preview_api_token_create",
             Cmd::PreviewApiTokenRevoke { .. } => "preview_api_token_revoke",
@@ -1333,6 +1357,10 @@ impl Cmd {
             | Cmd::ListUsers
             | Cmd::PreviewUserRole { .. }
             | Cmd::PreviewUserRemove { .. }
+            | Cmd::ListIdentities
+            | Cmd::PreviewIdentityLink { .. }
+            | Cmd::PreviewIdentityRemove { .. }
+            | Cmd::PreviewUserMerge { .. }
             | Cmd::ListApiTokens
             | Cmd::PreviewApiTokenCreate { .. }
             | Cmd::PreviewApiTokenRevoke { .. } => false,

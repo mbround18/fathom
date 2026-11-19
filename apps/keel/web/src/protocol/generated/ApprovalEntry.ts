@@ -9,6 +9,10 @@ export type ApprovalEntry = { user: string,
  */
 name: string, 
 /**
+ * The display name of the user they were merged into, if any (spec 069).
+ */
+merged_into_name: string | null, 
+/**
  * Their effective role in the workspace when they answered (`approver`, `ws_admin`,
  * `owner`, `admin`); absent on answers recorded before spec 064.
  */

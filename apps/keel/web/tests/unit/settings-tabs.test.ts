@@ -15,6 +15,7 @@ function user(grants: Partial<MeGrant>[]): Me {
     verification: { verified: false, at: null, window_secs: 300, enrolled: false, required: false, recovering: false },
     keel_version: null,
     update_dot_dismissed: null,
+    identities: 1,
   }
 }
 

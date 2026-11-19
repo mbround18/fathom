@@ -128,7 +128,13 @@ pub fn authorize(caller: &Caller, cmd: &Cmd) -> Result<(), Refused> {
         | Cmd::PasskeyFinish(_)
         | Cmd::ListPasskeys
         | Cmd::PreviewPasskeyRemove { .. }
-        | Cmd::RecoverPasskeys { .. } => {
+        | Cmd::RecoverPasskeys { .. }
+        // Sign-in methods (spec 069) are the caller's own, like passkeys. Merging users is
+        // checked for owner in its handler.
+        | Cmd::ListIdentities
+        | Cmd::PreviewIdentityLink { .. }
+        | Cmd::PreviewIdentityRemove { .. }
+        | Cmd::PreviewUserMerge { .. } => {
             if caller.token.is_some() {
                 Err(Refused {
                     code: "session_required",
@@ -441,6 +447,14 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         Cmd::ListPasskeys => passkeys::list(app, req.caller).await,
         Cmd::PreviewPasskeyRemove { id } => passkeys::preview_remove(app, req, id).await,
         Cmd::RecoverPasskeys { code } => passkeys::recover(app, req, &code).await,
+        // Sign-in methods (spec 069): handlers land with US1-US4 (T009, T014, T019, T024).
+        other @ (Cmd::ListIdentities
+        | Cmd::PreviewIdentityLink { .. }
+        | Cmd::PreviewIdentityRemove { .. }
+        | Cmd::PreviewUserMerge { .. }) => vec![Event::op_error(
+            "not_implemented",
+            format!("{} is not available yet.", other.name()),
+        )],
         // Governance (US6)
         other @ (Cmd::ListWorkspaces
         | Cmd::PreviewWorkspaceCreate { .. }

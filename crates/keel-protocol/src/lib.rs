@@ -39,10 +39,10 @@ pub use inventory::{
 // Governance (US6)
 pub mod governance;
 pub use governance::{
-    ActionName, AdminApiTokenInfo, ApiTokenInfo, ApiTokenState, GrantInfo, GrantProfiles, Label,
-    MAX_GRANT_PROFILES, MAX_LABEL_CHARS, MAX_TOKEN_ACTIONS, MAX_TOKEN_DAYS, ProfileName,
-    ProjectInfo, RoleMappingInfo, RoleSource, Slug, TeamInfo, TeamMemberInfo, TokenActions,
-    TokenSecret, UserInfo, WorkspaceInfo,
+    ActionName, AdminApiTokenInfo, ApiTokenInfo, ApiTokenState, GrantInfo, GrantProfiles,
+    IdentityInfo, Label, MAX_GRANT_PROFILES, MAX_LABEL_CHARS, MAX_TOKEN_ACTIONS, MAX_TOKEN_DAYS,
+    ProfileName, ProjectInfo, Provider, RoleMappingInfo, RoleSource, Slug, TeamInfo,
+    TeamMemberInfo, TokenActions, TokenSecret, UserInfo, UserRef, WorkspaceInfo,
 };
 
 // Runs (US2)

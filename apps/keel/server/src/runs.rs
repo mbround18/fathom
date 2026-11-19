@@ -1566,6 +1566,8 @@ impl AnswerRow {
             ApprovalEntry {
                 user: self.user,
                 name: self.name,
+                // Filled once merges exist (spec 069 US4).
+                merged_into_name: None,
                 role: self.role,
                 at: ts(at),
                 reason: self.reason,

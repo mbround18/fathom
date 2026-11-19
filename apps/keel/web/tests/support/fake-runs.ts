@@ -85,7 +85,7 @@ export function hold(over: Partial<RunInfo> = {}, approval: Partial<RunApproval>
 
 /** One recorded answer, someone else's unless `over` says otherwise. */
 export function approvalEntry(over: Partial<ApprovalEntry> = {}): ApprovalEntry {
-  return { user: '01J0000000000000000000BOB', name: 'Bob Builder', role: 'approver', at: NOW, reason: null, ...over }
+  return { user: '01J0000000000000000000BOB', name: 'Bob Builder', merged_into_name: null, role: 'approver', at: NOW, reason: null, ...over }
 }
 
 /**
@@ -320,7 +320,7 @@ export class FakeRuns {
     }
     const refused = this.refusal(p.kind, run)
     if (refused) return [confirmed, refused]
-    const entry: ApprovalEntry = { user: me.id, name: me.display_name, role, at: NOW, reason: p.reason }
+    const entry: ApprovalEntry = { user: me.id, name: me.display_name, merged_into_name: null, role, at: NOW, reason: p.reason }
     let next: RunInfo
     if (p.kind === 'deny') {
       next = { ...run, state: 'denied', reason: 'approval_denied', ended_at: NOW, approval: { ...run.approval, denial: entry } }

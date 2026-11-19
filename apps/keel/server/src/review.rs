@@ -812,6 +812,8 @@ async fn review_event(app: &AppState, group: Uuid) -> Vec<Event> {
             .map(
                 |(approver, decision, comment, at, expires)| ReviewDecision {
                     approver,
+                    // Filled once merges exist (spec 069 US4).
+                    merged_into_name: None,
                     approve: decision == "approve",
                     comment,
                     at: ts(at),

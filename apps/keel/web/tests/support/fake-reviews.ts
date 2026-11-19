@@ -146,6 +146,7 @@ export class FakeReviews {
             .filter((d) => d.group === id)
             .map((d) => ({
               approver: 'ada@example.com',
+              merged_into_name: null,
               approve: d.approve,
               comment: d.comment,
               at: NOW,

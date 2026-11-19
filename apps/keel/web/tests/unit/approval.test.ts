@@ -15,7 +15,7 @@ function me(instance_role: Me['instance_role'], role?: TeamRole): Me {
 }
 
 function entry(user: string): ApprovalEntry {
-  return { user, name: user, role: 'approver', at: '2026-10-27T12:00:00Z', reason: null }
+  return { user, name: user, merged_into_name: null, role: 'approver', at: '2026-10-27T12:00:00Z', reason: null }
 }
 
 function run(over: Partial<RunInfo> = {}, approval: Partial<RunApproval> = {}): RunInfo {

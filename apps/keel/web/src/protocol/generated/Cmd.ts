@@ -33,6 +33,7 @@ import type { PolicySpec } from "./PolicySpec";
 import type { PreapprovedNameSpec } from "./PreapprovedNameSpec";
 import type { PreviewId } from "./PreviewId";
 import type { ProfileName } from "./ProfileName";
+import type { Provider } from "./Provider";
 import type { QueryKind } from "./QueryKind";
 import type { ReceiverProvider } from "./ReceiverProvider";
 import type { RecoveryCode } from "./RecoveryCode";
@@ -67,7 +68,7 @@ api_base: ApiBase | null,
 /**
  * A `forge_token` credential in the same workspace.
  */
-credential: string, } } | { "type": "PreviewForgeRemove", "data": { workspace: string, } } | { "type": "ProbeForge", "data": { workspace: string, } } | { "type": "ListTeams" } | { "type": "PreviewTeamCreate", "data": { name: Label, } } | { "type": "PreviewTeamMemberAdd", "data": { team: string, user: string, } } | { "type": "PreviewTeamMemberRemove", "data": { team: string, user: string, } } | { "type": "PreviewGrantAdd", "data": { team: string, workspace: string, role: TeamRole, profiles: GrantProfiles, } } | { "type": "PreviewGrantRemove", "data": { grant: string, } } | { "type": "ListUsers" } | { "type": "PreviewUserRole", "data": { user: string, role: InstanceRole, } } | { "type": "PreviewUserRemove", "data": { user: string, } } | { "type": "ListApiTokens" } | { "type": "PreviewApiTokenCreate", "data": { name: Label, workspace: string, actions: TokenActions, 
+credential: string, } } | { "type": "PreviewForgeRemove", "data": { workspace: string, } } | { "type": "ProbeForge", "data": { workspace: string, } } | { "type": "ListTeams" } | { "type": "PreviewTeamCreate", "data": { name: Label, } } | { "type": "PreviewTeamMemberAdd", "data": { team: string, user: string, } } | { "type": "PreviewTeamMemberRemove", "data": { team: string, user: string, } } | { "type": "PreviewGrantAdd", "data": { team: string, workspace: string, role: TeamRole, profiles: GrantProfiles, } } | { "type": "PreviewGrantRemove", "data": { grant: string, } } | { "type": "ListUsers" } | { "type": "PreviewUserRole", "data": { user: string, role: InstanceRole, } } | { "type": "PreviewUserRemove", "data": { user: string, } } | { "type": "ListIdentities" } | { "type": "PreviewIdentityLink", "data": { provider: Provider, } } | { "type": "PreviewIdentityRemove", "data": { identity: string, } } | { "type": "PreviewUserMerge", "data": { keep: string, merge: string, } } | { "type": "ListApiTokens" } | { "type": "PreviewApiTokenCreate", "data": { name: Label, workspace: string, actions: TokenActions, 
 /**
  * 1 to 366.
  */

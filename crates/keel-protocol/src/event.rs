@@ -15,7 +15,7 @@ use crate::inventory::{
 };
 // Governance (US6)
 use crate::governance::{
-    AdminApiTokenInfo, ApiTokenInfo, RoleMappingInfo, TeamInfo, TokenSecret, UserInfo,
+    AdminApiTokenInfo, ApiTokenInfo, IdentityInfo, RoleMappingInfo, TeamInfo, TokenSecret, UserInfo,
     WorkspaceInfo,
 };
 // Hosts and the SSH CAs (US7)
@@ -145,8 +145,14 @@ pub enum Event {
     Workspaces { items: Vec<WorkspaceInfo> },
     /// Reply to `ListTeams`, and after a team, member or grant change.
     Teams { items: Vec<TeamInfo> },
-    /// Reply to `ListUsers`, and after a role change or removal.
+    /// Reply to `ListUsers`, and after a role change, removal or merge.
     Users { items: Vec<UserInfo> },
+    /// Reply to `ListIdentities`, and pushed to the user's own sockets after a link, remove or
+    /// merge changes their sign-in methods (spec 069).
+    Identities { items: Vec<IdentityInfo> },
+    /// Reply to a confirmed `PreviewIdentityLink`: the client navigates to `url` at once. The
+    /// ticket in it is single-use and lasts 10 minutes (spec 069).
+    IdentityLinkReady { url: String },
     /// Reply to `ListApiTokens`, and after a token is created or revoked.
     ApiTokens { items: Vec<ApiTokenInfo> },
     /// A token was created. `secret` is shown this once; Keel keeps only its hash.

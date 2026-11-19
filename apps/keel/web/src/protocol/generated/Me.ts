@@ -15,4 +15,8 @@ keel_version: string | null,
 /**
  * The available digest whose dot the owner dismissed; `None` for everyone else (spec 061).
  */
-update_dot_dismissed: string | null, };
+update_dot_dismissed: string | null, 
+/**
+ * How many live sign-in methods the user has (spec 069).
+ */
+identities: number, };

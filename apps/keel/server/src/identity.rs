@@ -676,7 +676,23 @@ pub async fn me(
         // Set by dispatch from the running build (spec 061 US1).
         keel_version: None,
         update_dot_dismissed: update_dot_dismissed(pool, caller).await?,
+        identities: live_identities(pool, caller.user.id).await?,
     })
+}
+
+/// How many live sign-in methods a user has (spec 069).
+///
+/// # Errors
+///
+/// A database error.
+pub async fn live_identities(pool: &PgPool, user: Uuid) -> Result<u32, sqlx::Error> {
+    let n: i64 = sqlx::query_scalar(
+        "select count(*) from user_identities where user_id = $1 and removed_at is null",
+    )
+    .bind(user)
+    .fetch_one(pool)
+    .await?;
+    Ok(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
 /// Where the caller's session stands on passkeys.

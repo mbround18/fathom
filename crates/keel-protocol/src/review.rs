@@ -237,6 +237,9 @@ pub struct ReviewInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ReviewDecision {
     pub approver: String,
+    /// The display name of the user the approver was merged into, if any (spec 069).
+    #[serde(default)]
+    pub merged_into_name: Option<String>,
     pub approve: bool,
     pub comment: Option<String>,
     /// RFC 3339 UTC.
