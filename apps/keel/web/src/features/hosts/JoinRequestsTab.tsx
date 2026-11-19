@@ -274,13 +274,13 @@ function MissBadge({ req }: { req: JoinRequestInfo }) {
     <a
       href={`#preapproved-${req.jti}`}
       data-preapproval-miss={req.preapproval_miss}
-      className={`${STATUS} inline-flex items-center gap-1 text-status-warn underline-offset-2 hover:underline`}
+      className="inline-flex min-w-0 items-start gap-1 border border-status-warn/50 px-1.5 text-xs font-medium break-words text-status-warn underline-offset-2 hover:underline focus-visible:ring-1 focus-visible:ring-accent-neon focus-visible:outline-none"
       onClick={() => {
         setFocus(req.jti)
       }}
     >
-      <SealWarningIcon aria-hidden />
-      Pre-approved token: {text}
+      <SealWarningIcon aria-hidden className="mt-0.5 shrink-0" />
+      <span className="min-w-0">Pre-approved token: {text}</span>
     </a>
   )
 }

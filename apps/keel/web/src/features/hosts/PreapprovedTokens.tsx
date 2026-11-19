@@ -238,7 +238,7 @@ function Secret() {
   return (
     <div data-preapproved-secret className="flex min-w-0 flex-col gap-2 border border-status-warn/50 p-3">
       <CopyBlock label="Pre-approved join token" value={secret.token} masked data="preapproved-token" />
-      <p className={`${STATUS} flex items-start gap-1.5 text-status-warn`}>
+      <p className="flex items-start gap-1.5 text-xs font-medium text-status-warn">
         <WarningIcon aria-hidden className="mt-0.5 shrink-0" />
         <span className="break-words">Copy it now: Keel will not show it again. Anyone holding it can enrol a listed name.</span>
       </p>
@@ -261,7 +261,7 @@ function Name({ name }: { name: PreapprovedName }) {
         <ChipList label={`Profiles for ${name.name}`} items={name.profiles} />
       </div>
       {name.state === 'claimed' && (
-        <dl data-claim className="grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+        <dl data-claim className="grid min-w-0 grid-cols-1 text-xs sm:grid-cols-[auto_1fr] sm:gap-x-4 sm:gap-y-0.5 [&>dd]:mb-1.5 sm:[&>dd]:mb-0">
           <dt className="text-muted-foreground">Key</dt>
           <dd data-claim-fingerprint className="min-w-0 font-mono break-all">
             {name.fingerprint ?? '—'}
@@ -281,7 +281,7 @@ function Name({ name }: { name: PreapprovedName }) {
           {name.host !== null && (
             <>
               <dt className="sr-only">Host</dt>
-              <dd className="col-span-2">
+              <dd className="pt-0.5 sm:col-span-2">
                 <button
                   type="button"
                   data-claim-host={name.host}
@@ -320,8 +320,8 @@ function Token({ token, canAdmin }: { token: PreapprovedTokenInfo; canAdmin: boo
         <SealCheckIcon aria-hidden className="shrink-0" />
         <span className="font-mono break-all">{token.jti}</span>
         <span className={`${STATUS} ${state.usable ? 'text-status-ok' : 'text-muted-foreground'}`}>{state.state}</span>
-        <span className="text-muted-foreground">{state.text}</span>
-        <span className="text-muted-foreground">
+        <span className="min-w-0 text-muted-foreground">
+          {state.text} ·{' '}
           {state.state === 'retired' && token.retired_at ? (
             <>
               retired <Time at={token.retired_at} relative />
@@ -413,8 +413,8 @@ export default function PreapprovedTokens({ workspace, canAdmin }: { workspace: 
   }
 
   return (
-    <section aria-labelledby={`${retiredId}-title`} data-preapproved-section className="flex min-w-0 flex-col gap-2 pt-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <section aria-labelledby={`${retiredId}-title`} data-preapproved-section className="mt-3 flex min-w-0 flex-col gap-3 border-t border-border pt-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={`${retiredId}-title`} className={H3}>
           Pre-approved tokens
         </h2>

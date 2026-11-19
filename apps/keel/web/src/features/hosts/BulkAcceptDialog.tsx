@@ -20,7 +20,8 @@ import { blocksSend, ORIGIN_TEXT, PROBLEM_TEXT, rowProblems, type BatchRow, type
 import { useBulkAccept, type Bulk } from './join-store'
 import { useHosts } from './store'
 
-const GRID = 'sm:grid sm:grid-cols-[minmax(9rem,1.2fr)_minmax(7rem,1fr)_minmax(8rem,1fr)_minmax(7rem,1fr)_minmax(8rem,1fr)_2.5rem] sm:items-start sm:gap-3'
+/** Name, fingerprint (wide enough for its shortened value on one line), host's claim, profiles, prefill, remove. */
+const GRID = 'sm:grid sm:grid-cols-[minmax(8rem,1.1fr)_12.5rem_minmax(8rem,1fr)_minmax(6rem,0.8fr)_minmax(7rem,0.9fr)_1.75rem] sm:items-start sm:gap-x-4'
 
 /** Small label above a field on phones; read by screen readers only from 640px. */
 const CELL_LABEL = 'text-[0.7rem] text-muted-foreground sm:sr-only'
@@ -35,7 +36,7 @@ function Row({ row, problem, locked }: { row: BatchRow; problem: RowProblem | nu
     <li
       data-batch-row={row.request}
       data-batch-problem={problem ?? undefined}
-      className={`flex min-w-0 flex-col gap-2 border border-border p-3 sm:border-0 sm:border-t sm:px-2 sm:py-2 ${GRID} ${problem ? 'bg-status-err/5' : ''}`}
+      className={`flex min-w-0 flex-col gap-2.5 border p-3 sm:border-0 sm:border-t sm:border-border sm:px-3 sm:py-2.5 ${GRID} ${problem ? 'border-status-err/50 bg-status-err/5' : 'border-border'}`}
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <label htmlFor={nameId} className={CELL_LABEL}>
@@ -54,21 +55,27 @@ function Row({ row, problem, locked }: { row: BatchRow; problem: RowProblem | nu
             editRow(row.request, { inventoryName: e.target.value.trim() })
           }}
         />
+        {problem && (
+          <span id={problemId} data-row-problem={problem} className="flex items-start gap-1 pt-0.5 text-xs text-status-err">
+            <WarningIcon aria-hidden className="mt-0.5 shrink-0" />
+            {PROBLEM_TEXT[problem]}
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className={CELL_LABEL}>Key fingerprint</span>
-        <span className="min-w-0 font-mono text-xs break-all">
+        <span className="min-w-0 font-mono text-xs sm:pt-1.5 [&_code]:break-normal [&_code]:whitespace-nowrap [&>span]:flex-nowrap">
           <Fingerprint value={row.fingerprint} label={`fingerprint of ${label}`} />
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+      <div className="flex min-w-0 flex-col gap-0.5 text-xs sm:pt-1.5">
         <span className={CELL_LABEL}>Host says</span>
         <span className="font-mono break-all">{row.hostname || '—'}</span>
         <span className="break-words text-muted-foreground">
           {row.os || '—'} · <span className="font-mono">{row.arch}</span>
         </span>
       </div>
-      <fieldset className="flex min-w-0 flex-col gap-1" disabled={locked}>
+      <fieldset className="flex min-w-0 flex-col gap-1 sm:pt-1.5" disabled={locked}>
         <legend className={CELL_LABEL}>Profiles</legend>
         {row.allowed.length === 0 ? (
           <span className="text-xs text-muted-foreground">The host allows none.</span>
@@ -92,23 +99,18 @@ function Row({ row, problem, locked }: { row: BatchRow; problem: RowProblem | nu
           })
         )}
       </fieldset>
-      <div className="flex min-w-0 flex-col gap-1 text-xs">
+      <div className="flex min-w-0 flex-col gap-0.5 text-xs sm:pt-1.5">
         <span className={CELL_LABEL}>Prefilled</span>
         <span data-origin={row.origin} className="text-muted-foreground">
           {ORIGIN_TEXT[row.origin]}
         </span>
-        {problem && (
-          <span id={problemId} data-row-problem={problem} className="flex items-start gap-1 text-status-err">
-            <WarningIcon aria-hidden className="mt-0.5 shrink-0" />
-            {PROBLEM_TEXT[problem]}
-          </span>
-        )}
       </div>
-      <div className="flex justify-end sm:justify-center">
+      <div className="flex justify-end sm:justify-center sm:pt-1">
         <Button
           type="button"
           size="icon-xs"
           variant="ghost"
+          className="text-muted-foreground hover:text-status-err"
           disabled={locked}
           aria-label={`Remove ${row.inventoryName || label} from the batch`}
           onClick={() => {
@@ -250,7 +252,7 @@ export default function BulkAcceptDialog() {
             <p className="text-xs text-muted-foreground">Nothing left to accept.</p>
           ) : (
             <div className="min-w-0 sm:border sm:border-border">
-              <div aria-hidden data-batch-head className={`hidden border-border bg-muted/20 px-2 py-1 text-[0.7rem] text-muted-foreground ${GRID}`}>
+              <div aria-hidden data-batch-head className={`hidden border-border bg-muted/20 px-3 py-1.5 text-[0.7rem] text-muted-foreground ${GRID}`}>
                 <span>Inventory name</span>
                 <span>Key fingerprint</span>
                 <span>Host says</span>
