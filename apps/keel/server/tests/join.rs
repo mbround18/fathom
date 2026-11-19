@@ -18,7 +18,7 @@ use keel_exec::frames::{Frame, SecretString, Subsystem};
 use keel_exec::join_token;
 use keel_protocol::{
     Cmd, Event, HostName, HostProfiles, JoinComment, JoinRequestInfo, JoinRequestState,
-    JoinTokenInfo, ProfileName,
+    JoinTokenInfo, ProfileName, SuggestedFrom,
 };
 use keel_server::hosts;
 use keel_server::join::{self, JoinAttempt, JoinOutcome};
@@ -180,6 +180,7 @@ async fn without_a_token_nothing_joins() {
         rp_id: "keel.example.com".into(),
         inventory_name: None,
         profiles: None,
+        preapproved: None,
     });
     let key = runner_key();
     assert_eq!(
@@ -648,4 +649,103 @@ async fn ssh_connect(h: &Harness, addr: std::net::SocketAddr) -> Handle<KeelSshC
     .await
     .expect("handshake hung")
     .expect("handshake")
+}
+
+// ---- spec 070 T014: the accept form's prefill follows the repository's `groups:` -----------
+
+/// A harness bound to the `converge-repo` fixture (groups `keel_nodes` → keel-node and
+/// `k3s_servers` → k3s-master), with a managed inventory `prod` that puts `web-1` in both
+/// groups before it exists as a host. The `Source` keeps the fixture repository alive.
+async fn grouped(test: &str, converge: bool) -> Option<(Harness, repos::Source)> {
+    let mut h = harness(test).await?;
+    h.app.cfg = Arc::new(keel_server::config::Config {
+        converge,
+        ..(*h.app.cfg).clone()
+    });
+    let (src, _) = repos::bind_converge_repo(&h).await;
+    let owner = &h.db.owner;
+    let inventory = Uuid::now_v7();
+    sqlx::query(
+        "insert into inventories (id, workspace_id, name, source) \
+         values ($1, $2, 'prod', 'managed')",
+    )
+    .bind(inventory)
+    .bind(h.workspace)
+    .execute(owner)
+    .await
+    .expect("inventory");
+    let revision = Uuid::now_v7();
+    sqlx::query(
+        "insert into inventory_revisions (id, inventory_id, seq, content, content_hash, \
+         status) values ($1, $2, 1, '{}', 'h1', 'valid')",
+    )
+    .bind(revision)
+    .bind(inventory)
+    .execute(owner)
+    .await
+    .expect("revision");
+    sqlx::query(
+        "insert into inventory_hosts (revision_id, host, groups) \
+         values ($1, 'web-1', array['keel_nodes', 'k3s_servers'])",
+    )
+    .bind(revision)
+    .execute(owner)
+    .await
+    .expect("inventory host");
+    Some((h, src))
+}
+
+/// Joins as `name`, allowing `debian` and `keel-node` but not `k3s-master`.
+async fn join_allowing_keel_node(h: &Harness, token: &str, name: &str) {
+    let allowed = names(&["debian", "keel-node"]);
+    let a = JoinAttempt {
+        token,
+        inventory_name: name,
+        allowed_profiles: &allowed,
+        require_signed: false,
+        hostname: name,
+        os: "Debian GNU/Linux 13 (trixie)",
+        arch: "x86_64",
+        runner_version: "0.1.0",
+    };
+    let out = join::join_key(&h.app, &runner_key(), &a, &peer(1))
+        .await
+        .expect("join");
+    assert!(matches!(out, JoinOutcome::Pending(_)), "{out:?}");
+}
+
+#[tokio::test]
+async fn a_pending_request_is_prefilled_from_its_groups() {
+    let Some((h, _src)) = grouped("join_070_groups", true).await else {
+        return;
+    };
+    let (_, token) = issue(&h).await;
+    join_allowing_keel_node(&h, &token, "web-1").await;
+    let list = requests(&h).await;
+    let [r] = list.as_slice() else {
+        panic!("{list:?}")
+    };
+    // keel_nodes → keel-node is kept; k3s_servers → k3s-master is not allowed, so dropped. The
+    // token's `debian` is not used: a groups suggestion wins.
+    assert_eq!(r.suggested_from, SuggestedFrom::Groups);
+    assert_eq!(r.suggested_profiles, names(&["keel-node"]));
+    assert_eq!(r.preapproval_miss, None);
+    assert!(!r.via_preapproval);
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn with_converge_off_the_token_prefills() {
+    let Some((h, _src)) = grouped("join_070_groups_off", false).await else {
+        return;
+    };
+    let (_, token) = issue(&h).await;
+    join_allowing_keel_node(&h, &token, "web-1").await;
+    let list = requests(&h).await;
+    let [r] = list.as_slice() else {
+        panic!("{list:?}")
+    };
+    assert_eq!(r.suggested_from, SuggestedFrom::Token);
+    assert_eq!(r.suggested_profiles, names(&["debian"]));
+    h.finish().await;
 }

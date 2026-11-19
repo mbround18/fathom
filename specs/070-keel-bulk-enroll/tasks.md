@@ -23,8 +23,8 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the runtime flag `preapproved_join: bool` (default `true`, env `KEEL_PREAPPROVED_JOIN`, flag `--preapproved-join`) beside `converge` in `apps/keel/server/src/config.rs`, with a config unit test for the default and for `false`.
-- [ ] T002 Write migration `apps/keel/server/migrations/0022_bulk_enroll.sql`, exactly per `data-model.md`:
+- [x] T001 Add the runtime flag `preapproved_join: bool` (default `true`, env `KEEL_PREAPPROVED_JOIN`, flag `--preapproved-join`) beside `converge` in `apps/keel/server/src/config.rs`, with a config unit test for the default and for `false`.
+- [x] T002 Write migration `apps/keel/server/migrations/0022_bulk_enroll.sql`, exactly per `data-model.md`:
   - Header comment explaining the index swap (research R2).
   - `join_tokens`:
     - add `preapproved boolean not null default false` and `auto_converge boolean not null default true`;
@@ -52,17 +52,17 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Tests first
 
-- [ ] T003 [P] Unit tests for `profiles_for_new_host` in `crates/keel-core/src/converge.rs`:
+- [x] T003 [P] Unit tests for `profiles_for_new_host` in `crates/keel-core/src/converge.rs`:
   - a host in two groups gets the union, sorted;
   - a host in no group gets `[]`;
   - it matches the `Add` set of `suggest(groups, &[], m)`.
-- [ ] T004 [P] Unit tests in new `crates/keel-core/src/join.rs`:
+- [x] T004 [P] Unit tests in new `crates/keel-core/src/join.rs`:
   - `narrow(profiles, allowed)` returns `(kept, dropped)`, preserving order;
   - `check_batch(rows, taken_names)` flags `name_repeated` (both rows), `name_taken`, and `profile_not_allowed`, and passes a clean batch.
-- [ ] T005 [P] Round-trip tests in `crates/keel-protocol` for every new and changed type in `contracts/protocol.md`, including:
+- [x] T005 [P] Round-trip tests in `crates/keel-protocol` for every new and changed type in `contracts/protocol.md`, including:
   - old JSON without the new `JoinRequestInfo` and `HostInfo` fields still parses (`serde(default)`);
   - `JoinTokenSecret` and the new secret reply never print the token in `Debug`.
-- [ ] T006 [P] Tests in `crates/keel-exec/src/join_token.rs`:
+- [x] T006 [P] Tests in `crates/keel-exec/src/join_token.rs`:
   - a token whose claims include `keel.preapproved: [{name, profiles}]` verifies and exposes the list;
   - a token without the claim is unchanged;
   - header `typ` is still `keel-join+jwt` and `alg` is still `EdDSA`;
@@ -70,9 +70,9 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Implementation
 
-- [ ] T007 Implement `pub fn profiles_for_new_host(groups: &[String], m: &Manifest) -> Vec<String>` in `crates/keel-core/src/converge.rs`.
-- [ ] T008 Implement `narrow` and `check_batch` (`RowProblem` enum: `NotPending`, `NameTaken`, `NameRepeated`, `ProfileNotAllowed`, `KeyKnown`, `NotFound`) in `crates/keel-core/src/join.rs`, and export it from `crates/keel-core/src/lib.rs`.
-- [ ] T009 Protocol additions per `contracts/protocol.md`, plus ts-rs bindings.
+- [x] T007 Implement `pub fn profiles_for_new_host(groups: &[String], m: &Manifest) -> Vec<String>` in `crates/keel-core/src/converge.rs`.
+- [x] T008 Implement `narrow` and `check_batch` (`RowProblem` enum: `NotPending`, `NameTaken`, `NameRepeated`, `ProfileNotAllowed`, `KeyKnown`, `NotFound`) in `crates/keel-core/src/join.rs`, and export it from `crates/keel-core/src/lib.rs`.
+- [x] T009 Protocol additions per `contracts/protocol.md`, plus ts-rs bindings.
   - New commands, each with a command name and capability-class entries alongside the existing join commands:
     - `PreviewJoinAcceptBatch`
     - `SuggestJoinProfiles`
@@ -92,22 +92,22 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
     - `HostInfo.preapproved_by` and `HostDetail.preapproved_by`.
   - Limit constants: `MAX_BATCH = 100`, `MAX_PREAPPROVED_NAMES = 100`, `MAX_PREAPPROVED_HOURS = 168`, `MAX_PREAPPROVED_TOKENS = 5`.
   - Regenerate bindings into `apps/keel/web/src/bindings/`.
-- [ ] T010 Add `preapproved: Option<Vec<PreapprovedClaim>>` (serde rename `keel.preapproved`, skip if none) to `JoinClaims` in `crates/keel-exec/src/join_token.rs`, and a `MAX_TOKEN_BYTES = 48 * 1024` check helper for minting.
-- [ ] T011 Server adapter `group_profiles(app, ws, names) -> HashMap<String, Vec<String>>` in `apps/keel/server/src/join.rs`, built like `sync::refresh_suggestions`:
+- [x] T010 Add `preapproved: Option<Vec<PreapprovedClaim>>` (serde rename `keel.preapproved`, skip if none) to `JoinClaims` in `crates/keel-exec/src/join_token.rs`, and a `MAX_TOKEN_BYTES = 48 * 1024` check helper for minting.
+- [x] T011 Server adapter `group_profiles(app, ws, names) -> HashMap<String, Vec<String>>` in `apps/keel/server/src/join.rs`, built like `sync::refresh_suggestions`:
   - for each binding of the workspace, take `repo_catalog::stored_manifest`, then `inventory::pin_latest` for each job inventory, to get host → groups;
   - pass the result to `keel_core::converge::profiles_for_new_host`;
   - return nothing when `!app.cfg.converge`.
-- [ ] T012 Make the ordinary-token queries skip pre-approved tokens by adding `and not preapproved` in `apps/keel/server/src/join.rs`:
+- [x] T012 Make the ordinary-token queries skip pre-approved tokens by adding `and not preapproved` in `apps/keel/server/src/join.rs`:
   - `has_active`, `pending_for_active` and `token_info`;
   - the rotate and disable `update join_tokens … where retired_at is null`.
 
   Leave `rotate_key`, which retires all tokens, unchanged.
-- [ ] T013 In `apps/keel/server/src/join.rs`, set the new `JoinRequestInfo` fields from `RequestRow::info`:
+- [x] T013 In `apps/keel/server/src/join.rs`, set the new `JoinRequestInfo` fields from `RequestRow::info`:
   - `suggested_profiles` comes from `group_profiles` when non-empty (`suggested_from = groups`), otherwise from the token (`token`), otherwise none (`none`), always passed through `narrow` against `allowed_profiles`;
   - `preapproval_miss` and `via_preapproval` come from their columns.
 
   Compute group profiles once per list call.
-- [ ] T014 DB test in `apps/keel/server/tests/join.rs`:
+- [x] T014 DB test in `apps/keel/server/tests/join.rs`:
   - with a workspace whose manifest maps `web-1` into a group, a pending request named `web-1` reports `suggested_from = groups` with the narrowed group profiles;
   - with converge off it reports `token`.
 

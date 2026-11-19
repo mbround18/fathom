@@ -32,6 +32,7 @@ use keel_exec::frames::Frame;
 use keel_exec::join_token::{
     self, AUDIENCE, JoinClaims, JoinSigningKey, JoinTokenError, JoinVerifyingKey,
 };
+use keel_core::join::narrow;
 use keel_exec::server_config::Access;
 use keel_protocol::{
     Cmd, Event, JoinRequestInfo, JoinRequestState, JoinTokenInfo, JoinTokenSecret,
@@ -332,19 +333,19 @@ struct RequestRow {
 }
 
 impl RequestRow {
-    fn info(self) -> JoinRequestInfo {
-        let allowed: BTreeSet<&String> = self.allowed_profiles.iter().collect();
-        let suggested: Vec<String> = self
-            .token_profiles
-            .iter()
-            .filter(|p| allowed.contains(p))
-            .cloned()
-            .collect();
-        let suggested_from = if suggested.is_empty() {
-            SuggestedFrom::None
-        } else {
-            SuggestedFrom::Token
-        };
+    /// The wire form. `groups` holds the repository's `groups:` suggestion per inventory name
+    /// ([`group_profiles`]): it wins over the token's profiles (spec 070 FR-003), and either is
+    /// narrowed to what the host allows.
+    fn info(self, groups: &HashMap<String, Vec<String>>) -> JoinRequestInfo {
+        let (suggested, suggested_from) =
+            match groups.get(&self.inventory_name).filter(|g| !g.is_empty()) {
+                Some(g) => (narrow(g, &self.allowed_profiles).0, SuggestedFrom::Groups),
+                None if !self.token_profiles.is_empty() => (
+                    narrow(&self.token_profiles, &self.allowed_profiles).0,
+                    SuggestedFrom::Token,
+                ),
+                None => (Vec::new(), SuggestedFrom::None),
+            };
         JoinRequestInfo {
             id: self.id,
             workspace: self.workspace_id,
@@ -375,18 +376,93 @@ impl RequestRow {
     }
 }
 
-async fn request_info(
-    conn: &mut PgConnection,
-    id: Uuid,
-) -> Result<Option<JoinRequestInfo>, sqlx::Error> {
-    let row: Option<RequestRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+async fn request_row(conn: &mut PgConnection, id: Uuid) -> Result<Option<RequestRow>, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select {REQUEST_COLUMNS} from join_requests j join join_tokens t on t.jti = j.jti \
          where j.id = $1"
     )))
     .bind(id)
     .fetch_optional(conn)
+    .await
+}
+
+/// `rows` (all of workspace `ws`) as the wire shows them, reading the `groups:` suggestions once
+/// for all of them. Reading them never fails the caller: a failure is logged and the token's
+/// profiles prefill instead.
+async fn infos(app: &AppState, ws: Uuid, rows: Vec<RequestRow>) -> Vec<JoinRequestInfo> {
+    let mut names: Vec<String> = rows.iter().map(|r| r.inventory_name.clone()).collect();
+    names.sort();
+    names.dedup();
+    let groups = group_profiles(app, ws, &names)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::error!(workspace = %ws, error = %e, "join: reading group suggestions failed");
+            HashMap::new()
+        });
+    rows.into_iter().map(|r| r.info(&groups)).collect()
+}
+
+/// Spec 070 FR-003 (research R4): the repository's `groups:` suggestion for each of `names`,
+/// which need not be hosts yet, as `sync::refresh_suggestions` derives it: each synced binding's
+/// manifest at its last commit, and the latest pinned revision of each inventory its jobs use.
+/// The union over bindings, sorted. Names without a suggestion are left out; nothing at all when
+/// converge is off.
+pub(crate) async fn group_profiles(
+    app: &AppState,
+    ws: Uuid,
+    names: &[String],
+) -> Result<HashMap<String, Vec<String>>, sqlx::Error> {
+    let mut out: HashMap<String, BTreeSet<String>> = HashMap::new();
+    if !app.cfg.converge || names.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    let bindings: Vec<(Uuid, String, bool)> = sqlx::query_as(
+        "select b.id, b.last_commit, b.signed_mode from repo_bindings b \
+         join projects p on p.id = b.project_id \
+         where p.workspace_id = $1 and b.status = 'active' and b.last_commit is not null \
+         order by b.id",
+    )
+    .bind(ws)
+    .fetch_all(&app.db)
     .await?;
-    Ok(row.map(RequestRow::info))
+    for (binding, commit, signed_mode) in bindings {
+        // A missing or invalid manifest suggests nothing, as for the sync.
+        let Ok(m) = crate::sync::manifest_at(app, binding, &commit, signed_mode).await? else {
+            continue;
+        };
+        if m.groups.is_empty() {
+            continue;
+        }
+        let inventories: BTreeSet<&str> = m
+            .jobs
+            .values()
+            .map(|j| j.definition.inventory.as_str())
+            .collect();
+        let mut groups: HashMap<String, BTreeSet<String>> = HashMap::new();
+        let mut conn = app.db.acquire().await?;
+        for inventory in inventories {
+            if let Ok(p) = crate::inventory::pin_latest(&mut conn, ws, inventory).await? {
+                for h in p.hosts {
+                    if wanted.contains(h.host.as_str()) {
+                        groups.entry(h.host).or_default().extend(h.groups);
+                    }
+                }
+            }
+        }
+        drop(conn);
+        for (name, g) in groups {
+            let g: Vec<String> = g.into_iter().collect();
+            let profiles = keel_core::converge::profiles_for_new_host(&g, &m);
+            if !profiles.is_empty() {
+                out.entry(name).or_default().extend(profiles);
+            }
+        }
+    }
+    Ok(out
+        .into_iter()
+        .map(|(name, p)| (name, p.into_iter().collect()))
+        .collect())
 }
 
 /// Pending requests older than [`PENDING_TTL`] become `expired`.
@@ -425,8 +501,15 @@ async fn push_decided(app: &AppState, ids: &[Uuid]) {
     let Ok(mut conn) = app.db.acquire().await else {
         return;
     };
+    let mut by_ws: HashMap<Uuid, Vec<RequestRow>> = HashMap::new();
     for id in ids {
-        if let Ok(Some(info)) = request_info(&mut conn, *id).await {
+        if let Ok(Some(row)) = request_row(&mut conn, *id).await {
+            by_ws.entry(row.workspace_id).or_default().push(row);
+        }
+    }
+    drop(conn);
+    for (ws, rows) in by_ws {
+        for info in infos(app, ws, rows).await {
             app.repos
                 .push(info.workspace, Event::JoinRequestDecided { request: info });
         }
@@ -738,10 +821,12 @@ async fn join_admitted(
             id
         }
     };
-    let info = request_info(&mut tx, id).await?;
+    let row = request_row(&mut tx, id).await?;
     tx.commit().await?;
-    if let Some(request) = info {
-        app.repos.push(ws, Event::JoinRequested { request });
+    if let Some(row) = row {
+        for request in infos(app, ws, vec![row]).await {
+            app.repos.push(ws, Event::JoinRequested { request });
+        }
     }
     Ok(JoinOutcome::Pending(id))
 }
@@ -981,7 +1066,7 @@ async fn list(
     {
         return d;
     }
-    let result: Result<Vec<JoinRequestInfo>, sqlx::Error> = async {
+    let result: Result<Vec<RequestRow>, sqlx::Error> = async {
         let mut conn = app.db.acquire().await?;
         expire_stale(&mut conn, workspace).await?;
         let rows: Vec<RequestRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -994,11 +1079,14 @@ async fn list(
         .bind(LIST_LIMIT)
         .fetch_all(&mut *conn)
         .await?;
-        Ok(rows.into_iter().map(RequestRow::info).collect())
+        Ok(rows)
     }
     .await;
     match result {
-        Ok(items) => vec![Event::JoinRequests { items }],
+        // Spec 070: the `groups:` suggestions are read once per list.
+        Ok(rows) => vec![Event::JoinRequests {
+            items: infos(app, workspace, rows).await,
+        }],
         Err(e) => db_failed(&e),
     }
 }
@@ -1204,7 +1292,7 @@ async fn decide(
 ) -> Vec<Event> {
     // The host an accepted request created, to converge once its row is committed.
     let mut converge = None;
-    let result: Result<Option<JoinRequestInfo>, sqlx::Error> = async {
+    let result: Result<Option<RequestRow>, sqlx::Error> = async {
         let mut tx = app.db.begin().await?;
         type Row = (String, String, String, Vec<String>, bool);
         let row: Option<Row> = sqlx::query_as(
@@ -1307,13 +1395,16 @@ async fn decide(
                 .await?;
             }
         }
-        let info = request_info(&mut tx, request).await?;
+        let row = request_row(&mut tx, request).await?;
         tx.commit().await?;
-        Ok(info)
+        Ok(row)
     }
     .await;
     match result {
-        Ok(Some(request)) => {
+        Ok(Some(row)) => {
+            let Some(request) = infos(app, ws, vec![row]).await.pop() else {
+                return internal();
+            };
             // Spec 068 US2 scenario 3 (T034): converge the accepted host to the profiles chosen
             // here, after the acceptance committed. A failure is logged and leaves it accepted.
             if let Some(host) = converge
@@ -1348,7 +1439,8 @@ async fn token_info(db: &sqlx::PgPool, ws: Uuid) -> Result<JoinTokenInfo, sqlx::
     let row: Option<Row> = sqlx::query_as(
         "select t.jti, t.expires_at, t.created_at, \
          (select u.display_name from users u where u.id = t.created_by), t.inventory_name, \
-         t.profiles from join_tokens t where t.workspace_id = $1 and t.retired_at is null",
+         t.profiles from join_tokens t where t.workspace_id = $1 and t.retired_at is null \
+         and not t.preapproved",
     )
     .bind(ws)
     .fetch_optional(db)
@@ -1385,7 +1477,7 @@ async fn pending_for_active(db: &sqlx::PgPool, ws: Uuid) -> Result<Vec<String>, 
         "select j.inventory_name, j.ssh_key_fingerprint from join_requests j \
          join join_tokens t on t.jti = j.jti \
          where j.workspace_id = $1 and j.state = 'pending' and t.retired_at is null \
-         order by j.first_seen_at",
+         and not t.preapproved order by j.first_seen_at",
     )
     .bind(ws)
     .fetch_all(&mut *conn)
@@ -1425,7 +1517,8 @@ fn days_ok(days: u16) -> Result<(), Vec<Event>> {
 
 async fn has_active(db: &sqlx::PgPool, ws: Uuid) -> Result<bool, sqlx::Error> {
     let (b,): (bool,) = sqlx::query_as(
-        "select exists (select 1 from join_tokens where workspace_id = $1 and retired_at is null)",
+        "select exists (select 1 from join_tokens where workspace_id = $1 \
+         and retired_at is null and not preapproved)",
     )
     .bind(ws)
     .fetch_one(db)
@@ -1566,7 +1659,7 @@ async fn mint(app: &AppState, caller: &Caller, ws: Uuid, days: u16, how: Mint) -
         lock(&mut tx).await?;
         let old: Option<(String, Option<String>, Vec<String>)> = sqlx::query_as(
             "select jti, inventory_name, profiles from join_tokens \
-             where workspace_id = $1 and retired_at is null for update",
+             where workspace_id = $1 and retired_at is null and not preapproved for update",
         )
         .bind(ws)
         .fetch_optional(&mut *tx)
@@ -1613,6 +1706,7 @@ async fn mint(app: &AppState, caller: &Caller, ws: Uuid, days: u16, how: Mint) -
             origin,
             inventory_name: name.clone(),
             profiles: (!profiles.is_empty()).then(|| profiles.clone()),
+            preapproved: None,
         };
         let token = key.sign(&claims);
         sqlx::query(
@@ -1719,7 +1813,7 @@ async fn disable(app: &AppState, caller: &Caller, ws: Uuid) -> Vec<Event> {
         lock(&mut tx).await?;
         let jtis: Vec<(String,)> = sqlx::query_as(
             "update join_tokens set retired_at = now() where workspace_id = $1 \
-             and retired_at is null returning jti",
+             and retired_at is null and not preapproved returning jti",
         )
         .bind(ws)
         .fetch_all(&mut *tx)
