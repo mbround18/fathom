@@ -6,7 +6,7 @@
 import { lazy, Suspense, useEffect, type ComponentType, type LazyExoticComponent } from 'react'
 import { matchPath, navigate, PageErrorBoundary, usePath, type Params } from '@companion/ui/kit'
 
-import { ACCOUNT_PASSKEYS, HOME } from './nav'
+import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, HOME } from './nav'
 
 interface Route {
   pattern: string
@@ -29,6 +29,7 @@ const ROUTES: readonly Route[] = [
   { pattern: '/settings/:tab', page: lazy(() => import('@/features/settings/SettingsPage')) },
   { pattern: '/migration', page: lazy(() => import('@/features/migration/MigrationPage')) },
   { pattern: ACCOUNT_PASSKEYS, page: lazy(() => import('@/features/passkeys/PasskeysPage')) },
+  { pattern: ACCOUNT_SIGN_IN, page: lazy(() => import('@/features/account/SignInMethodsPage')) },
   { pattern: '/help', page: lazy(() => import('@/help/HelpPage')) },
   { pattern: '/help/:guide', page: lazy(() => import('@/help/HelpPage')) },
 ]

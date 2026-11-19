@@ -5,6 +5,7 @@ import {
   KeyIcon,
   ListIcon,
   QuestionIcon,
+  SignInIcon,
   SignOutIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
@@ -29,7 +30,7 @@ import { showsSettings } from '@/features/settings/tabs'
 import { showDot, useUpdates } from '@/features/settings/updates'
 import { ChangeDialog } from '@/features/teams/ChangeDialog'
 
-import { ACCOUNT_PASSKEYS, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
+import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
 import { useSession } from './session-store'
 import { useCurrentWorkspace } from './workspace-store'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -96,6 +97,13 @@ function AccountMenu() {
         <DropdownMenuItem onSelect={() => navigate(ACCOUNT_PASSKEYS)}>
           <ListIcon aria-hidden className="size-3.5" />
           Passkeys
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate(ACCOUNT_SIGN_IN)}>
+          <SignInIcon aria-hidden className="size-3.5" />
+          Sign-in methods
+          <span aria-hidden data-identities className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">
+            {me.identities}
+          </span>
         </DropdownMenuItem>
         {/* The Keel guides, served in the app (spec 063). */}
         <DropdownMenuItem onSelect={() => navigate(HELP)}>

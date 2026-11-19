@@ -96,6 +96,9 @@ export const SETTINGS: Section = { path: '/settings', label: 'Settings', icon: G
 /** Account → Passkeys: the person's own passkeys. Reached from the account menu, not the sections. */
 export const ACCOUNT_PASSKEYS = '/account/passkeys'
 
+/** Account → Sign-in methods (spec 069): the person's linked provider accounts. From the account menu. */
+export const ACCOUNT_SIGN_IN = '/account/sign-in'
+
 /** Account → Help: the Keel guides (spec 063, help/HelpPage.tsx). Reached from the account menu. */
 export const HELP = '/help'
 

@@ -52,6 +52,8 @@ export interface Change {
   phase: ChangePhase
   preview: Preview | null
   refusal: Refusal | null
+  /** Plain words for the refusal, when the proposer knows its codes (spec 069). */
+  hint: string | null
   /** A new API token and its secret, shown once. */
   created: { token: ApiTokenInfo; secret: TokenSecret } | null
 }
@@ -68,7 +70,13 @@ export interface GovernanceState {
    * `onResult` sees every event answering the change's `Confirm` (`Confirmed` first, then the
    * result, or a refusal), for callers that keep what the change returns (spec 060 settings).
    */
-  propose: (title: string, cmd: Cmd, onResult?: (event: Event) => void) => void
+  propose: (
+    title: string,
+    cmd: Cmd,
+    onResult?: (event: Event) => void,
+    /** Plain words for a refusal's code, shown above the server's own text. */
+    explain?: (refusal: Refusal) => string | null,
+  ) => void
   confirm: () => Promise<void>
   dismiss: () => void
 }
@@ -87,6 +95,10 @@ let changeIds: RequestId[] = []
 let generation = 0
 /** The open change's `onResult`. */
 let resultHandler: ((event: Event) => void) | undefined
+/** The open change's `explain`. */
+let explainer: ((refusal: Refusal) => string | null) | undefined
+
+const hintFor = (refusal: Refusal | null): string | null => (refusal && explainer ? explainer(refusal) : null)
 
 onServerEvent(({ reply_to, event }) => {
   if (reply_to === undefined) return
@@ -160,14 +172,18 @@ export const useGovernance = create<GovernanceState>()((set, get) => {
       })
     },
 
-    propose: (title, cmd, onResult) => {
+    propose: (title, cmd, onResult, explain) => {
       get().dismiss()
       const gen = ++generation
       resultHandler = onResult
-      set({ change: { title, phase: 'asking', preview: null, refusal: null, created: null } })
+      explainer = explain
+      set({ change: { title, phase: 'asking', preview: null, refusal: null, hint: null, created: null } })
       const id = sendForChange(cmd, gen, (event) => {
         if (event.type === 'Preview') patchChange(gen, { phase: 'preview', preview: event.data })
-        else patchChange(gen, { phase: 'refused', refusal: refusalOf(event) })
+        else {
+          const refusal = refusalOf(event)
+          patchChange(gen, { phase: 'refused', refusal, hint: hintFor(refusal) })
+        }
       })
       if (id === null) patchChange(gen, { phase: 'refused', refusal: OFFLINE })
     },
@@ -205,7 +221,7 @@ export const useGovernance = create<GovernanceState>()((set, get) => {
           const refusal = refusalOf(event)
           if (!refusal) return
           // A spent preview cannot be confirmed again: the person starts over.
-          patchChange(gen, { phase: 'refused', refusal, preview: null })
+          patchChange(gen, { phase: 'refused', refusal, hint: hintFor(refusal), preview: null })
           if (refusal === ENROL_FIRST) usePasskeys.getState().openEnrol(true)
         }
       })
@@ -215,6 +231,7 @@ export const useGovernance = create<GovernanceState>()((set, get) => {
     dismiss: () => {
       generation++
       resultHandler = undefined
+      explainer = undefined
       for (const id of changeIds) replies.delete(id)
       changeIds = []
       set({ change: null })

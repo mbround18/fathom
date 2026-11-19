@@ -13,6 +13,7 @@ import { Page, PageHeader, Select } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
+import { ProviderChips } from '@/features/account/ProviderChips'
 import { useSettings } from '@/features/settings/store'
 import { canSeeSettings } from '@/features/settings/tabs'
 import { INSTANCE_ROLE_LABEL, INSTANCE_ROLES } from '@/features/teams/labels'
@@ -47,6 +48,7 @@ function UserRow({ user }: { user: UserInfo }) {
     <li data-user={user.display_name} className={ROW}>
       <span className="font-medium">{user.display_name}</span>
       {user.email && <span className="min-w-0 break-all text-muted-foreground">{user.email}</span>}
+      <ProviderChips providers={user.sign_in} />
       {user.disabled && <Badge variant="destructive">removed</Badge>}
       {idp && (
         <Badge variant="secondary" data-role-source="idp" title="This person's role comes from the identity provider.">

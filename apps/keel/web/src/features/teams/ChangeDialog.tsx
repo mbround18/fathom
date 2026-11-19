@@ -38,6 +38,11 @@ function Body({ change }: { change: Change }) {
           <PreviewDetails preview={preview} stepUp="Needs your passkey." />
         </>
       )}
+      {change.hint && (
+        <p data-refusal-hint className="text-sm break-words">
+          {change.hint}
+        </p>
+      )}
       {change.refusal && <RefusalText refusal={change.refusal} />}
       {change.created && (
         <CopyBlock
