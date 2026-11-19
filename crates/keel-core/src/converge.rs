@@ -453,6 +453,19 @@ pub fn suggest(groups: &[String], assigned: &[String], m: &Manifest) -> Vec<Sugg
     adds
 }
 
+/// The profiles `m.groups` suggests for a host that does not exist yet, in `groups` (spec 070
+/// R4): the `Add` suggestions of [`suggest`] with nothing assigned, in profile name order. A
+/// host in no mapped group gets nothing. Never applied on its own: a person confirms it, in a
+/// bulk accept or by pre-approving the name.
+#[must_use]
+pub fn profiles_for_new_host(groups: &[String], m: &Manifest) -> Vec<String> {
+    suggest(groups, &[], m)
+        .into_iter()
+        .filter(|s| s.action == SuggestionAction::Add)
+        .map(|s| s.profile)
+        .collect()
+}
+
 /// Whether a suggestion dismissed as `dismissed` stays dismissed now that a sync suggests
 /// `now`: the same profile and action from the same groups. A change of groups brings it back.
 #[must_use]
@@ -1049,6 +1062,50 @@ mod tests {
         // The host joins another group mapping to it: the suggestion comes back.
         let changed = suggest(&s(&["keel_servers", "linux"]), &s(&[]), &m).remove(0);
         assert!(!still_dismissed(&dismissed, &changed));
+    }
+
+    // --- spec 070 T003: profiles_for_new_host ---
+
+    #[test]
+    fn a_new_host_in_two_groups_gets_the_union_sorted() {
+        let m = with_groups(&[
+            ("k3s_masters", &["k3s-master", "debian"]),
+            ("keel_servers", &["keel-node", "debian"]),
+            ("linux", &["debian"]),
+        ]);
+        assert_eq!(
+            profiles_for_new_host(&s(&["keel_servers", "k3s_masters"]), &m),
+            s(&["debian", "k3s-master", "keel-node"])
+        );
+    }
+
+    #[test]
+    fn a_new_host_in_no_group_gets_nothing() {
+        let m = with_groups(&[("linux", &["debian"])]);
+        assert!(profiles_for_new_host(&[], &m).is_empty());
+        assert!(profiles_for_new_host(&s(&["windows"]), &m).is_empty());
+        assert!(profiles_for_new_host(&s(&["linux"]), &fleet()).is_empty());
+    }
+
+    #[test]
+    fn profiles_for_a_new_host_match_the_add_suggestions() {
+        let m = with_groups(&[
+            ("k3s_masters", &["k3s-master"]),
+            ("keel_servers", &["keel-node", "debian"]),
+            ("linux", &["debian", "no-such-profile"]),
+        ]);
+        for groups in [
+            s(&["linux"]),
+            s(&["k3s_masters", "linux"]),
+            s(&["keel_servers", "k3s_masters", "linux", "other"]),
+        ] {
+            let adds: Vec<String> = suggest(&groups, &[], &m)
+                .into_iter()
+                .filter(|x| x.action == SuggestionAction::Add)
+                .map(|x| x.profile)
+                .collect();
+            assert_eq!(profiles_for_new_host(&groups, &m), adds, "{groups:?}");
+        }
     }
 
     // --- T072: narrow_by_vars (FR-020) ---

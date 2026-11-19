@@ -11,6 +11,7 @@ pub mod enroll_template;
 pub mod env_names;
 pub mod inventory;
 pub mod inventory_edit;
+pub mod join;
 pub mod manifest;
 pub mod migration;
 pub mod policy;
