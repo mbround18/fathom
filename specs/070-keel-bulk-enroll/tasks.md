@@ -121,7 +121,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Tests first
 
-- [ ] T015 [P] [US1] DB tests in new `apps/keel/server/tests/join_batch.rs`:
+- [x] T015 [P] [US1] DB tests in new `apps/keel/server/tests/join_batch.rs`:
   - a clean batch of 4 creates 4 hosts with the previewed profiles, writes 4 `join_accepted` entries (context `batch`) and 1 `join_batch_accepted` (`requests`, `accepted`, `skipped`, `auto_converge`);
   - with a problem row and `skip_failing=false`, the preview replies `JoinBatchProblems` and creates no pending op;
   - with `skip_failing=true`, the bad row is skipped and the rest are accepted;
@@ -130,13 +130,13 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
   - 101 rows are refused with `batch_too_large`;
   - an `Observe`-only caller is refused;
   - step-up is required.
-- [ ] T016 [P] [US1] Vitest in `apps/keel/web/tests/unit/join.test.ts` for `batchPrefill(requests)`, `rowProblems(rows, hostNames)` and `narrow` in `join.ts`:
+- [x] T016 [P] [US1] Vitest in `apps/keel/web/tests/unit/join.test.ts` for `batchPrefill(requests)`, `rowProblems(rows, hostNames)` and `narrow` in `join.ts`:
   - origin labels;
   - repeated names within the batch;
   - names already taken;
   - narrowing.
-- [ ] T017 [P] [US1] Fake backend support in `apps/keel/web/tests/support/fake-hosts.ts`: handlers for `PreviewJoinAcceptBatch` (problems, preview, confirm) and `SuggestJoinProfiles`, plus seeded requests carrying `suggested_from`.
-- [ ] T018 [P] [US1] Playwright `apps/keel/web/tests/e2e/s070/bulk-accept.spec.ts`:
+- [x] T017 [P] [US1] Fake backend support in `apps/keel/web/tests/support/fake-hosts.ts`: handlers for `PreviewJoinAcceptBatch` (problems, preview, confirm) and `SuggestJoinProfiles`, plus seeded requests carrying `suggested_from`.
+- [x] T018 [P] [US1] Playwright `apps/keel/web/tests/e2e/s070/bulk-accept.spec.ts`:
   - select 4 of 5;
   - preview rows show origin badges;
   - renaming a row to a taken name flags it;
@@ -147,8 +147,8 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Implementation
 
-- [ ] T019 [US1] Move the accept body of `decide` into `pub(crate) async fn accept_in_tx(tx, app, caller, req, name, profiles, auto_converge, batch: Option<Uuid>) -> Result<HostId>` in `apps/keel/server/src/join.rs`, and keep single accept's behaviour and audit identical. The existing join DB tests must stay green.
-- [ ] T020 [US1] New module `apps/keel/server/src/join_batch.rs` implementing `PreviewJoinAcceptBatch`:
+- [x] T019 [US1] Move the accept body of `decide` into `pub(crate) async fn accept_in_tx(tx, app, caller, req, name, profiles, auto_converge, batch: Option<Uuid>) -> Result<HostId>` in `apps/keel/server/src/join.rs`, and keep single accept's behaviour and audit identical. The existing join DB tests must stay green.
+- [x] T020 [US1] New module `apps/keel/server/src/join_batch.rs` implementing `PreviewJoinAcceptBatch`:
   - checks: `Operate`, workspace, 1..=100 rows;
   - per-row checks reuse `check_accept` plus `keel_core::join::check_batch`;
   - `Draft { step_up: true }` with every row's name, fingerprint, profiles and origin in `affected`.
@@ -160,15 +160,15 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
     - write one `join_batch_accepted` audit entry.
   - After commit: `converge::on_enrolled` for each host when `auto_converge` is set, and a `JoinRequestDecided` push for each. Reply `JoinBatchAccepted`.
   - OTel span `join.batch_accept` with `rows`, `accepted` and `skipped`.
-- [ ] T021 [US1] Implement `SuggestJoinProfiles` (`Operate`, at most 100 names) via `group_profiles` in `apps/keel/server/src/join_batch.rs`, and wire both commands into the dispatcher next to `PreviewJoinAccept`.
-- [ ] T022 [P] [US1] Pure helpers `batchPrefill`, `rowProblems` and `narrow` in `apps/keel/web/src/features/hosts/join.ts`.
-- [ ] T023 [US1] Selection state, batch preview and confirm calls in `apps/keel/web/src/features/hosts/join-store.ts`.
-- [ ] T024 [US1] In `apps/keel/web/src/features/hosts/JoinRequestsTab.tsx`:
+- [x] T021 [US1] Implement `SuggestJoinProfiles` (`Operate`, at most 100 names) via `group_profiles` in `apps/keel/server/src/join_batch.rs`, and wire both commands into the dispatcher next to `PreviewJoinAccept`.
+- [x] T022 [P] [US1] Pure helpers `batchPrefill`, `rowProblems` and `narrow` in `apps/keel/web/src/features/hosts/join.ts`.
+- [x] T023 [US1] Selection state, batch preview and confirm calls in `apps/keel/web/src/features/hosts/join-store.ts`.
+- [x] T024 [US1] In `apps/keel/web/src/features/hosts/JoinRequestsTab.tsx`:
   - a selection checkbox column (2.5 rem), visible only to Operate+ users;
   - "Select all pending" (first 100, with a note when capped);
   - an **Accept selected (N)** button;
   - an origin badge on the existing single accept form's profiles.
-- [ ] T025 [US1] New `apps/keel/web/src/features/hosts/BulkAcceptDialog.tsx`:
+- [x] T025 [US1] New `apps/keel/web/src/features/hosts/BulkAcceptDialog.tsx`:
   - an editable table (name, fingerprint, hostname/OS/arch, a profile picker limited to `allowed_profiles`, origin, problem, remove row);
   - stacked cards under 640 px;
   - the converge checkbox;
@@ -186,7 +186,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Tests first
 
-- [ ] T026 [P] [US2] DB tests in new `apps/keel/server/tests/join_preapproved.rs`.
+- [x] T026 [P] [US2] DB tests in new `apps/keel/server/tests/join_preapproved.rs`.
   - Mint:
     - Administer and step-up are required;
     - 1–100 unique, valid names;
@@ -209,13 +209,13 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
     - an ordinary issue, rotate or disable leaves pre-approved tokens active;
     - `rotate_key` retires both kinds;
     - the ordinary token and a pre-approved token coexist.
-- [ ] T027 [P] [US2] Vitest cases in `apps/keel/web/tests/unit/join.test.ts` for `preapprovedNames(text)` (one name per line or comma-separated, trimmed, deduplicated, validated) and `tokenState(info)`.
-- [ ] T028 [P] [US2] Fake backend in `apps/keel/web/tests/support/fake-hosts.ts`:
+- [x] T027 [P] [US2] Vitest cases in `apps/keel/web/tests/unit/join.test.ts` for `preapprovedNames(text)` (one name per line or comma-separated, trimmed, deduplicated, validated) and `tokenState(info)`.
+- [x] T028 [P] [US2] Fake backend in `apps/keel/web/tests/support/fake-hosts.ts`:
   - `PreviewJoinTokenPreapprove`, `ListPreapprovedTokens` and `PreviewPreapprovedTokenRetire`;
   - a seeded token with one claimed name and one waiting name;
   - seeded requests with `preapproval_miss`;
   - a host with `preapproved_by`.
-- [ ] T029 [P] [US2] Playwright `apps/keel/web/tests/e2e/s070/preapproved.spec.ts`:
+- [x] T029 [P] [US2] Playwright `apps/keel/web/tests/e2e/s070/preapproved.spec.ts`:
   - the create dialog shows the warning sentence from spec US2 scenario 2;
   - names prefill profiles;
   - the lifetime is clamped to 1–168;
@@ -227,7 +227,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 ### Implementation
 
-- [ ] T030 [US2] Mint in new `apps/keel/server/src/join_preapproved.rs` (`PreviewJoinTokenPreapprove`):
+- [x] T030 [US2] Mint in new `apps/keel/server/src/join_preapproved.rs` (`PreviewJoinTokenPreapprove`):
   - Administer and step-up, under the join advisory lock;
   - validate the names (via `hosts::check_enroll` rules) and profiles;
   - count unexpired, unretired pre-approved tokens (at most 5);
@@ -236,15 +236,15 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
   - insert the `join_tokens` row with `preapproved = true` and `auto_converge`, plus the name rows (`position`);
   - audit `join_preapproved_token_issued` (`names`, `expires_at`, `auto_converge`);
   - reply `PreapprovedTokenSecret`, and push `PreapprovedTokenChanged`.
-- [ ] T031 [US2] Claim branch in `apps/keel/server/src/join.rs` `join_admitted`: after the active-token check, when the token row is `preapproved`, call `join_preapproved::claim(tx, …)`, which follows contracts/join.md §Claim steps 1–7.
+- [x] T031 [US2] Claim branch in `apps/keel/server/src/join.rs` `join_admitted`: after the active-token check, when the token row is `preapproved`, call `join_preapproved::claim(tx, …)`, which follows contracts/join.md §Claim steps 1–7.
   - It locks the name row `for update`.
   - On success it creates the host and the accepted request (`decided_by` = creator, `via_preapproval`), marks the name claimed, audits, then returns to `enrol_accepted`, which replies `Enrolled`. After commit it converges when `auto_converge` is set.
   - Otherwise it upserts a pending request with `preapproval_miss` and adds `preapproval_miss` to the `join_requested` audit context.
   - OTel span `join.preapproved_claim` with `outcome`.
-- [ ] T032 [US2] Add `ListPreapprovedTokens` (`Operate`) and `PreviewPreapprovedTokenRetire` (Administer, step-up; audit `join_preapproved_token_retired` with `unclaimed`) in `apps/keel/server/src/join_preapproved.rs`. Derive token and name states (`active|spent|expired|retired`, `waiting|claimed|expired|retired`), and wire both into the dispatcher.
-- [ ] T033 [US2] `HostInfo.preapproved_by` and `HostDetail.preapproved_by`: the display name of the accepted request's `decided_by` when `via_preapproval`, set in the host list and detail queries in `apps/keel/server/src/hosts.rs`.
-- [ ] T034 [P] [US2] Add pure helpers `preapprovedNames` and `tokenState` to `apps/keel/web/src/features/hosts/join.ts`, and the store calls to `join-store.ts`.
-- [ ] T035 [US2] New `apps/keel/web/src/features/hosts/PreapprovedTokens.tsx` (lazy):
+- [x] T032 [US2] Add `ListPreapprovedTokens` (`Operate`) and `PreviewPreapprovedTokenRetire` (Administer, step-up; audit `join_preapproved_token_retired` with `unclaimed`) in `apps/keel/server/src/join_preapproved.rs`. Derive token and name states (`active|spent|expired|retired`, `waiting|claimed|expired|retired`), and wire both into the dispatcher.
+- [x] T033 [US2] `HostInfo.preapproved_by` and `HostDetail.preapproved_by`: the display name of the accepted request's `decided_by` when `via_preapproval`, set in the host list and detail queries in `apps/keel/server/src/hosts.rs`.
+- [x] T034 [P] [US2] Add pure helpers `preapprovedNames` and `tokenState` to `apps/keel/web/src/features/hosts/join.ts`, and the store calls to `join-store.ts`.
+- [x] T035 [US2] New `apps/keel/web/src/features/hosts/PreapprovedTokens.tsx` (lazy):
   - The create dialog:
     - a names textarea plus a picker from the repository inventory;
     - per-name profiles prefilled through `SuggestJoinProfiles` and editable;
@@ -255,7 +255,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
     - a show-once secret panel with copy.
   - The list card, sharing the card with the ordinary token in `JoinRequestsTab.tsx`.
   - Retire.
-- [ ] T036 [US2] Fallback badge on requests with `preapproval_miss` in `apps/keel/web/src/features/hosts/JoinRequestsTab.tsx`, with plain text for each reason. The "pre-approved by X" note goes on the host row and the host page in `apps/keel/web/src/features/hosts/HostsPage.tsx`.
+- [x] T036 [US2] Fallback badge on requests with `preapproval_miss` in `apps/keel/web/src/features/hosts/JoinRequestsTab.tsx`, with plain text for each reason. The "pre-approved by X" note goes on the host row and the host page in `apps/keel/web/src/features/hosts/HostsPage.tsx`.
 
 **Checkpoint:** `cargo test -p keel-server --test join_preapproved --test join` and `-p keel-exec`, the Vitest join test, and Playwright `s070/preapproved.spec.ts` pass.
 
@@ -265,21 +265,21 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
 
 **Independent test:** after US2's test, the token view and the audit log show both claims (fingerprint, source, time) and both fallbacks.
 
-- [ ] T037 [P] [US3] DB test additions in `apps/keel/server/tests/join_preapproved.rs`:
+- [x] T037 [P] [US3] DB test additions in `apps/keel/server/tests/join_preapproved.rs`:
   - `ListPreapprovedTokens` returns `claimed_at`, `fingerprint`, `source`, `host` and `dropped` per claimed name;
   - the fallback request carries `preapproval_miss` and the token's `jti`.
-- [ ] T038 [P] [US3] Playwright additions in `apps/keel/web/tests/e2e/s070/preapproved.spec.ts`:
+- [x] T038 [P] [US3] Playwright additions in `apps/keel/web/tests/e2e/s070/preapproved.spec.ts`:
   - a claimed name shows its fingerprint, source and time, and links to the host;
   - a fallback badge links to and opens the token.
-- [ ] T039 [US3] Claim details (fingerprint in mono, source, relative time with an absolute title, host link) and the "Show retired" toggle in `apps/keel/web/src/features/hosts/PreapprovedTokens.tsx`. The fallback badge in `JoinRequestsTab.tsx` links to the token by `jti`.
-- [ ] T040 [US3] Audit rendering for `join_batch_accepted`, `join_preapproved_token_issued`, `join_preapproved_token_retired` and `join_preapproved_claimed` (actor System with "approved by <name>") in the audit log feature, in the same file that renders `join_accepted` today (find it with grep in `apps/keel/web/src/features/`).
+- [x] T039 [US3] Claim details (fingerprint in mono, source, relative time with an absolute title, host link) and the "Show retired" toggle in `apps/keel/web/src/features/hosts/PreapprovedTokens.tsx`. The fallback badge in `JoinRequestsTab.tsx` links to the token by `jti`.
+- [ ] T040 [US3] (Deferred: the audit page is still a placeholder and nothing renders `join_accepted` today; covered when the audit log view is built.) Audit rendering for `join_batch_accepted`, `join_preapproved_token_issued`, `join_preapproved_token_retired` and `join_preapproved_claimed` (actor System with "approved by <name>") in the audit log feature, in the same file that renders `join_accepted` today (find it with grep in `apps/keel/web/src/features/`).
 
 ## Phase 6: Polish
 
-- [ ] T041 [P] Guide sections "Accept many requests at once" and "Pre-approved join tokens" in `docs/guides/keel/hosts.md`:
+- [x] T041 [P] Guide sections "Accept many requests at once" and "Pre-approved join tokens" in `docs/guides/keel/hosts.md`:
   - include the risk sentence, the 1–168-hour lifetime, that each name is claimed once, the limit of 5 tokens, and the `KEEL_PREAPPROVED_JOIN` kill switch;
   - add the flag to the server configuration guide where `KEEL_CONVERGE` is documented.
-- [ ] T042 [P] Add a pointer section to `specs/055-ansible-repo-control-plane/contracts/join.md` naming the optional `keel.preapproved` claim and linking `specs/070-keel-bulk-enroll/contracts/join.md`.
+- [x] T042 [P] Add a pointer section to `specs/055-ansible-repo-control-plane/contracts/join.md` naming the optional `keel.preapproved` claim and linking `specs/070-keel-bulk-enroll/contracts/join.md`.
 - [ ] T043 Run the impeccable polish pass on `BulkAcceptDialog.tsx`, `PreapprovedTokens.tsx` and the changed `JoinRequestsTab.tsx` and `HostsPage.tsx`, desktop and mobile in one batch.
 - [ ] T044 Main session only: the full gate (`scripts/ci.sh`) once on the combined branch. Report wall time, the slowest steps, the delta against the last pass, and one idea for speeding it up.
 - [ ] T045 Run `scripts/hygiene.sh`; remove the agent worktrees and branches after merging, and prune build cache if images were built.

@@ -100,6 +100,61 @@ accept, run `keel-runner fingerprint` on the host and check that it prints the s
 
 A request nobody decides on expires after 7 days.
 
+### Accept many requests at once
+
+Tick the requests you want, or choose **Select all pending** (it takes the first 100 and says
+so), then **Accept selected**. Keel shows one table with a row per host: its fingerprint, what it
+reported, the inventory name and the profiles it will get.
+
+- Profiles come from the repository's group mapping for that name when there is one, otherwise
+  from the join token. Either way you can only pick profiles the host allows. Each row says where
+  its profiles came from.
+- Rows with a problem (name already a host, name repeated in the batch, request no longer
+  pending) are marked. Fix them, untick them, or choose **Accept the other N** to go ahead without
+  them.
+- One passkey confirmation accepts the whole batch. Each host is audited as a single accept would
+  be, plus one entry for the batch.
+
+It needs the same role as a single accept (Operator or above).
+
+## Pre-approved join tokens
+
+When you are about to enrol hosts you already know, you can approve them before they join.
+A **pre-approved join token** lists inventory names, each with its profiles. A host that joins
+with it under a listed name becomes a host at once, with no request to review, and shows
+"pre-approved by <you>" in the Hosts list.
+
+> Anyone holding this token can enrol a machine under a listed name before the real host does,
+> and no one checks its key first.
+
+Keep the token short-lived and give it only to the run that enrols those hosts.
+
+1. Under **Join requests**, choose **Create pre-approved token**. You need the Workspace admin or
+   Owner role.
+2. Enter the names (one per line, or comma-separated; at most 100). Profiles are filled in from
+   the repository's group mapping, and you can change them. Names that are already hosts are
+   refused.
+3. Pick a lifetime between 1 and 168 hours (default 24), and confirm with your passkey. The token
+   is shown once.
+
+How it behaves:
+
+- Each name is claimed once. A host that joins under a name that is not listed, already claimed,
+  or now a host gets an ordinary join request instead, marked with why.
+- A host gets only the listed profiles it allows. Any it does not allow are dropped and recorded
+  in the audit log.
+- The token view shows each name as waiting or claimed, with the claiming key's fingerprint, the
+  source address and the time, and links to the host. It never shows the token again.
+- **Retire** stops further claims. Expired and retired tokens refuse joins like any other join
+  token, and rotating Keel's join signing key retires them too.
+- A workspace can have at most 5 unexpired pre-approved tokens. Its ordinary join token keeps
+  working alongside them.
+- A host accepted this way that you did not expect can be revoked like any host.
+
+To turn pre-approval off for the whole server, start Keel with `KEEL_PREAPPROVED_JOIN=false`
+(or `--preapproved-join false`). New pre-approved tokens are then refused, and every join with an
+existing one becomes an ordinary join request. Listing and retiring still work.
+
 ## Add a host
 
 **Add host** does two things in one step: it adds the host to the primary repository's inventory,

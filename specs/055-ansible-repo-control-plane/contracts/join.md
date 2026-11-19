@@ -153,6 +153,14 @@ prefilled, reject, the fingerprint shown in full beside the instruction to compa
 expiry), rotate, disable, the one-time display with copy, and its decoded claims so the operator
 can see what a host will be told.
 
+## Pre-approved join tokens (spec 070)
+
+A join token may carry one more optional claim, `keel.preapproved: [{ "name", "profiles" }]`, and
+may be up to 48 KiB long. Runners ignore it, and so does the server, which decides from its own
+rows. Everything else in this contract is unchanged. The claim flow, the fallback reasons and
+the guarantees are in
+[`specs/070-keel-bulk-enroll/contracts/join.md`](../../070-keel-bulk-enroll/contracts/join.md).
+
 ## Runner downloads
 
 Keel's image carries the runner release for the version it was built from, so a host can fetch
