@@ -46,8 +46,8 @@ accepts and one batch entry.
 6. **Given** the confirm, **When** step-up succeeds, **Then** each accepted host is created as a
    single accept would create it, each accept is audited on its own, and one batch entry records
    who, how many and which.
-7. **Given** a user who is only an operator, **When** they view Join requests, **Then** they can see
-   requests but not select them for accept.
+7. **Given** a user who may view the workspace but not accept a single join request, **When** they
+   view Join requests, **Then** they can see requests but not select them for accept.
 
 ---
 
@@ -197,7 +197,11 @@ and both fallbacks with fingerprints and source addresses.
 
 ## Assumptions
 
-- "Admin" means whoever may accept a single join request today (workspace admin or owner).
+- In bulk accept, "admin" means whoever may accept a single join request today (a workspace
+  operator or above). Creating or retiring a pre-approved token takes the stricter role that may
+  issue a join token today (workspace admin or owner).
+- Each listed name is claimed at most once, and every pre-approved token has an expiry (confirmed
+  by the owner 2026-11-19); there is no "any name, N uses" token.
 - The repository's group suggestions are the converge suggestions from 068; when converge is off
   there are no suggestions and the token's profiles are used.
 - The enrolment playbook needs no change for pre-approved tokens: it already passes a join token
