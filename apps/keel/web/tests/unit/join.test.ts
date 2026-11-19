@@ -167,7 +167,9 @@ describe('batchPrefill (spec 070 T016)', () => {
 })
 
 describe('rowProblems (spec 070 T016)', () => {
-  const row = (over: Partial<BatchRow>): BatchRow => ({ ...batchPrefill([req({})])[0]!, ...over })
+  const base = batchPrefill([req({})])[0]
+  if (!base) throw new Error('no row')
+  const row = (over: Partial<BatchRow>): BatchRow => ({ ...base, ...over })
 
   it('flags a name already a host', () => {
     expect(rowProblems([row({ inventoryName: 'db-1' })], ['db-1'])).toEqual(['name_taken'])

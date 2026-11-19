@@ -7,8 +7,13 @@
  * labelled so. Accept is prefilled with the host's suggested name and the token's profiles; Keel
  * refuses profiles outside the host's own allowed list, and so does the form. Reject takes an
  * optional note. Both go through the confirm dialog; accept asks for a passkey.
+ *
+ * Spec 070: someone who may accept can select pending requests and accept them in one batch
+ * (`BulkAcceptDialog`, loaded on demand); the accept form says where its prefill came from; a
+ * request that came from a pre-approved token but was not let in says why and links to the token;
+ * and the workspace's pre-approved tokens are listed below (`PreapprovedTokens`, loaded on demand).
  */
-import { CheckIcon, ProhibitIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { CheckIcon, ChecksIcon, ProhibitIcon, SealWarningIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { Button, Checkbox } from '@companion/ui'
 import {
   ChipList,
@@ -26,7 +31,7 @@ import {
   STATUS,
   Time,
 } from '@companion/ui/kit'
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { useConverge } from '@/features/converge/store'
@@ -34,10 +39,13 @@ import { useGovernance } from '@/features/teams/store'
 import type { JoinRequestInfo, JoinRequestState } from '@/protocol/wire'
 
 import { HOST_NAME, MAX_PROFILES } from './enroll-store'
-import { acceptPrefill, outsideAllowed, reasonText } from './join'
-import { useJoinRequests } from './join-store'
+import { acceptPrefill, MAX_BATCH, missText, ORIGIN_TEXT, outsideAllowed, reasonText } from './join'
+import { useBulkAccept, useJoinRequests, usePreapproved } from './join-store'
 import { parseProfiles } from './store'
-import { canOperate } from './workspaces'
+import { canAdminister, canOperate } from './workspaces'
+
+const BulkAcceptDialog = lazy(() => import('./BulkAcceptDialog'))
+const PreapprovedTokens = lazy(() => import('./PreapprovedTokens'))
 
 const STATES: readonly JoinRequestState[] = ['pending', 'accepted', 'rejected', 'expired']
 
@@ -163,6 +171,9 @@ function AcceptForm({ req, onDone }: { req: JoinRequestInfo; onDone: () => void 
           />
         </Field>
       </div>
+      <p data-origin={req.suggested_from} className="text-xs text-muted-foreground">
+        Profiles: {ORIGIN_TEXT[req.suggested_from].toLowerCase()}.
+      </p>
       {!convergeOff && (
         <div data-auto-converge={converge} className="flex min-w-0 items-start gap-2">
           <Checkbox
@@ -254,15 +265,53 @@ function RejectForm({ req, onDone }: { req: JoinRequestInfo; onDone: () => void 
   )
 }
 
+/** Why a join with a pre-approved token became a request, linking to the token. */
+function MissBadge({ req }: { req: JoinRequestInfo }) {
+  const setFocus = usePreapproved((s) => s.setFocus)
+  const text = missText(req.preapproval_miss)
+  if (text === null) return null
+  return (
+    <a
+      href={`#preapproved-${req.jti}`}
+      data-preapproval-miss={req.preapproval_miss}
+      className={`${STATUS} inline-flex items-center gap-1 text-status-warn underline-offset-2 hover:underline`}
+      onClick={() => {
+        setFocus(req.jti)
+      }}
+    >
+      <SealWarningIcon aria-hidden />
+      Pre-approved token: {text}
+    </a>
+  )
+}
+
 function Request({ req, canAct }: { req: JoinRequestInfo; canAct: boolean }) {
   const [open, setOpen] = useState<'accept' | 'reject' | null>(null)
+  const selected = useJoinRequests((s) => s.selected.has(req.id))
+  const full = useJoinRequests((s) => s.selected.size >= MAX_BATCH)
+  const toggle = useJoinRequests((s) => s.toggle)
   const title = req.hostname || req.inventory_name
   const reason = reasonText(req.reason)
+  const selectable = canAct && req.state === 'pending'
   return (
     <li data-join-request={req.id} data-join-state={req.state} className="flex min-w-0 flex-col border border-border">
       <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-3 py-1.5">
+        {selectable && (
+          <span className="-ml-1 flex w-[2.5rem] shrink-0 items-center justify-center">
+            <Checkbox
+              data-join-select
+              checked={selected}
+              disabled={!selected && full}
+              aria-label={`Select ${title}`}
+              onCheckedChange={(c) => {
+                toggle(req.id, c === true)
+              }}
+            />
+          </span>
+        )}
         <h2 className="min-w-0 font-mono text-sm break-all">{title}</h2>
         <span className={`${STATUS} ${TONE[req.state]}`}>{req.state}</span>
+        <MissBadge req={req} />
         <span className="text-xs text-muted-foreground">
           last asked <Time at={req.last_seen_at} relative />
         </span>
@@ -375,6 +424,8 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
   const load = useJoinRequests((s) => s.load)
   const me = useSession((s) => s.me)
   const canAct = canOperate(me, workspace)
+  const canAdmin = canAdminister(me, workspace)
+  const bulkOpen = useBulkAccept((s) => s.bulk !== null)
 
   useEffect(() => {
     load(workspace)
@@ -388,6 +439,7 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
         </SectionIntro>
         <StateFilter />
       </div>
+      {canAct && loaded && !failed && <SelectionBar />}
       {failed ? (
         <LoadFailed
           what="join requests"
@@ -411,6 +463,52 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
           ))}
         </ul>
       )}
+      {canAct && (
+        <Suspense fallback={<LoadState loading label="Loading pre-approved tokens…" />}>
+          <PreapprovedTokens workspace={workspace} canAdmin={canAdmin} />
+        </Suspense>
+      )}
+      {bulkOpen && (
+        <Suspense fallback={null}>
+          <BulkAcceptDialog />
+        </Suspense>
+      )}
     </section>
+  )
+}
+
+/** "Select all pending" and "Accept selected (N)", for someone who may accept. */
+function SelectionBar() {
+  const items = useJoinRequests((s) => s.items)
+  const selected = useJoinRequests((s) => s.selected.size)
+  const capped = useJoinRequests((s) => s.capped)
+  const selectAll = useJoinRequests((s) => s.selectAll)
+  const clear = useJoinRequests((s) => s.clearSelection)
+  const openBulk = useBulkAccept((s) => s.open)
+  const pending = items.filter((r) => r.state === 'pending').length
+  if (pending === 0) return null
+  return (
+    <div data-join-selection className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button size="xs" variant="outline" onClick={selectAll}>
+          <ChecksIcon aria-hidden />
+          Select all pending
+        </Button>
+        {selected > 0 && (
+          <Button size="xs" variant="ghost" onClick={clear}>
+            Clear selection
+          </Button>
+        )}
+        <Button size="xs" className="ml-auto" disabled={selected === 0} onClick={openBulk}>
+          <CheckIcon aria-hidden />
+          Accept selected ({String(selected)})
+        </Button>
+      </div>
+      {capped && (
+        <p role="status" data-selection-capped className="text-xs text-status-warn">
+          {capped}
+        </p>
+      )}
+    </div>
   )
 }

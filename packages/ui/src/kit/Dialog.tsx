@@ -20,7 +20,7 @@ import {
 } from '../dialog'
 import { useRef, type ReactNode } from 'react'
 
-const WIDTH = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-xl' } as const
+const WIDTH = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-xl', xl: 'sm:max-w-4xl' } as const
 
 export function Dialog({
   open,
