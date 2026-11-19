@@ -82,6 +82,7 @@ fn join_token(host_ca: &SshCa, exp_in: i64) -> String {
         rp_id: "keel.test".to_owned(),
         inventory_name: None,
         profiles: None,
+        preapproved: None,
     })
 }
 

@@ -26,8 +26,11 @@ pub const AUDIENCE: &str = "keel-runner";
 pub const DEFAULT_TTL_SECS: i64 = 30 * 24 * 3600;
 /// Longest lifetime: 365 days.
 pub const MAX_TTL_SECS: i64 = 365 * 24 * 3600;
-/// Longest token accepted at all, before any decoding.
-pub const MAX_TOKEN_LEN: usize = 8 * 1024;
+/// Longest token Keel mints (spec 070 R3): a pre-approved token listing 100 long names stays well
+/// under the runner's 64 KiB first frame. Minting refuses anything longer ([`fits`]).
+pub const MAX_TOKEN_BYTES: usize = 48 * 1024;
+/// Longest token accepted at all, before any decoding: whatever Keel may mint.
+pub const MAX_TOKEN_LEN: usize = MAX_TOKEN_BYTES;
 
 /// The JWS header, refused on any unknown field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +78,26 @@ pub struct JoinClaims {
         skip_serializing_if = "Option::is_none"
     )]
     pub profiles: Option<Vec<String>>,
+    /// Pre-approved names (spec 070) and the profiles each gets. Advisory only: the server
+    /// decides from its own rows, never from this claim.
+    #[serde(
+        rename = "keel.preapproved",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub preapproved: Option<Vec<PreapprovedClaim>>,
+}
+
+/// One entry of the `keel.preapproved` claim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreapprovedClaim {
+    pub name: String,
+    pub profiles: Vec<String>,
+}
+
+/// Whether a freshly signed token is short enough to hand out ([`MAX_TOKEN_BYTES`]).
+pub fn fits(token: &str) -> bool {
+    token.len() <= MAX_TOKEN_BYTES
 }
 
 /// Why a token was refused. Never carries the token.
@@ -310,6 +333,7 @@ mod tests {
             rp_id: "keel.test".to_owned(),
             inventory_name: Some("web-1".to_owned()),
             profiles: Some(vec!["debian".to_owned()]),
+            preapproved: None,
         }
     }
 
@@ -474,6 +498,91 @@ mod tests {
         let text = String::from_utf8(URL_SAFE_NO_PAD.decode(payload).unwrap()).unwrap();
         assert!(!text.contains("keel.inventory_name") && !text.contains("keel.profiles"));
         assert_eq!(decode_unverified(&token).unwrap().1, bare);
+    }
+
+    // ---- spec 070 T006: the pre-approved claim -------------------------------------------
+
+    fn is_compact(token: &str) -> bool {
+        let segment = |s: &str| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        };
+        let parts: Vec<&str> = token.split('.').collect();
+        parts.len() == 3 && parts.iter().all(|p| segment(p))
+    }
+
+    #[test]
+    fn a_preapproved_token_verifies_and_lists_its_names() {
+        let key = JoinSigningKey::generate();
+        let mut c = claims();
+        c.inventory_name = None;
+        c.profiles = None;
+        c.preapproved = Some(vec![
+            PreapprovedClaim {
+                name: "web-1".to_owned(),
+                profiles: vec!["base".to_owned(), "web".to_owned()],
+            },
+            PreapprovedClaim {
+                name: "db-1".to_owned(),
+                profiles: vec![],
+            },
+        ]);
+        let token = key.sign(&c);
+        let verified = check(&token, &key).unwrap();
+        let names: Vec<&str> = verified
+            .preapproved
+            .as_deref()
+            .unwrap()
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(names, ["web-1", "db-1"]);
+        assert_eq!(verified, c);
+        // The flat dotted name the role reads, and the header is unchanged.
+        let (h, decoded) = decode_unverified(&token).unwrap();
+        assert_eq!((h.alg.as_str(), h.typ.as_str()), (ALG, TYP));
+        assert_eq!(decoded, c);
+        let payload = token.split('.').nth(1).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload).unwrap()).unwrap();
+        assert_eq!(json["keel.preapproved"][0]["name"], "web-1");
+        assert_eq!(json["keel.preapproved"][0]["profiles"][1], "web");
+        assert!(is_compact(&token));
+        assert!(fits(&token));
+    }
+
+    #[test]
+    fn a_token_without_the_claim_is_unchanged() {
+        let key = JoinSigningKey::generate();
+        let c = claims();
+        assert_eq!(c.preapproved, None);
+        let token = key.sign(&c);
+        let payload = token.split('.').nth(1).unwrap();
+        let text = String::from_utf8(URL_SAFE_NO_PAD.decode(payload).unwrap()).unwrap();
+        assert!(!text.contains("keel.preapproved"));
+        assert_eq!(check(&token, &key), Ok(c));
+        assert!(is_compact(&token));
+    }
+
+    #[test]
+    fn a_hundred_long_names_fit_the_limit_and_verify() {
+        let key = JoinSigningKey::generate();
+        let mut c = claims();
+        c.preapproved = Some(
+            (0..100)
+                .map(|i| PreapprovedClaim {
+                    name: format!("{i:03}-{}", "a".repeat(249)),
+                    profiles: vec!["base".to_owned(), "web".to_owned()],
+                })
+                .collect(),
+        );
+        let token = key.sign(&c);
+        // Bigger than an ordinary token may be, still within what minting allows.
+        assert!(token.len() > 8 * 1024);
+        assert!(fits(&token));
+        assert_eq!(check(&token, &key), Ok(c));
+        assert!(!fits(&"a".repeat(MAX_TOKEN_BYTES + 1)));
     }
 
     #[test]
