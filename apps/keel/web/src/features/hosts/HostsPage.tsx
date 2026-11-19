@@ -125,6 +125,19 @@ function ChangedBadge() {
   )
 }
 
+/** The host joined under a pre-approved token, with nobody checking its key (spec 070 FR-012). */
+function PreapprovedBadge({ by }: { by: string }) {
+  return (
+    <span
+      data-preapproved-by={by}
+      title="Joined with a pre-approved token: no one compared its key before it was let in."
+      className="border border-border px-1.5 text-xs whitespace-nowrap text-muted-foreground"
+    >
+      pre-approved by {by}
+    </span>
+  )
+}
+
 /** The primary repository's inventory does not list the host yet (spec 066). */
 function PendingInventoryBadge() {
   return (
@@ -210,6 +223,7 @@ function HostDetailPanel() {
   const binding = useCurrentWorkspace()?.primary_binding ?? null
   if (open === null) return null
   const name = detail?.host.inventory_name ?? '…'
+  const preapprovedBy = detail?.preapproved_by ?? detail?.host.preapproved_by ?? null
   return (
     <section ref={reveal} aria-label={`Host ${name}`} className="flex min-w-0 scroll-mt-3 flex-col border border-border text-xs">
       <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-3 py-1.5">
@@ -217,6 +231,7 @@ function HostDetailPanel() {
         {detail && <StateBadge state={detail.host.state} />}
         {detail?.host.changed_outside && <ChangedBadge />}
         {detail?.host.inventory_status === 'pending_inventory' && <PendingInventoryBadge />}
+        {preapprovedBy !== null && <PreapprovedBadge by={preapprovedBy} />}
         <Button
           variant="ghost"
           size="xs"
@@ -465,6 +480,7 @@ export default function HostsPage() {
             </button>
             {h.changed_outside && <ChangedBadge />}
             {h.inventory_status === 'pending_inventory' && <PendingInventoryBadge />}
+            {h.preapproved_by !== null && <PreapprovedBadge by={h.preapproved_by} />}
           </span>
         ),
       },
