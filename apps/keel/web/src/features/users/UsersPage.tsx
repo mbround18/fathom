@@ -7,13 +7,14 @@
  * person who may not list users sees that refusal in place of the list. A new token's secret is
  * shown once, in the dialog.
  */
-import { PlusIcon, ProhibitIcon, TrashIcon } from '@phosphor-icons/react'
+import { ArrowsMergeIcon, CaretRightIcon, PlusIcon, ProhibitIcon, TrashIcon } from '@phosphor-icons/react'
 import { Badge, Button, Input } from '@companion/ui'
 import { Page, PageHeader, Select } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { ProviderChips } from '@/features/account/ProviderChips'
+import { MergeDialog } from '@/features/users/MergeDialog'
 import { useSettings } from '@/features/settings/store'
 import { canSeeSettings } from '@/features/settings/tabs'
 import { INSTANCE_ROLE_LABEL, INSTANCE_ROLES } from '@/features/teams/labels'
@@ -38,7 +39,18 @@ function useMappingActive(): boolean {
   return useSettings((s) => s.settings.value?.role_mapping != null)
 }
 
-function UserRow({ user }: { user: UserInfo }) {
+/** Owners merge a duplicate person into another account (spec 069 US2). */
+function MergeButton({ user, onMerge }: { user: UserInfo; onMerge: (u: UserInfo) => void }) {
+  const owner = useSession((s) => s.me?.instance_role === 'owner')
+  if (!owner || user.disabled || user.merged_into !== null) return null
+  return (
+    <Button variant="ghost" size="icon-xs" aria-label={`Merge ${user.display_name}`} title="Merge into another account" onClick={() => onMerge(user)}>
+      <ArrowsMergeIcon />
+    </Button>
+  )
+}
+
+function UserRow({ user, onMerge }: { user: UserInfo; onMerge: (u: UserInfo) => void }) {
   const propose = useGovernance((s) => s.propose)
   const roleId = useId()
   const idp = user.role_source === 'idp'
@@ -61,6 +73,7 @@ function UserRow({ user }: { user: UserInfo }) {
         </span>
       )}
       <span className="flex-1" />
+      <MergeButton user={user} onMerge={onMerge} />
       {user.disabled || managed ? (
         <>
           <Badge variant="outline" data-role={user.instance_role}>
@@ -112,10 +125,34 @@ function UserRow({ user }: { user: UserInfo }) {
   )
 }
 
+/** People merged into someone else, out of the way of the main list (spec 069 US2). */
+function Merged({ users }: { users: readonly UserInfo[] }) {
+  if (users.length === 0) return null
+  return (
+    <details data-merged className="group min-w-0 border-t border-border text-xs">
+      <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 px-3 py-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <CaretRightIcon aria-hidden className="size-3 transition-transform group-open:rotate-90" />
+        Merged ({users.length})
+      </summary>
+      <ul aria-label="Merged people" className="min-w-0">
+        {users.map((u) => (
+          <li key={u.id} data-merged-user={u.display_name} className={ROW}>
+            <span className="font-medium">{u.display_name}</span>
+            <span className="text-muted-foreground">merged into {u.merged_into?.display_name}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function Users() {
-  const users = useGovernance((s) => s.users)
+  const all = useGovernance((s) => s.users)
   const refusal = useGovernance((s) => s.refused.users)
   const load = useGovernance((s) => s.load)
+  const [merging, setMerging] = useState<UserInfo | null>(null)
+  const users = all?.filter((u) => u.merged_into === null) ?? null
+  const merged = all?.filter((u) => u.merged_into !== null) ?? []
   return (
     <Pane id="users-list" title="People" count={users?.length}>
       <ListState
@@ -130,10 +167,12 @@ function Users() {
       {users && users.length > 0 && (
         <ul aria-label="People" className="min-w-0">
           {users.map((u) => (
-            <UserRow key={u.id} user={u} />
+            <UserRow key={u.id} user={u} onMerge={setMerging} />
           ))}
         </ul>
       )}
+      <Merged users={merged} />
+      {merging && <MergeDialog merge={merging} onClose={() => setMerging(null)} />}
     </Pane>
   )
 }

@@ -32,6 +32,7 @@ import {
 import { useId, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
+import { historyName } from '@/features/account/identities'
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
 import { canAdminister } from '@/features/hosts/workspaces'
 import type { ReviewState, ReviewInfo, SignatureStatus, SignerInfo, SignerKind } from '@/protocol/wire'
@@ -359,7 +360,7 @@ function Decisions() {
         {decisions.map((d) => (
           <li key={`${d.approver}:${d.at}`} className="border-t border-border px-2 py-1 first:border-t-0">
             <span className={d.approve ? 'text-status-ok' : 'text-status-err'}>{d.approve ? 'Approved' : 'Denied'}</span>{' '}
-            by {d.approver} at {d.at}
+            by {historyName(d.approver, d.merged_into_name)} at {d.at}
             {d.expires_at && <span className="text-muted-foreground"> (lapses {d.expires_at})</span>}
             {d.comment && <p className="text-muted-foreground">{d.comment}</p>}
           </li>

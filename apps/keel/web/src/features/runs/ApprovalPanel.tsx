@@ -13,6 +13,7 @@ import { Dialog, FIELD, H2, LABEL, PreviewDetails, RefusalText, TermTip } from '
 import { useId } from 'react'
 
 import { useSession } from '@/app/session-store'
+import { historyName } from '@/features/account/identities'
 import { when } from '@/features/settings/updates'
 import type { ApprovalEntry, RunApproval, RunInfo } from '@/protocol/wire'
 
@@ -36,7 +37,7 @@ function At({ at }: { at: string }) {
 function Who({ entry }: { entry: ApprovalEntry }) {
   return (
     <>
-      <span className="font-medium">{entry.name}</span>
+      <span className="font-medium">{historyName(entry.name, entry.merged_into_name)}</span>
       {entry.role && <span className="text-muted-foreground"> ({entry.role.replace(/_/g, ' ')})</span>}
     </>
   )
