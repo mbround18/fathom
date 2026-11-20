@@ -12,7 +12,9 @@ Instance owners and admins decide what the enrolment command looks like: see
 
 Enrolling a host needs the Operator role or higher in the workspace.
 
-1. Open **Infrastructure → Hosts** and choose **Enroll host**.
+1. Open **Infrastructure → Hosts** and choose **Add host**. If the workspace has a primary
+   repository, the dialog first offers to add the host to the inventory; when the host is already
+   there, choose **Enroll it without changing the inventory**.
 2. Check the **Workspace**. It starts on the current one.
 3. Enter the **Inventory name**: the host's name in the inventory, as Ansible sees it. Use letters,
    digits, dots, underscores and dashes, starting with a letter or digit.
@@ -159,7 +161,8 @@ existing one becomes an ordinary join request. Listing and retiring still work.
 
 **Add host** does two things in one step: it adds the host to the primary repository's inventory,
 and it issues the host's enrolment token. Use it for a host the repository doesn't list yet. For a
-host it already lists, use [Enroll host](#enroll-a-host). Adding a host needs the Operator role or
+host it already lists, choose **Enroll it without changing the inventory** in the same dialog
+(see [Enroll a host](#enroll-a-host)). Adding a host needs the Operator role or
 higher, and a [primary repository](workspaces.md#set-the-primary-repository).
 
 1. Open **Infrastructure → Hosts** and choose **Add host**. Or, from a group on

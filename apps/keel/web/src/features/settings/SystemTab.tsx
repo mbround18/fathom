@@ -150,7 +150,7 @@ function Hosts({ system }: { system: SystemInfo }) {
           }}
         >
           <HardDrivesIcon aria-hidden />
-          Enroll host
+          Add host
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">

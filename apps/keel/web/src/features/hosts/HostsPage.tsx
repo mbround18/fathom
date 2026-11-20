@@ -42,6 +42,7 @@ import {
   useReveal,
   useSearchParam,
   type Column,
+  type TabItem,
 } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
@@ -310,44 +311,34 @@ function WorkspacePicker() {
 }
 
 /**
- * Enroll, in the header: offered when the caller can operate on some workspace. `quiet` while the
- * empty list's own Enroll button is the page's one primary action.
+ * The page's one way to add a host. With a primary repository it opens Add host, which writes the
+ * host into the inventory and enrolls it (and links to plain Enroll for a host already listed);
+ * without one, or for someone who may only operate another workspace, it opens Enroll directly.
  */
-function EnrollButton({ quiet }: { quiet: boolean }) {
+function useAddHostAction(): { run: () => void; direct: boolean } | null {
   const { operable } = useWorkspaces()
   const workspace = useHosts((s) => s.workspace)
+  const current = useCurrentWorkspace()
+  const me = useSession((s) => s.me)
   const open = useEnroll((s) => s.open)
+  const show = useAddHost((s) => s.show)
   if (operable.length === 0) return null
+  const here = workspace !== null && canOperate(me, workspace)
+  if (here && current?.id === workspace && current.primary_binding !== null) return { run: () => show(), direct: false }
   const start = operable.some((w) => w.id === workspace) ? workspace : null
+  return { run: () => open(start), direct: true }
+}
+
+function AddHostButton({ quiet = false }: { quiet?: boolean }) {
+  const action = useAddHostAction()
+  if (!action) return null
   return (
     <Button
       size="sm"
       variant={quiet ? 'outline' : 'default'}
-      data-enroll-open
-      onClick={() => {
-        open(start)
-      }}
-    >
-      <PlusIcon aria-hidden />
-      Enroll host
-    </Button>
-  )
-}
-
-/** Add host (spec 066 T053): into the primary repository's inventory, then enroll. Needs Operate. */
-function AddHostButton() {
-  const workspace = useHosts((s) => s.workspace)
-  const me = useSession((s) => s.me)
-  const show = useAddHost((s) => s.show)
-  if (workspace === null || !canOperate(me, workspace)) return null
-  return (
-    <Button
-      size="sm"
-      variant="outline"
       data-testid="add-host"
-      onClick={() => {
-        show()
-      }}
+      data-enroll-open={action.direct ? '' : undefined}
+      onClick={action.run}
     >
       <PlusIcon aria-hidden />
       Add host
@@ -356,15 +347,14 @@ function AddHostButton() {
 }
 
 /** No hosts in the workspace yet (spec 063 FR-011, FR-012). */
-function NoHosts({ workspace, canAct }: { workspace: string; canAct: boolean }) {
-  const open = useEnroll((s) => s.open)
+function NoHosts({ canAct }: { canAct: boolean }) {
   return (
     <EmptyState
       page="hosts"
-      title={canAct ? 'Enroll host' : 'No hosts yet'}
+      title={canAct ? 'Add a host' : 'No hosts yet'}
       reason="Keel only runs on hosts that have enrolled."
       steps={[
-        'Select Enroll host to get its one-time command.',
+        'Select Add host to get its one-time command.',
         'Run the command on the host.',
         <span key="base" className="inline-flex items-center gap-1.5">
           Run the base profile on it.
@@ -373,15 +363,7 @@ function NoHosts({ workspace, canAct }: { workspace: string; canAct: boolean }) 
       ]}
       action={
         canAct ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              open(workspace)
-            }}
-          >
-            <PlusIcon aria-hidden />
-            Enroll host
-          </Button>
+          <AddHostButton />
         ) : undefined
       }
       whoCan="An operator or workspace admin"
@@ -574,7 +556,7 @@ export default function HostsPage() {
           }}
         />
       )}
-      {guided && <NoHosts workspace={workspace} canAct={variant === 'guided'} />}
+      {guided && <NoHosts canAct={variant === 'guided'} />}
       {!failed && !guided && (
         <>
           {grouped ? (
@@ -654,12 +636,7 @@ export default function HostsPage() {
         title="Hosts"
         description="Machines enrolled in this workspace, and what ran on them."
         guide={{ guide: 'hosts' }}
-        actions={
-          <>
-            <AddHostButton />
-            <EnrollButton quiet={guided} />
-          </>
-        }
+        actions={guided && variant === 'guided' ? undefined : <AddHostButton />}
       >
         <WorkspacePicker />
       </PageHeader>
@@ -667,12 +644,14 @@ export default function HostsPage() {
       {workspace && (
         <Tabs
           label="Hosts"
-          items={[
-            { value: 'hosts', label: 'Hosts', icon: <DesktopTowerIcon aria-hidden /> },
-            { value: 'join', label: 'Join requests', icon: <DoorOpenIcon aria-hidden /> },
-            { value: 'enrollment', label: 'Enrollment', icon: <CertificateIcon aria-hidden /> },
-            { value: 'relays', label: 'Relays', icon: <ShareNetworkIcon aria-hidden /> },
-          ].filter((t) => visibleTabs.includes(t.value as HostsTab))}
+          items={(
+            [
+              { value: 'hosts', label: 'Hosts', icon: <DesktopTowerIcon aria-hidden /> },
+              { value: 'join', label: 'Join requests', icon: <DoorOpenIcon aria-hidden /> },
+              { value: 'enrollment', label: 'Enrollment', icon: <CertificateIcon aria-hidden /> },
+              { value: 'relays', label: 'Relays', icon: <ShareNetworkIcon aria-hidden /> },
+            ] satisfies TabItem<HostsTab>[]
+          ).filter((t) => visibleTabs.includes(t.value))}
           value={tab}
           onChange={navigateTab}
         >

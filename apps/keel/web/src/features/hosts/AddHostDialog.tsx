@@ -8,7 +8,7 @@
  *    request, a patch to apply by hand, or the forge's refusal with the patch).
  */
 import { Button, Input } from '@companion/ui'
-import { CopyBlock, Dialog, Field, LABEL } from '@companion/ui/kit'
+import { CopyBlock, Dialog, Field, LABEL, LINK } from '@companion/ui/kit'
 import { useEffect, useId, useMemo } from 'react'
 
 import { useCurrentWorkspace } from '@/app/workspace-store'
@@ -20,7 +20,7 @@ import { useGovernance } from '@/features/teams/store'
 
 import { useAddHost, type HostAddedResult } from './add-host-store'
 import { ProfileChips } from './EnrollDialog'
-import { HOST_NAME } from './enroll-store'
+import { HOST_NAME, useEnroll } from './enroll-store'
 import { useHosts } from './store'
 
 const CHIP =
@@ -67,6 +67,11 @@ function Form({ workspace, onCancel }: { workspace: string; onCancel: () => void
   const profilesId = useId()
   const convergeOff = useConverge((s) => s.disabled)
   const valid = HOST_NAME.test(name)
+  const openEnroll = useEnroll((s) => s.open)
+  const enrollInstead = () => {
+    onCancel()
+    openEnroll(workspace)
+  }
 
   const submit = () => {
     if (!valid) return
@@ -118,6 +123,13 @@ function Form({ workspace, onCancel }: { workspace: string; onCancel: () => void
           </p>
         )}
       </div>
+      <p data-enroll-instead className="text-xs text-muted-foreground">
+        Already in the inventory?{' '}
+        <button type="button" className={LINK} data-enroll-open onClick={enrollInstead}>
+          Enroll it without changing the inventory
+        </button>
+        .
+      </p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel

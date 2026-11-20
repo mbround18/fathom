@@ -10,7 +10,9 @@ import { converging, press, WIDTHS } from './setup'
 
 async function enrollForm(page: Page) {
   await page.goto('/hosts')
-  await page.locator('[data-enroll-open]').click()
+  // With a primary repository, Add host offers the inventory first; enrolling is one link away.
+  await page.getByRole('button', { name: 'Add host' }).first().click()
+  await page.getByRole('dialog').locator('[data-enroll-open]').click()
   const form = page.getByRole('dialog').getByRole('form', { name: 'Enroll host' })
   await form.getByLabel('Inventory name').fill('delta')
   return form

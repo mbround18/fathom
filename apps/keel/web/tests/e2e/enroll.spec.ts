@@ -66,5 +66,5 @@ test('someone who cannot operate on any workspace is not offered Enroll', async 
   await expect(page.getByRole('heading', { name: 'Hosts', level: 1 })).toBeVisible()
   // An empty list says who can enroll instead (spec 063 FR-013).
   await expect(page.locator('[data-empty-page="hosts"]')).toHaveAttribute('data-empty', 'restricted')
-  await expect(page.getByRole('button', { name: 'Enroll host' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add host' })).toHaveCount(0)
 })

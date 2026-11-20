@@ -85,7 +85,7 @@ test.describe('an operator', () => {
 
   test('the Hosts action opens the Enroll dialog', async ({ page }) => {
     await page.goto('/hosts')
-    await page.locator('[data-empty-action]').getByRole('button', { name: 'Enroll host' }).click()
+    await page.locator('[data-empty-action]').getByRole('button', { name: 'Add host' }).click()
     await expect(page.getByRole('dialog').getByRole('form', { name: 'Enroll host' })).toBeVisible()
   })
 

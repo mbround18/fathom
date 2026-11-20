@@ -61,7 +61,9 @@ Adding a grant asks for your passkey.
 A host has to enrol before Keel can run anything on it. You get a one-time token in Keel, then run
 your base profile on the host with that token.
 
-1. Open **Infrastructure → Hosts** and choose **Enroll host**.
+1. Open **Infrastructure → Hosts** and choose **Add host**. If the workspace has a primary
+   repository, the dialog first offers to add the host to the inventory; when the host is already
+   there, choose **Enroll it without changing the inventory**.
 2. Check the **Workspace**. It starts on the current one.
 3. Enter the **Inventory name**: the host's name in your Ansible inventory, for example `web-01`.
    It must match exactly, because runs find their hosts by this name.
