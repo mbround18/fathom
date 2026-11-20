@@ -5,7 +5,7 @@
  *
  * Reads (`GetSettings`, `ListEnrollments`, `ListAllApiTokens`, `GetSystem`) are answered by one
  * event each, or a refusal kept beside the value and shown as sent. Changes go through the
- * governance preview → confirm dialog (`useGovernance.propose`), whose `onResult` hands back the
+ * governance preview → confirm dialog (`useChange.propose`), whose `onResult` hands back the
  * event a change answers with (`Settings`, `System`); after a `Confirmed`, the list it touched is
  * read again.
  *
@@ -15,6 +15,7 @@
  */
 import { create } from 'zustand'
 
+import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
 import { useGovernance } from '@/features/teams/store'
@@ -146,7 +147,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
 
   saveSettings: (template, instructions) => {
     const version = get().settings.value?.version ?? 0
-    useGovernance.getState().propose(
+    useChange.getState().propose(
       'Save enrolment settings',
       { type: 'PreviewSettingsUpdate', data: { template, instructions, version } },
       (event) => {
@@ -157,7 +158,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   },
 
   revokeEnrollment: (enrollment) => {
-    useGovernance.getState().propose(
+    useChange.getState().propose(
       `Revoke the token for ${enrollment.inventory_name}`,
       { type: 'PreviewEnrollmentRevoke', data: { enrollment: enrollment.id } },
       // The confirm answers the unfiltered list; read it again under the current filter instead.
@@ -168,7 +169,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   },
 
   revokeApiToken: (token) => {
-    useGovernance.getState().propose(
+    useChange.getState().propose(
       `Revoke API token ${token.token.name}`,
       { type: 'PreviewApiTokenRevoke', data: { token: token.token.id } },
       (event) => {
@@ -180,7 +181,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   configureSystem: (allowed_profiles) => {
     const version = get().system.value?.version ?? 0
     const configured = get().system.value?.configured === true
-    useGovernance.getState().propose(
+    useChange.getState().propose(
       configured ? 'Change System profiles' : 'Set up the System workspace',
       { type: 'PreviewSystemConfigure', data: { allowed_profiles, version } },
       (event) => {
@@ -191,7 +192,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   },
 
   removeSystem: () => {
-    useGovernance.getState().propose('Remove the System workspace', { type: 'PreviewSystemRemove' }, (event) => {
+    useChange.getState().propose('Remove the System workspace', { type: 'PreviewSystemRemove' }, (event) => {
       if (event.type === 'System') set({ system: { value: event.data, refusal: null } })
       else if (event.type === 'Confirmed') systemChanged()
     })

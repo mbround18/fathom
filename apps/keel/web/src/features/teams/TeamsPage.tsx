@@ -11,6 +11,7 @@ import { Badge, Button, Input } from '@companion/ui'
 import { CopyBlock, EmptyState, H3, Page, PageHeader, Select, TermTip } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useSession } from '@/app/session-store'
 import { canSeeSettings } from '@/features/settings/tabs'
 import type { GrantInfo, TeamInfo, WorkspaceInfo } from '@/protocol/wire'
@@ -26,7 +27,7 @@ import { useGovernance } from './store'
 const ROW = 'flex min-h-10 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-sm first:border-t-0'
 
 function NewProject({ workspace, onDone }: { workspace: WorkspaceInfo; onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [slug, setSlug] = useState('')
   const [name, setName] = useState('')
   const slugId = useId()
@@ -57,7 +58,7 @@ function NewProject({ workspace, onDone }: { workspace: WorkspaceInfo; onDone: (
 }
 
 function WorkspaceRow({ ws }: { ws: WorkspaceInfo }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [adding, setAdding] = useState(false)
   return (
     <li data-workspace={ws.slug} className="flex min-w-0 flex-col">
@@ -175,7 +176,7 @@ function Workspaces() {
 }
 
 function NewTeam({ onDone }: { onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [name, setName] = useState('')
   const nameId = useId()
   return (
@@ -199,7 +200,7 @@ function NewTeam({ onDone }: { onDone: () => void }) {
 
 /** Adds a member: a user from the list when the person may list users, else a user id. */
 function AddMember({ team }: { team: TeamInfo }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const users = useGovernance((s) => s.users)
   const [user, setUser] = useState('')
   const userId = useId()
@@ -240,7 +241,7 @@ function grantLabel(g: GrantInfo): string {
 }
 
 function TeamRow({ team, knownProfiles }: { team: TeamInfo; knownProfiles: readonly string[] }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   return (

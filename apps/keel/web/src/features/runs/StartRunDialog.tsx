@@ -9,8 +9,8 @@ import { Button, Input, Switch } from '@companion/ui'
 import { Dialog, Field, navigate, Select } from '@companion/ui/kit'
 import { useId, useLayoutEffect, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useConverge } from '@/features/converge/store'
-import { useGovernance } from '@/features/teams/store'
 import type { JobInfo, ParamView } from '@/protocol/wire'
 
 import { initialParams, paramNames, paramProblem, paramRequired, paramsReady, paramsToSend, requiredMissing } from './run-068'
@@ -101,7 +101,7 @@ function Form({
   onClose: () => void
   onBlocked: (blocked: boolean) => void
 }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const convergeOff = useConverge((s) => s.disabled)
   const [values, setValues] = useState<Record<string, string>>(() => initialParams(job.params))
   const [check, setCheck] = useState(false)
@@ -126,7 +126,7 @@ function Form({
       // Started: go to the run, as a converge does, rather than leave the person on a Done.
       (event) => {
         if (event.type !== 'Run') return
-        useGovernance.getState().dismiss()
+        useChange.getState().dismiss()
         navigate(`/runs/${event.data.run.id}`)
       },
     )

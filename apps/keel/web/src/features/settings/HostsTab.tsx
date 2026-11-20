@@ -26,12 +26,12 @@ import {
 } from '@companion/ui/kit'
 import { useCallback, useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { loadList, type Refusal } from '@/app/load'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { HOST_NAME, MAX_PROFILES } from '@/features/hosts/enroll-store'
 import { DEFAULT_EXPIRY_DAYS, decodeJoinClaims, epochToRfc3339, EXPIRY_DAYS } from '@/features/hosts/join'
 import { parseProfiles } from '@/features/hosts/store'
-import { useGovernance } from '@/features/teams/store'
 import type { Event, JoinTokenInfo } from '@/protocol/wire'
 
 
@@ -105,7 +105,7 @@ function Secret({ token, onDone }: { token: string; onDone: () => void }) {
 }
 
 function IssueForm({ workspace, onSecret }: { workspace: string; onSecret: (event: Event) => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [expiry, setExpiry] = useState<number>(DEFAULT_EXPIRY_DAYS)
   const [name, setName] = useState('')
   const [profiles, setProfiles] = useState('')
@@ -187,7 +187,7 @@ function IssueForm({ workspace, onSecret }: { workspace: string; onSecret: (even
 }
 
 function Active({ info, onSecret, onChanged }: { info: JoinTokenInfo; onSecret: (event: Event) => void; onChanged: (event: Event) => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [expiry, setExpiry] = useState<number>(DEFAULT_EXPIRY_DAYS)
   const expiryId = useId()
   return (

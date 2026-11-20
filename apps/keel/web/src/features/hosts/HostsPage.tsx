@@ -46,6 +46,7 @@ import {
 } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useOpenFromAddress } from '@/app/deep-link'
 import { useSession } from '@/app/session-store'
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
@@ -56,7 +57,6 @@ import { useCatalog } from '@/features/repository/store'
 import { useRelays } from '@/features/settings/relays-store'
 import { ConvergePreview } from '@/features/converge/ConvergePreview'
 import { ConvergeCell, ConvergeSelected, HostConverge } from '@/features/converge/HostConverge'
-import { useGovernance } from '@/features/teams/store'
 import type { ChangeOutcome, HostInfo, HostStatus } from '@/protocol/wire'
 
 import { AddHostDialog } from './AddHostDialog'
@@ -167,7 +167,7 @@ function PendingInventoryBadge() {
 function AgeKey({ host }: { host: HostInfo }) {
   const me = useSession((s) => s.me)
   const catalog = useCatalog((s) => s.catalog)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [outcome, setOutcome] = useState<{ host: string; change: ChangeOutcome } | null>(null)
   const key = host.age_recipient
   const shown = outcome?.host === host.id ? outcome.change : null

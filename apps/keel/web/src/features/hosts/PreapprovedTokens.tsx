@@ -29,9 +29,9 @@ import {
 } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useConverge } from '@/features/converge/store'
 import { useCatalog } from '@/features/repository/store'
-import { useGovernance } from '@/features/teams/store'
 import type { PreapprovedName, PreapprovedNameState, PreapprovedTokenInfo } from '@/protocol/wire'
 
 import { clampHours, DEFAULT_HOURS, MAX_BATCH, MAX_HOURS, MIN_HOURS, PREAPPROVED_WARNING, preapprovedNames, tokenState } from './join'
@@ -303,7 +303,7 @@ function Name({ name }: { name: PreapprovedName }) {
 }
 
 function Token({ token, canAdmin }: { token: PreapprovedTokenInfo; canAdmin: boolean }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const focus = usePreapproved((s) => s.focus)
   const state = tokenState(token)
   const focused = focus === token.jti
@@ -367,7 +367,7 @@ export default function PreapprovedTokens({ workspace, canAdmin }: { workspace: 
   const load = usePreapproved((s) => s.load)
   const keepSecret = usePreapproved((s) => s.keepSecret)
   const suggestions = usePreapproved((s) => s.suggestions)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [creating, setCreating] = useState(false)
   const retiredId = useId()

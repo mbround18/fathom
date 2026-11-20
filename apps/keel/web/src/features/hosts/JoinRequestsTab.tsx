@@ -34,9 +34,9 @@ import {
 } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useSession } from '@/app/session-store'
 import { useConverge } from '@/features/converge/store'
-import { useGovernance } from '@/features/teams/store'
 import type { JoinRequestInfo, JoinRequestState } from '@/protocol/wire'
 
 import { HOST_NAME, MAX_PROFILES } from './enroll-store'
@@ -95,7 +95,7 @@ function useOpenFocus<T extends HTMLElement>() {
 
 /** Accept: inventory name and profiles, prefilled; profiles outside the host's list are refused. */
 function AcceptForm({ req, onDone }: { req: JoinRequestInfo; onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const prefill = acceptPrefill(req)
   const [name, setName] = useState(prefill.inventoryName)
   const [profiles, setProfiles] = useState(prefill.profiles.join(', '))
@@ -214,7 +214,7 @@ function AcceptForm({ req, onDone }: { req: JoinRequestInfo; onDone: () => void 
 
 /** Reject, with an optional note kept on the request. */
 function RejectForm({ req, onDone }: { req: JoinRequestInfo; onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [comment, setComment] = useState('')
   const id = useId()
   const tooLong = comment.length > 500

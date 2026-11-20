@@ -15,10 +15,10 @@ import { Badge, Button, Input } from '@companion/ui'
 import { Field, FIELD, H2, LoadFailed, LoadState, navigate } from '@companion/ui/kit'
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { NewBinding } from '@/features/bindings/BindingsPage'
 import { ErrorLine, PreviewDialog } from '@/features/bindings/parts'
 import { short, useRepos } from '@/features/bindings/store'
-import { useGovernance } from '@/features/teams/store'
 import type { BindingInfo, CredentialKind, Event, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
 
 import { defaultApiBase, useForge } from '@/features/settings/forge-store'
@@ -62,7 +62,7 @@ function CredentialSelect({
   optional: boolean
 }) {
   const credentials = useRepos((s) => s.credentials).filter((c) => c.kind === kind)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [secret, setSecret] = useState('')
@@ -122,7 +122,7 @@ function CredentialSelect({
 
 /** No primary repository yet: the guided form. */
 function RepositoryForm({ workspace }: { workspace: WorkspaceInfo }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [url, setUrl] = useState('')
   const [branch, setBranch] = useState('main')
   const [transport, setTransport] = useState<Transport>('https')
@@ -221,7 +221,7 @@ function RepositorySummary({ workspace, primary }: { workspace: WorkspaceInfo; p
   const bindings = useRepos((s) => s.bindings)
   const sync = useRepos((s) => s.sync)
   const open = useRepos((s) => s.open)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const id = useId()
 
   return (
@@ -313,7 +313,7 @@ function Repository({ workspace }: { workspace: WorkspaceInfo }) {
  * primary here, or the guided form binds a new one.
  */
 function ChoosePrimary({ workspace, bindings }: { workspace: WorkspaceInfo; bindings: BindingInfo[] }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [binding, setBinding] = useState(false)
   return (
     <div data-choose-primary className="flex min-w-0 flex-col gap-3">
@@ -411,7 +411,7 @@ function Forge({ workspace }: { workspace: WorkspaceInfo }) {
   const load = useForge((s) => s.load)
   const test = useForge((s) => s.test)
   const primaryUrl = useRepos((s) => s.bindings.find((b) => b.id === workspace.primary_binding)?.url ?? null)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const id = useId()
   const [provider, setProvider] = useState<ForgeProvider | null>(null)
   const [apiBase, setApiBase] = useState<string | null>(null)

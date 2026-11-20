@@ -11,6 +11,7 @@ import { Badge, Button } from '@companion/ui'
 import { Page, PageHeader } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useSession } from '@/app/session-store'
 import { ProviderChips } from '@/features/account/ProviderChips'
 import { MergeDialog } from '@/features/users/MergeDialog'
@@ -46,7 +47,7 @@ function MergeButton({ user, onMerge }: { user: UserInfo; onMerge: (u: UserInfo)
 }
 
 function UserRow({ user, onMerge }: { user: UserInfo; onMerge: (u: UserInfo) => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const roleId = useId()
   const idp = user.role_source === 'idp'
   const mappingActive = useMappingActive()

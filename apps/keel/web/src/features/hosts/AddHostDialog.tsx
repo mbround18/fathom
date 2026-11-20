@@ -11,12 +11,12 @@ import { Button, Input } from '@companion/ui'
 import { CopyBlock, Dialog, Field, LABEL, LINK } from '@companion/ui/kit'
 import { useEffect, useId, useMemo } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { useConverge } from '@/features/converge/store'
 import { profileOptions, yamlGroups } from '@/features/repository/catalog'
 import { ChangeOutcomeView } from '@/features/repository/ChangeOutcomeView'
 import { useCatalog } from '@/features/repository/store'
-import { useGovernance } from '@/features/teams/store'
 
 import { useAddHost, type HostAddedResult } from './add-host-store'
 import { ProfileChips } from './EnrollDialog'
@@ -60,7 +60,7 @@ function Form({ workspace, onCancel }: { workspace: string; onCancel: () => void
   const catalog = useCatalog((s) => s.catalog)
   const jobs = useCatalog((s) => s.jobs)
   const hosts = useHosts((s) => s.hosts)
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const groups = useMemo(() => (catalog ? yamlGroups(catalog) : []), [catalog])
   const profiles = useMemo(() => profileOptions(jobs ?? [], hosts.flatMap((h) => h.profiles)), [jobs, hosts])
   const nameId = useId()
@@ -162,7 +162,7 @@ export function AddHostDialog() {
   const open = useAddHost((s) => s.open)
   const result = useAddHost((s) => s.result)
   const close = useAddHost((s) => s.close)
-  const changing = useGovernance((s) => s.change !== null)
+  const changing = useChange((s) => s.change !== null)
   const workspace = useCurrentWorkspace()
   const loadCatalog = useCatalog((s) => s.load)
   const catalogFor = useCatalog((s) => s.workspace)

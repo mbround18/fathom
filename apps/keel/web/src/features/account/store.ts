@@ -4,8 +4,8 @@
  * - `load` asks `ListIdentities`; `Identities` is the list. The server pushes `Identities` after a
  *   link, remove or merge changes the person's methods, and answers a confirmed remove with it, so
  *   any `Identities` event replaces the list while the page is open. A reconnect reloads it.
- * - Adding and removing go through the one governance preview → confirm dialog
- *   (features/teams/store.ts `propose`), which asks for the passkey when the preview says
+ * - Adding and removing go through the one shared preview → confirm dialog
+ *   (`@/app/change/store` `propose`), which asks for the passkey when the preview says
  *   `step_up`. A confirmed link answers `IdentityLinkReady { url }`, and the browser goes there at
  *   once: the provider's sign-in, then back to `/account/sign-in?link=<outcome>`.
  * - The redirect back carries only the outcome, so the provider the person picked is kept in
@@ -13,10 +13,10 @@
  */
 import { create } from 'zustand'
 
+import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
 import { useSession } from '@/app/session-store'
-import { useGovernance } from '@/features/teams/store'
 import type { IdentityInfo, Provider } from '@/protocol/wire'
 
 import { PROVIDER_LABEL, PROVIDERS, refusalHint } from './identities'
@@ -89,7 +89,7 @@ export const useSignInMethods = create<MethodsState>()((set, get) => ({
   },
 
   link: (provider) => {
-    useGovernance.getState().propose(
+    useChange.getState().propose(
       `Add ${PROVIDER_LABEL[provider]} sign-in`,
       { type: 'PreviewIdentityLink', data: { provider } },
       (event) => {
@@ -97,14 +97,17 @@ export const useSignInMethods = create<MethodsState>()((set, get) => ({
         rememberLinkProvider(provider)
         leave(event.data.url)
       },
-      refusalHint,
+      { explain: refusalHint },
     )
   },
 
   remove: (identity) => {
-    useGovernance
-      .getState()
-      .propose('Remove sign-in method', { type: 'PreviewIdentityRemove', data: { identity: identity.id } }, undefined, refusalHint)
+    useChange.getState().propose(
+      'Remove sign-in method',
+      { type: 'PreviewIdentityRemove', data: { identity: identity.id } },
+      undefined,
+      { explain: refusalHint },
+    )
   },
 
   reset: () => {

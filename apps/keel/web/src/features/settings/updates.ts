@@ -16,10 +16,10 @@
  */
 import { create } from 'zustand'
 
+import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, OFFLINE, refusalOf, type Refusal } from '@/app/load'
 import { useSession } from '@/app/session-store'
-import { useGovernance } from '@/features/teams/store'
 import type {
   Cmd,
   Event,
@@ -238,7 +238,7 @@ export const useUpdates = create<UpdatesState>()((set) => ({
   },
 
   update: (digest) => {
-    useGovernance.getState().propose('Update Keel', { type: 'PreviewKeelUpdate', data: { digest } }, (event) => {
+    useChange.getState().propose('Update Keel', { type: 'PreviewKeelUpdate', data: { digest } }, (event) => {
       // `Confirm` answers the new run, or the one already in progress (FR-018).
       if (event.type === 'Run') set({ run: event.data.run })
       else if (event.type === 'Confirmed') useUpdates.getState().loadStatus()

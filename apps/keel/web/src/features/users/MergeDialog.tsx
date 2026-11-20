@@ -7,6 +7,7 @@ import { Button, Input } from '@companion/ui'
 import { Dialog } from '@companion/ui/kit'
 import { useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { ProviderChips } from '@/features/account/ProviderChips'
 import { refusalHint } from '@/features/account/identities'
 import { INSTANCE_ROLE_LABEL } from '@/features/teams/labels'
@@ -26,7 +27,7 @@ function matches(u: UserInfo, q: string): boolean {
 
 export function MergeDialog({ merge, onClose }: { merge: UserInfo; onClose: () => void }) {
   const users = useGovernance((s) => s.users) ?? []
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [query, setQuery] = useState('')
   const [keep, setKeep] = useState<string | null>(null)
   const searchId = useId()
@@ -37,7 +38,7 @@ export function MergeDialog({ merge, onClose }: { merge: UserInfo; onClose: () =
   const preview = () => {
     if (!chosen) return
     onClose()
-    propose('Merge users', { type: 'PreviewUserMerge', data: { keep: chosen.id, merge: merge.id } }, undefined, refusalHint)
+    propose('Merge users', { type: 'PreviewUserMerge', data: { keep: chosen.id, merge: merge.id } }, undefined, { explain: refusalHint })
   }
 
   return (

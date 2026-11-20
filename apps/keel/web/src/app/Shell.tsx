@@ -29,7 +29,7 @@ import { usePasskeys } from '@/features/passkeys/store'
 import { useApprovals } from '@/features/runs/approvals-store'
 import { showsSettings } from '@/features/settings/tabs'
 import { showDot, useUpdates } from '@/features/settings/updates'
-import { ChangeDialog } from '@/features/teams/ChangeDialog'
+import { ChangeDialog } from '@/app/change/ChangeDialog'
 
 import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, ACCOUNT_TOKENS, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
 import { useSession } from './session-store'

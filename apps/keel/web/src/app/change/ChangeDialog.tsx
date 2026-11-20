@@ -1,32 +1,21 @@
 /**
- * The preview → confirm dialog for every governance change (spec 055 US6 T038).
+ * The preview → confirm dialog for every change in Keel, mounted once by the shell.
  *
  * It shows the server's preview as is: the summary, every affected user and object, and whether
  * the change needs a passkey. Nothing changes until Confirm; Cancel and Escape send nothing. A
- * refusal is shown verbatim. A new API token's secret is shown here once and is gone when the
- * dialog closes.
+ * refusal is shown verbatim, in the dialog. A new API token's secret is shown here once and is
+ * gone when the dialog closes.
+ *
+ * Contract the e2e specs rely on: the accessible name is the change's title; `data-change-dialog`
+ * is the phase (`asking`, `preview`, `confirming`, `refused`, `done`); `[data-summary]`,
+ * `[data-affected]`, `[data-step-up]`; Confirm / Cancel, then Done or Dismiss.
  */
+import { FingerprintIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
-import { CopyBlock, Dialog, PreviewDetails } from '@companion/ui/kit'
+import { CopyBlock, Dialog, PreviewDetails, RefusalText } from '@companion/ui/kit'
 
-import { RefusalText } from './parts'
-import { useGovernance, type Change } from './store'
-
-function describe(change: Change): string {
-  switch (change.phase) {
-    case 'asking':
-      return 'Asking Keel what this changes…'
-    case 'preview':
-    case 'stepping':
-      return change.preview?.summary ?? ''
-    case 'confirming':
-      return 'Applying…'
-    case 'refused':
-      return 'Keel refused this change. Nothing was changed.'
-    case 'done':
-      return change.created ? 'Token created. Copy the secret now: Keel will not show it again.' : 'Done.'
-  }
-}
+import { describe, type Change } from './machine'
+import { useChange } from './store'
 
 function Body({ change }: { change: Change }) {
   const { preview } = change
@@ -57,9 +46,9 @@ function Body({ change }: { change: Change }) {
 }
 
 export function ChangeDialog() {
-  const change = useGovernance((s) => s.change)
-  const confirm = useGovernance((s) => s.confirm)
-  const dismiss = useGovernance((s) => s.dismiss)
+  const change = useChange((s) => s.change)
+  const confirm = useChange((s) => s.confirm)
+  const dismiss = useChange((s) => s.dismiss)
   // While the passkey prompt is up, this dialog steps aside so only one dialog holds focus.
   const open = change !== null && change.phase !== 'stepping'
   const finished = change?.phase === 'done' || change?.phase === 'refused'
@@ -78,7 +67,12 @@ export function ChangeDialog() {
             <Button type="button" variant="ghost" onClick={dismiss}>
               Cancel
             </Button>
-            <Button disabled={change?.phase !== 'preview'} onClick={() => void confirm()}>
+            <Button
+              variant={change?.tone === 'destructive' ? 'destructive' : 'default'}
+              disabled={change?.phase !== 'preview'}
+              onClick={() => void confirm()}
+            >
+              {change?.preview?.step_up && <FingerprintIcon aria-hidden />}
               Confirm
             </Button>
           </>

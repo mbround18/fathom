@@ -10,9 +10,9 @@ import { Button, Input } from '@companion/ui'
 import { CopyBlock, Dialog, Field, LoadFailed, LoadState } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { loadList, type Refusal } from '@/app/load'
 import { useForge } from '@/features/settings/forge-store'
-import { useGovernance } from '@/features/teams/store'
 import type { ChangeOutcome } from '@/protocol/wire'
 
 import { playbookStem } from './catalog'
@@ -60,8 +60,8 @@ export function DraftJobDialog({ workspace, playbook, onClose }: { workspace: st
   const { draft, failed, retry } = useDraft(workspace, playbook)
   const connection = useForge((s) => s.connection)
   const loadForge = useForge((s) => s.load)
-  const propose = useGovernance((s) => s.propose)
-  const changing = useGovernance((s) => s.change !== null)
+  const propose = useChange((s) => s.propose)
+  const changing = useChange((s) => s.change !== null)
   const [name, setName] = useState(playbook === null ? '' : playbookStem(playbook))
   const [outcome, setOutcome] = useState<ChangeOutcome | null>(null)
   // A new playbook starts a new draft: reset while rendering, not in an effect.

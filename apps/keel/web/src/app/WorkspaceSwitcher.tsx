@@ -23,6 +23,7 @@ import {
 import { Dialog, Field, LoadFailed, usePath } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { canSeeSettings } from '@/features/settings/tabs'
 import { useGovernance } from '@/features/teams/store'
 
@@ -40,7 +41,7 @@ import { NoWorkspace } from './WorkspacePicker'
 
 /** The one way to create a workspace: from the switcher, and from Teams → Workspaces. */
 export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const chooseWhenListed = useWorkspaceStore((s) => s.chooseWhenListed)
   const [name, setName] = useState('')
   const [edited, setEdited] = useState<string | null>(null)

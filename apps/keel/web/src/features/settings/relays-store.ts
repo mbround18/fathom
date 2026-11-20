@@ -7,7 +7,7 @@
  * admins). Pushes keep them current: `Zones` after a zone change, `RelayChanged` on a relay's state,
  * RTT or stream count. `HostReachChanged` belongs to the hosts store.
  *
- * Every change goes through the governance preview → confirm dialog (`useGovernance.propose`),
+ * Every change goes through the governance preview → confirm dialog (`useChange.propose`),
  * which asks for a passkey when the preview says so (register, edit, release and the link-key
  * steps). Revoke asks for none, so a compromised relay is cut off in two clicks. A confirm answers
  * the new list (`Zones`, `Relays`, `RelayLinkKeys`, or `Host` for a zone move), which lands here.
@@ -17,9 +17,9 @@
  */
 import { create } from 'zustand'
 
+import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
 import { loadList } from '@/app/load'
-import { useGovernance } from '@/features/teams/store'
 import type { Cmd, Event, RelayInfo, RelayLinkKey, ZoneInfo } from '@/protocol/wire'
 
 import type { Loaded } from './store'
@@ -146,7 +146,7 @@ function applied(event: Event): void {
 }
 
 function propose(title: string, cmd: Cmd, after?: (event: Event) => void): void {
-  useGovernance.getState().propose(title, cmd, (event) => {
+  useChange.getState().propose(title, cmd, (event) => {
     applied(event)
     after?.(event)
   })

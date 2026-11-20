@@ -11,6 +11,7 @@ import { Button, Checkbox, Input } from '@companion/ui'
 import { LABEL, Select } from '@companion/ui/kit'
 import { useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import type { TeamInfo, TeamRole } from '@/protocol/wire'
 
 import { MAX_PROFILES, PROFILE_PATTERN, ROLE_LABEL, TEAM_ROLES } from './labels'
@@ -103,7 +104,7 @@ function ProfilePicker({
 }
 
 export function GrantEditor({ team, knownProfiles }: { team: TeamInfo; knownProfiles: readonly string[] }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const workspaces = useGovernance((s) => s.workspaces)
   const [workspace, setWorkspace] = useState('')
   const [role, setRole] = useState<TeamRole>('viewer')

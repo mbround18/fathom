@@ -39,12 +39,12 @@ import {
 } from '@companion/ui/kit'
 import { useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { useSession } from '@/app/session-store'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { relayTone, TONE, zoneName } from '@/features/hosts/reach'
 import { useHosts } from '@/features/hosts/store'
 import { canAdminister } from '@/features/hosts/workspaces'
-import { useGovernance } from '@/features/teams/store'
 import type { RelayInfo, ZoneInfo } from '@/protocol/wire'
 
 import { useRelays, validDialAddress, validHostKey, validName } from './relays-store'
@@ -105,7 +105,7 @@ function LinkKeyLine() {
 function ZoneDialog({ zone, open, onClose }: { zone: ZoneInfo | null; open: boolean; onClose: () => void }) {
   const createZone = useRelays((s) => s.createZone)
   const updateZone = useRelays((s) => s.updateZone)
-  const changing = useGovernance((s) => s.change !== null)
+  const changing = useChange((s) => s.change !== null)
   const [name, setName] = useState(zone?.name ?? '')
   const [description, setDescription] = useState(zone?.description ?? '')
   const nameId = useId()
@@ -327,7 +327,7 @@ function RelayDialog() {
   const close = useRelays((s) => s.closeEditor)
   const save = useRelays((s) => s.saveRelay)
   const hosts = useHosts((s) => s.hosts)
-  const changing = useGovernance((s) => s.change !== null)
+  const changing = useChange((s) => s.change !== null)
   const ids = { name: useId(), zone: useId(), addr: useId(), key: useId(), host: useId() }
   if (!editor) return null
   const { draft, relay } = editor

@@ -9,10 +9,10 @@ import { Button } from '@companion/ui'
 import { H2 } from '@companion/ui/kit'
 import { useState } from 'react'
 
-import { useGovernance } from '@/features/teams/store'
+import { useChange } from '@/app/change/store'
 
 export function JoinSigningKey() {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const [rotated, setRotated] = useState<{ kid: string; retired: number } | null>(null)
   return (
     <section aria-labelledby="join-signing-key-h" className="flex min-w-0 flex-col gap-3">

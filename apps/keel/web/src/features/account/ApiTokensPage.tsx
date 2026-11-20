@@ -11,6 +11,7 @@ import { Badge, Button, Input } from '@companion/ui'
 import { Page, PageHeader, Select } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
+import { useChange } from '@/app/change/store'
 import { InlineField, InlineForm, ListState, Pane } from '@/features/teams/parts'
 import { useGovernance } from '@/features/teams/store'
 import type { ApiTokenInfo } from '@/protocol/wire'
@@ -28,7 +29,7 @@ function actionList(text: string): string[] {
 }
 
 function NewToken({ onDone }: { onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   const workspaces = useGovernance((s) => s.workspaces)
   const [name, setName] = useState('')
   const [workspace, setWorkspace] = useState('')
@@ -91,7 +92,7 @@ function NewToken({ onDone }: { onDone: () => void }) {
 }
 
 function TokenRow({ token }: { token: ApiTokenInfo }) {
-  const propose = useGovernance((s) => s.propose)
+  const propose = useChange((s) => s.propose)
   return (
     <li data-token={token.name} className={ROW}>
       <span className="font-medium">{token.name}</span>

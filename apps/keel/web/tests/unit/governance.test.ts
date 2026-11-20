@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { onChangeConfirmed, useChange } from '@/app/change/store'
 import { usePasskeys } from '@/features/passkeys/store'
 import { useGovernance } from '@/features/teams/store'
 import type { Cmd, PasskeyAssertion, Preview } from '@/protocol/wire'
@@ -38,7 +39,7 @@ const GRANT: Cmd = { type: 'PreviewGrantAdd', data: GRANT_DATA }
 
 beforeEach(() => {
   resetSession()
-  useGovernance.getState().dismiss()
+  useChange.getState().dismiss()
   useGovernance.setState({ workspaces: null, teams: null, users: null, tokens: null, refused: {} })
   usePasskeys.getState().close()
 })
@@ -67,29 +68,29 @@ describe('changes', () => {
     useGovernance.getState().load('teams')
     answer(s, 'ListTeams', { type: 'Teams', data: { items: [] } })
 
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     expect(lastCmd(s, 'PreviewGrantAdd')?.cmd?.data).toEqual(GRANT_DATA)
-    expect(useGovernance.getState().change?.phase).toBe('asking')
+    expect(useChange.getState().change?.phase).toBe('asking')
 
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview() })
-    expect(useGovernance.getState().change?.preview?.affected).toEqual(['Ada Lovelace', 'Grace Hopper'])
+    expect(useChange.getState().change?.preview?.affected).toEqual(['Ada Lovelace', 'Grace Hopper'])
 
-    void useGovernance.getState().confirm()
+    void useChange.getState().confirm()
     expect(lastCmd(s, 'Confirm')?.cmd?.data).toEqual({ preview_id: 'p-1' })
     const before = frames(s).filter((f) => f.cmd?.type === 'ListTeams').length
     answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
-    expect(useGovernance.getState().change?.phase).toBe('done')
+    expect(useChange.getState().change?.phase).toBe('done')
     expect(frames(s).filter((f) => f.cmd?.type === 'ListTeams').length).toBe(before + 1)
   })
 
   it('shows a Denied preview verbatim and confirms nothing', () => {
     const s = signIn()
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     answer(s, 'PreviewGrantAdd', { type: 'Denied', data: { action: 'preview_grant_add', reason: 'no_grant' } })
-    const c = useGovernance.getState().change
+    const c = useChange.getState().change
     expect(c?.phase).toBe('refused')
     expect(c?.refusal).toEqual({ kind: 'denied', action: 'preview_grant_add', reason: 'no_grant' })
-    void useGovernance.getState().confirm()
+    void useChange.getState().confirm()
     expect(lastCmd(s, 'Confirm')).toBeUndefined()
   })
 
@@ -97,10 +98,10 @@ describe('changes', () => {
     const s = signIn({ ...ME, verification: { ...ME.verification, enrolled: true } })
     const requestStepUp = vi.fn().mockResolvedValue(ASSERTION)
     usePasskeys.setState({ requestStepUp })
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview({ step_up: true }) })
 
-    await useGovernance.getState().confirm()
+    await useChange.getState().confirm()
     expect(requestStepUp).toHaveBeenCalledWith('Give Platform operator on payments')
     expect(lastCmd(s, 'Confirm')?.cmd?.data).toEqual({ preview_id: 'p-1', step_up: ASSERTION })
   })
@@ -108,10 +109,10 @@ describe('changes', () => {
   it('a cancelled passkey prompt goes back to the preview without confirming', async () => {
     const s = signIn({ ...ME, verification: { ...ME.verification, enrolled: true } })
     usePasskeys.setState({ requestStepUp: vi.fn().mockResolvedValue(null) })
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview({ step_up: true }) })
-    await useGovernance.getState().confirm()
-    expect(useGovernance.getState().change?.phase).toBe('preview')
+    await useChange.getState().confirm()
+    expect(useChange.getState().change?.phase).toBe('preview')
     expect(lastCmd(s, 'Confirm')).toBeUndefined()
   })
 
@@ -119,31 +120,31 @@ describe('changes', () => {
     const s = signIn({ ...ME, verification: { ...ME.verification, enrolled: true, verified: true } })
     const requestStepUp = vi.fn()
     usePasskeys.setState({ requestStepUp })
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview({ step_up: true }) })
-    await useGovernance.getState().confirm()
+    await useChange.getState().confirm()
     expect(requestStepUp).not.toHaveBeenCalled()
     expect(lastCmd(s, 'Confirm')?.cmd?.data).toEqual({ preview_id: 'p-1' })
   })
 
   it('no passkey enrolled: the refusal says so and opens enrolment', async () => {
     const s = signIn()
-    useGovernance.getState().propose('Add grant', GRANT)
+    useChange.getState().propose('Add grant', GRANT)
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview({ step_up: true }) })
-    await useGovernance.getState().confirm()
+    await useChange.getState().confirm()
     answer(s, 'Confirm', { type: 'PasskeyEnrolmentRequired' })
-    expect(useGovernance.getState().change?.refusal).toMatchObject({ code: 'passkey_required' })
+    expect(useChange.getState().change?.refusal).toMatchObject({ code: 'passkey_required' })
     expect(usePasskeys.getState().dialog).toEqual({ kind: 'enrol', required: true })
   })
 
   it('keeps a new token secret only until the dialog closes', async () => {
     const s = signIn({ ...ME, verification: { ...ME.verification, verified: true } })
-    useGovernance.getState().propose('New API token', {
+    useChange.getState().propose('New API token', {
       type: 'PreviewApiTokenCreate',
       data: { name: 'ci', workspace: 'w-1', actions: ['list_teams'], expires_in_days: 30 },
     })
     answer(s, 'PreviewApiTokenCreate', { type: 'Preview', data: preview({ action: 'api_token_create', step_up: true }) })
-    await useGovernance.getState().confirm()
+    await useChange.getState().confirm()
     const token = {
       id: 'k-1',
       name: 'ci',
@@ -161,16 +162,42 @@ describe('changes', () => {
       { type: 'Confirmed', data: { preview_id: 'p-1' } },
       { type: 'ApiTokenCreated', data: { token, secret: 'kt_secret' } },
     )
-    expect(useGovernance.getState().change?.created?.secret).toBe('kt_secret')
-    useGovernance.getState().dismiss()
-    expect(useGovernance.getState().change).toBeNull()
+    expect(useChange.getState().change?.created?.secret).toBe('kt_secret')
+    useChange.getState().dismiss()
+    expect(useChange.getState().change).toBeNull()
   })
 
   it('ignores a reply for a change that was dismissed', () => {
     const s = signIn()
-    useGovernance.getState().propose('Add grant', GRANT)
-    useGovernance.getState().dismiss()
+    useChange.getState().propose('Add grant', GRANT)
+    useChange.getState().dismiss()
     answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview() })
-    expect(useGovernance.getState().change).toBeNull()
+    expect(useChange.getState().change).toBeNull()
+  })
+
+  it('tells every onChangeConfirmed listener the confirmed command, once', () => {
+    const s = signIn()
+    const heard: string[] = []
+    const off = onChangeConfirmed((cmd) => heard.push(cmd.type))
+    useChange.getState().propose('Add grant', GRANT)
+    answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview() })
+    void useChange.getState().confirm()
+    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
+    off()
+    expect(heard).toEqual(['PreviewGrantAdd'])
+  })
+
+  it('a refusal reaches onRefusal and the explainer, and stays in the dialog', () => {
+    const s = signIn()
+    const onRefusal = vi.fn()
+    useChange.getState().propose('Add grant', GRANT, undefined, { onRefusal, explain: () => 'Ask an admin.' })
+    answer(s, 'PreviewGrantAdd', { type: 'OpError', data: { code: 'checks_unsupported', message: 'No.' } })
+    expect(onRefusal).toHaveBeenCalledWith({ kind: 'error', code: 'checks_unsupported', message: 'No.' })
+    expect(useChange.getState().change).toMatchObject({ phase: 'refused', hint: 'Ask an admin.' })
+  })
+
+  it('offline: the change is refused at once, in plain words', () => {
+    useChange.getState().propose('Add grant', GRANT)
+    expect(useChange.getState().change?.refusal).toMatchObject({ code: 'offline' })
   })
 })
