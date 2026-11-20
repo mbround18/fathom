@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { onChangeConfirmed, useChange } from '@/app/change/store'
+import { useChange } from '@/app/change/store'
+import { SETTLE_MS } from '@/app/live'
 import { usePasskeys } from '@/features/passkeys/store'
 import { useGovernance } from '@/features/teams/store'
 import type { Cmd, PasskeyAssertion, Preview } from '@/protocol/wire'
@@ -80,7 +81,8 @@ describe('changes', () => {
     const before = frames(s).filter((f) => f.cmd?.type === 'ListTeams').length
     answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
     expect(useChange.getState().change?.phase).toBe('done')
-    expect(frames(s).filter((f) => f.cmd?.type === 'ListTeams').length).toBe(before + 1)
+    // The list reloads on the server's Changed push, not on the reply.
+    expect(frames(s).filter((f) => f.cmd?.type === 'ListTeams').length).toBe(before)
   })
 
   it('shows a Denied preview verbatim and confirms nothing', () => {
@@ -175,16 +177,21 @@ describe('changes', () => {
     expect(useChange.getState().change).toBeNull()
   })
 
-  it('tells every onChangeConfirmed listener the confirmed command, once', () => {
-    const s = signIn()
-    const heard: string[] = []
-    const off = onChangeConfirmed((cmd) => heard.push(cmd.type))
-    useChange.getState().propose('Add grant', GRANT)
-    answer(s, 'PreviewGrantAdd', { type: 'Preview', data: preview() })
-    void useChange.getState().confirm()
-    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
-    off()
-    expect(heard).toEqual(['PreviewGrantAdd'])
+  it('a pushed Changed reloads the lists that are loaded', () => {
+    vi.useFakeTimers()
+    try {
+      const s = signIn()
+      useGovernance.getState().load('teams')
+      answer(s, 'ListTeams', { type: 'Teams', data: { items: [] } })
+      const before = frames(s).filter((f) => f.cmd?.type === 'ListTeams').length
+      s.serverSend({ event: { type: 'Changed', data: { action: 'team_create', workspace: null } } })
+      s.serverSend({ event: { type: 'Changed', data: { action: 'team_member_add', workspace: null } } })
+      vi.advanceTimersByTime(SETTLE_MS)
+      // Two changes close together reload once.
+      expect(frames(s).filter((f) => f.cmd?.type === 'ListTeams').length).toBe(before + 1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a refusal reaches onRefusal and the explainer, and stays in the dialog', () => {

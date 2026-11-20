@@ -19,6 +19,7 @@
 import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, OFFLINE, refusalOf, type Refusal } from '@/app/load'
 import { needsStepUp } from '@/app/change/step-up'
 import { usePasskeys } from '@/features/passkeys/store'
@@ -121,12 +122,15 @@ onServerEvent(({ event }) => {
   useJoinRequests.setState({ items: upsertRequest(s.items, request, s.state), selected })
 })
 
-onReconnected(() => {
+function reloadJoin(): void {
   const { workspace, load } = useJoinRequests.getState()
   if (workspace) load(workspace)
   const pre = usePreapproved.getState()
   if (pre.workspace && pre.loaded) pre.load(pre.workspace)
-})
+}
+
+onReconnected(reloadJoin)
+onChange(reloadJoin)
 
 // --- Bulk accept (spec 070 US1) -----------------------------------------------------------------
 

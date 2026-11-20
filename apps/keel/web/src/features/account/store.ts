@@ -15,6 +15,7 @@ import { create } from 'zustand'
 
 import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import { useSession } from '@/app/session-store'
 import type { IdentityInfo, Provider } from '@/protocol/wire'
@@ -127,7 +128,10 @@ useSession.subscribe((now, before) => {
   if (before.status === 'ready' && now.status !== 'ready') useSignInMethods.getState().reset()
 })
 
-onReconnected(() => {
+function reloadSignInMethods(): void {
   const s = useSignInMethods.getState()
   if (s.status !== 'idle') s.load()
-})
+}
+
+onReconnected(reloadSignInMethods)
+onChange(reloadSignInMethods)

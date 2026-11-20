@@ -15,8 +15,9 @@
  */
 import { create } from 'zustand'
 
-import { onChangeConfirmed, useChange } from '@/app/change/store'
+import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { Cmd, HostDetail, HostInfo, RequestId, SshCaInfo } from '@/protocol/wire'
 
@@ -183,7 +184,7 @@ onReconnected(() => {
   if (workspace) load(workspace)
 })
 
-onChangeConfirmed(() => {
+onChange(() => {
   const { workspace, load } = useHosts.getState()
   if (workspace) load(workspace)
 })

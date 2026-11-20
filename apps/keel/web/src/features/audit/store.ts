@@ -4,10 +4,12 @@
  * `load(scope, kind)` lists the first page for a workspace (or, `null`, every workspace, for
  * owners and admins) and one kind or all; `more()` appends the next page, from the `next` the
  * last one answered. A reply for a scope or kind no longer shown is dropped, so switching quickly
- * never mixes two lists.
+ * never mixes two lists. After any change (`onChange`) the first page is asked again and its new
+ * entries go on top, so the log follows what happens without a reload or losing the pages read.
  */
 import { create } from 'zustand'
 
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { AuditEntryInfo, Event } from '@/protocol/wire'
 
@@ -29,6 +31,8 @@ export interface AuditState {
   failed: Refusal | null
   load: (scope: string | null, kind: string | null) => void
   more: () => void
+  /** Asks for the first page again and puts entries not yet shown on top. */
+  refresh: () => void
 }
 
 const pick = (e: Event): Page | undefined => (e.type === 'AuditEntries' ? e.data : undefined)
@@ -95,4 +99,27 @@ export const useAudit = create<AuditState>()((set, get) => ({
       },
     )
   },
+
+  refresh: () => {
+    const { scope, kind, loaded, failed } = get()
+    if (scope === undefined || !loaded || failed) return
+    const mine = generation
+    list(
+      scope,
+      kind,
+      null,
+      (page) => {
+        if (mine !== generation) return
+        const seen = new Set(get().items.map((e) => e.seq))
+        const fresh = page.items.filter((e) => !seen.has(e.seq))
+        if (fresh.length > 0) set((s) => ({ items: [...fresh, ...s.items] }))
+      },
+      // The list shown stays; the next change asks again.
+      () => undefined,
+    )
+  },
 }))
+
+onChange(() => {
+  useAudit.getState().refresh()
+})

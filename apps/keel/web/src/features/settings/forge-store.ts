@@ -2,11 +2,11 @@
  * The current workspace's forge connection (spec 066 T034, contracts/ui.md "Settings → Workspace").
  * `GetForgeConnection` answers `ForgeConnection` (the connection, or `null` for none); `ProbeForge`
  * answers `ForgeProbe`, shown under Test until the next load. Changes go through the shared
- * change dialog; the connection loads again once any change is confirmed.
+ * change dialog; the connection loads again after any change (`onChange`).
  */
 import { create } from 'zustand'
 
-import { onChangeConfirmed } from '@/app/change/store'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { ForgeConnectionInfo, ForgeProvider } from '@/protocol/wire'
 
@@ -87,7 +87,7 @@ export const useForge = create<ForgeState>()((set, get) => ({
   },
 }))
 
-onChangeConfirmed(() => {
+onChange(() => {
   const { workspace, load } = useForge.getState()
   if (workspace) load(workspace)
 })

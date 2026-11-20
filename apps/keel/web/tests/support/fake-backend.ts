@@ -240,6 +240,9 @@ export class FakeBackend {
     return this
   }
 
+  /** Whether a confirmed change pushes `Changed` to every open socket (on, as the server does). */
+  liveChanges = true
+
   /** Sends a live event (no `reply_to`) on every open socket. */
   push(event: Event): void {
     for (const s of this.open()) s.send(event)
@@ -372,7 +375,12 @@ export class FakeBackend {
       return
     }
     const scripted = this.handlers.get(cmd.type)?.(cmd, { backend: this, socket, id })
-    for (const e of scripted ?? this.respond(this.me, cmd)) socket.send(e, id)
+    const events = scripted ?? this.respond(this.me, cmd)
+    for (const e of events) socket.send(e, id)
+    // As the server does after any confirmed change: every open tab, this one included, hears it.
+    if (this.liveChanges && events.some((e) => e.type === 'Confirmed')) {
+      this.push({ type: 'Changed', data: { action: cmd.type, workspace: null } })
+    }
   }
 
   private respond(me: Me, cmd: Cmd): Event[] {

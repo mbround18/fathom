@@ -2,7 +2,7 @@
  * The current workspace's catalog and declared jobs (spec 066 T051). `GetCatalog` answers
  * `Catalog`, or refuses `no_primary_repository` / `no_catalog`, which the page shows as its empty
  * states; `ListJobs` on the primary binding answers `Jobs`. Both load again when the primary
- * binding syncs, so a push shows up without a reload. Hosts and Add host read the same catalog.
+ * binding syncs or after any change (`onChange`), so a push or an edit shows up without a reload. Hosts and Add host read the same catalog.
  * `GetBinding` on the primary gives the page header its URL and branch.
  *
  * `sync()` is the page's Sync now before the first catalog: `SyncBinding` on the primary, which
@@ -13,6 +13,7 @@
 import { create } from 'zustand'
 
 import { onServerEvent } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { BindingInfo, CatalogView, JobInfo, WorkspaceInfo } from '@/protocol/wire'
 
@@ -109,4 +110,9 @@ onServerEvent(({ event }) => {
   if (event.type !== 'BindingSynced') return
   const s = useCatalog.getState()
   if (s.workspace !== null && s.binding === event.data.binding) s.load({ id: s.workspace, primary_binding: s.binding })
+})
+
+onChange(() => {
+  const s = useCatalog.getState()
+  if (s.workspace !== null) s.load({ id: s.workspace, primary_binding: s.binding })
 })

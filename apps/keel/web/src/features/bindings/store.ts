@@ -13,7 +13,8 @@
  */
 import { create } from 'zustand'
 
-import { onChangeConfirmed, useChange, type ProposeOptions } from '@/app/change/store'
+import { useChange, type ProposeOptions } from '@/app/change/store'
+import { onChange } from '@/app/live'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
 import type {
@@ -214,4 +215,4 @@ function reload(): void {
 }
 
 onReconnected(reload)
-onChangeConfirmed(reload)
+onChange(reload)

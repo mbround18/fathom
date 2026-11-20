@@ -19,6 +19,7 @@ import { create } from 'zustand'
 
 import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList } from '@/app/load'
 import type { Cmd, Event, RelayInfo, RelayLinkKey, ZoneInfo } from '@/protocol/wire'
 
@@ -290,8 +291,11 @@ onServerEvent(({ reply_to, event }) => {
   }
 })
 
-onReconnected(() => {
+function reloadRelays(): void {
   const { workspace, load, loadKeys } = useRelays.getState()
   if (workspace) load(workspace)
   if (keysAsked) loadKeys()
-})
+}
+
+onReconnected(reloadRelays)
+onChange(reloadRelays)

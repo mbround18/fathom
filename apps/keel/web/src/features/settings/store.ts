@@ -17,6 +17,7 @@ import { create } from 'zustand'
 
 import { useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import { useGovernance } from '@/features/teams/store'
 import type {
@@ -79,13 +80,16 @@ onServerEvent(({ event }) => {
   }
 })
 
-onReconnected(() => {
+function reloadSettings(): void {
   const s = useSettings.getState()
   if (asked.has('settings')) s.loadSettings()
   if (asked.has('enrollments')) s.loadEnrollments()
   if (asked.has('apiTokens')) s.loadApiTokens()
   if (asked.has('system')) s.loadSystem()
-})
+}
+
+onReconnected(reloadSettings)
+onChange(reloadSettings)
 
 /** Sends a read through `loadList`; its answer (or refusal) lands in `key`. */
 function read<K extends Key>(key: K, cmd: Cmd, pick: (event: Event) => SettingsState[K]['value'] | undefined): void {

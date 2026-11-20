@@ -15,8 +15,9 @@
  */
 import { create } from 'zustand'
 
-import { onChangeConfirmed, useChange, type ProposeOptions } from '@/app/change/store'
+import { useChange, type ProposeOptions } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { Cmd, RequestId, RunHostInfo, RunInfo, RunPhase } from '@/protocol/wire'
 
@@ -249,7 +250,7 @@ onReconnected(() => {
   }
 })
 
-onChangeConfirmed(() => {
+onChange(() => {
   const { workspace, state, open, load } = useRuns.getState()
   if (workspace) load(workspace, state)
   if (open) send({ type: 'GetRun', data: { run: open } })

@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useChange } from '@/app/change/store'
+import { SETTLE_MS } from '@/app/live'
 import { HOST_NAME, useEnroll } from '@/features/hosts/enroll-store'
 import { parseProfiles, useHosts } from '@/features/hosts/store'
 import type { HostInfo, Preview } from '@/protocol/wire'
@@ -177,7 +178,8 @@ describe('hosts', () => {
     useChange.getState().dismiss()
   })
 
-  it('a confirmed revoke reloads the host list', () => {
+  it('a Changed push after a confirmed revoke reloads the host list', () => {
+    vi.useFakeTimers()
     const s = signIn()
     useHosts.getState().load('w-1')
     const lists = () => frames(s).filter((f) => f.cmd?.type === 'ListHosts').length
@@ -187,6 +189,9 @@ describe('hosts', () => {
     const before = lists()
     answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
     expect(useChange.getState().change?.phase).toBe('done')
+    s.serverSend({ event: { type: 'Changed', data: { action: 'host_revoke', workspace: 'w-1' } } })
+    vi.advanceTimersByTime(SETTLE_MS)
+    vi.useRealTimers()
     expect(lists()).toBe(before + 1)
     useChange.getState().dismiss()
   })

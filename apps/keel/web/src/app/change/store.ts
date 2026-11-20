@@ -8,9 +8,10 @@
  * - `confirm()` sends `Confirm`. A preview that needs step-up asks the passkey store for a fresh
  *   assertion first, unless this session verified recently or has no passkey (the server then
  *   answers `PasskeyEnrolmentRequired`, which opens enrolment).
- * - `Confirmed` tells every `onChangeConfirmed` listener, so each store reloads what it has
- *   loaded; nothing else decides what a change can have affected. `ApiTokenCreated` carries a
- *   token's secret, kept in memory only until the dialog closes.
+ * - After `Confirmed` the server pushes `Changed` to every session that may see it, this one
+ *   included, and each store reloads what it has loaded (`@/app/live`); nothing here decides
+ *   what a change can have affected. `ApiTokenCreated` carries a token's secret, kept in
+ *   memory only until the dialog closes.
  *
  * Replies are matched on `reply_to`; a reply for a change that was dismissed is ignored. The
  * state machine itself is `machine.ts`.
@@ -47,21 +48,6 @@ export interface ChangeState {
   propose: (title: string, cmd: Cmd, onResult?: (event: Event) => void, options?: ProposeOptions) => void
   confirm: () => Promise<void>
   dismiss: () => void
-}
-
-
-type Listener = (cmd: Cmd) => void
-const confirmedListeners = new Set<Listener>()
-
-/**
- * Runs `listener` with the change's `Preview*` command whenever a change is confirmed. Each store
- * that holds server lists registers once and reloads what it has loaded. Returns the unsubscribe.
- */
-export function onChangeConfirmed(listener: Listener): () => void {
-  confirmedListeners.add(listener)
-  return () => {
-    confirmedListeners.delete(listener)
-  }
 }
 
 /** Handlers for replies, by request id. */
@@ -158,7 +144,6 @@ export const useChange = create<ChangeState>()((set, get) => {
         proposed?.onResult?.(event)
         if (event.type === 'Confirmed') {
           apply(gen, { type: 'confirmed' })
-          if (proposed) for (const listener of confirmedListeners) listener(proposed.cmd)
         } else if (event.type === 'ApiTokenCreated') {
           apply(gen, { type: 'created', created: { token: event.data.token, secret: event.data.secret } })
         } else {

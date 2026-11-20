@@ -10,6 +10,7 @@
 import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { useSession } from '@/app/session-store'
 import { approvesSomewhere } from '@/features/hosts/workspaces'
 import type { RequestId, RunPhase } from '@/protocol/wire'
@@ -70,9 +71,12 @@ onServerEvent(({ reply_to, event }) => {
   }
 })
 
-onReconnected(() => {
+function refreshApprovals(): void {
   useApprovals.getState().refresh()
-})
+}
+
+onReconnected(refreshApprovals)
+onChange(refreshApprovals)
 
 onAnswered(() => {
   useApprovals.getState().refresh()

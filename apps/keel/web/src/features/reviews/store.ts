@@ -20,6 +20,7 @@
 import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import { needsStepUp } from '@/app/change/step-up'
 import { signChallenge, usePasskeys } from '@/features/passkeys/store'
@@ -335,4 +336,12 @@ onReconnected(() => {
   const { workspace, load, selected, select } = useReviews.getState()
   if (workspace) load(workspace)
   if (selected) select(selected)
+})
+
+// A change elsewhere (an approval, a new signer) refreshes the list and the open review in place,
+// keeping the file being read.
+onChange(() => {
+  const { workspace, load, selected } = useReviews.getState()
+  if (workspace) load(workspace)
+  if (selected) send({ type: 'GetReview', data: { group: selected } })
 })

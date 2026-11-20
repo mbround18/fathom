@@ -8,8 +8,8 @@
  */
 import { create } from 'zustand'
 
-import { onChangeConfirmed } from '@/app/change/store'
 import { onReconnected } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { loadList, type Refusal } from '@/app/load'
 import type { ApiTokenInfo, Cmd, Event, TeamInfo, UserInfo, WorkspaceInfo } from '@/protocol/wire'
 
@@ -38,9 +38,9 @@ onReconnected(() => {
   for (const kind of loadedKinds(s)) s.load(kind)
 })
 
-// Any confirmed change can rename, add or remove what these lists show (a workspace's first
+// Any change, here or elsewhere, can rename, add or remove what these lists show (a workspace's first
 // binding becomes its primary repository, a grant changes a team), so reload what is loaded.
-onChangeConfirmed(() => {
+onChange(() => {
   const s = useGovernance.getState()
   for (const kind of loadedKinds(s)) s.load(kind)
 })

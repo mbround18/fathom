@@ -19,6 +19,7 @@
 import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
+import { onChange } from '@/app/live'
 import { useSession } from '@/app/session-store'
 import type { Cmd, Event, PasskeyInfo, RequestId, Verification } from '@/protocol/wire'
 
@@ -156,7 +157,10 @@ useSession.subscribe((now, before) => {
   }
 })
 
-onReconnected(() => {
+function reloadPasskeys(): void {
   const list = usePasskeyList.getState()
   if (list.status !== 'idle') void list.load()
-})
+}
+
+onReconnected(reloadPasskeys)
+onChange(reloadPasskeys)
