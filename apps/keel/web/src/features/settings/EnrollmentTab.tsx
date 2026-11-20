@@ -1,5 +1,5 @@
 /**
- * Settings → Enrollment (spec 060 US2): the snippet template and the instructions every enrolment
+ * Hosts → Enrollment, template part (moved from Settings → Enrollment; spec 060 US2): the snippet template and the instructions every enrolment
  * shows.
  *
  * The template is checked as it is typed, with the server's codes and order (`template.ts`, the
@@ -233,7 +233,7 @@ function Editor({ settings }: { settings: SettingsInfo }) {
   )
 }
 
-export function EnrollmentTab() {
+export function EnrollmentTemplate() {
   const { value, refusal } = useSettings((s) => s.settings)
   const conflict = useSettings((s) => s.settingsConflict)
   const load = useSettings((s) => s.loadSettings)

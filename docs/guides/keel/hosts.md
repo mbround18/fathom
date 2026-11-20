@@ -76,7 +76,7 @@ machines you build in bulk.
 
 A workspace has at most one join token, and none until a Workspace admin issues one:
 
-1. Open **Settings → Hosts** and choose **Issue join token**. Pick how long it lasts, and
+1. Open **Hosts → Enrollment** and choose **Issue join token**. Pick how long it lasts, and
    optionally an inventory name and profiles to suggest.
 2. Confirm with your passkey. Keel shows the token once, with what it tells a host (the server,
    the host CA it pins, when it expires). Copy it into the variable your base profile reads.

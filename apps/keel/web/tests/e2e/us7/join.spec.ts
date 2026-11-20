@@ -5,7 +5,7 @@
  *   compare it; accept is prefilled and refuses profiles the host does not allow; confirmed, the
  *   request leaves the pending list. A request pushed while the tab is open appears without a
  *   reload, and is rejected with a note.
- * - Settings → Hosts: a join token is issued and shown once, masked, with the claims a host will
+ * - Hosts → Enrollment: a join token is issued and shown once, masked, with the claims a host will
  *   read; Done drops it for good; Disable leaves the workspace without one.
  */
 import { expect, fixtures, test, type FakeBackend } from '../../support/fake-backend'
@@ -238,7 +238,7 @@ test('a join token is issued and shown once, then disabled', async ({ page, cont
     return undefined
   })
 
-  await page.goto('/settings/hosts')
+  await page.goto('/hosts?tab=enrollment')
   const pane = page.locator('[data-pane="join-token"]')
   await expect(pane.locator('[data-join-token-state="none"]')).toBeVisible()
 

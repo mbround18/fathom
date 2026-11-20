@@ -1,5 +1,5 @@
 /**
- * Spec 067 US3 (T036): Settings → Relays. Register with the fingerprint in the preview, revoke
+ * Spec 067 US3 (T036): Hosts → Relays. Register with the fingerprint in the preview, revoke
  * naming the hosts it cuts off, a quarantined relay's reason and Release, zones, and Keel's
  * relay-link key: copy, rotate, activate. Against the fake backend (tests/support/fake-relays.ts).
  */
@@ -11,7 +11,7 @@ import { scene } from './scene'
 
 test('a relay is registered, with the fingerprint Keel will pin in the preview', async ({ page, backend }) => {
   scene(backend)
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   const relays = page.getByRole('table', { name: 'Relays' })
   await expect(relays.getByRole('row', { name: /gw-lab/ })).toContainText('connected')
 
@@ -40,7 +40,7 @@ test('a relay is registered, with the fingerprint Keel will pin in the preview',
 
 test('revoke is one click to a preview naming the hosts it cuts off', async ({ page, backend }) => {
   scene(backend)
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   await page.getByRole('button', { name: 'Revoke relay gw-lab' }).click()
   const dialog = page.getByRole('dialog', { name: 'Revoke relay gw-lab' })
   await expect(dialog).toContainText('their runs in progress are lost: lab-1, lab-2')
@@ -56,7 +56,7 @@ test('revoke is one click to a preview naming the hosts it cuts off', async ({ p
 test('a quarantined relay shows why, and is released through a preview', async ({ page, backend }) => {
   const { relays } = scene(backend)
   relays.relay('gw-bad', 'dmz', { state: 'quarantined', last_error: 'opened a stream Keel did not ask for', streams: 0, rtt_ms: null })
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   const row = page.getByRole('table', { name: 'Relays' }).getByRole('row', { name: /gw-bad/ })
   await expect(row).toContainText('quarantined')
   await expect(row).toContainText('opened a stream Keel did not ask for')
@@ -70,7 +70,7 @@ test('a quarantined relay shows why, and is released through a preview', async (
 
 test('zones: create one, and a zone in use lists its blockers', async ({ page, backend }) => {
   scene(backend)
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   const zones = page.getByRole('table', { name: 'Zones' })
   await expect(zones.getByRole('row', { name: /lab/ })).toContainText('2')
 
@@ -94,7 +94,7 @@ test('zones: create one, and a zone in use lists its blockers', async ({ page, b
 test("Keel's relay-link key is copied, rotated and activated by an instance admin", async ({ page, context, backend }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   scene(backend)
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   const section = page.getByRole('region', { name: 'Relay-link key' })
   await expect(section).toContainText('Add this to keel_relay_hub_keys')
   await section.getByRole('button', { name: 'Copy relay-link key' }).click()
@@ -114,7 +114,7 @@ test("Keel's relay-link key is copied, rotated and activated by an instance admi
 
 test('a workspace admin manages relays but does not see the link key', async ({ page, backend }) => {
   scene(backend, { role: 'ws_admin' })
-  await page.goto('/settings/relays')
+  await page.goto('/hosts?tab=relays')
   await expect(page.getByRole('table', { name: 'Relays' }).getByRole('row', { name: /gw-lab/ })).toBeVisible()
   await expect(page.locator('[data-link-key="hidden"]')).toContainText('Registering a relay shows the line in its preview.')
   await expect(page.getByRole('button', { name: 'Register relay' })).toBeEnabled()

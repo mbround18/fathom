@@ -1,5 +1,5 @@
 /**
- * Settings → Hosts (spec 055 T148, contracts/join.md "Issuing"): the current workspace's join
+ * Hosts → Enrollment, join token part (moved from Settings → Hosts; spec 055 T148, contracts/join.md "Issuing"): the current workspace's join
  * token. Loaded when the tab is first opened.
  *
  * A workspace has at most one join token. Issue, rotate and disable go through the confirm dialog
@@ -94,8 +94,8 @@ function Secret({ token, onDone }: { token: string; onDone: () => void }) {
         </DetailList>
       )}
       <p className="max-w-prose text-xs text-muted-foreground">
-        Put it where your base profile reads it, as a secret. A host that runs the profile asks to join and waits in
-        Hosts → Join requests.
+        Put it where your base profile reads it, as a secret. A host that runs the profile asks to join and waits under
+        Join requests.
       </p>
       <div>
         <Button size="sm" onClick={onDone}>
@@ -203,7 +203,7 @@ function Active({ info, onSecret, onChanged }: { info: JoinTokenInfo; onSecret: 
         </DetailRow>
         <DetailRow term="Issued" data="join-token-created">
           {info.created_at ? <Time at={info.created_at} /> : '—'}
-          {info.created_by && <span className="text-muted-foreground"> by {info.created_by}</span>}
+          {info.created_by && <span className="ms-1 text-muted-foreground">by {info.created_by}</span>}
         </DetailRow>
         <DetailRow term="Token id" data="join-token-jti">
           <span className="font-mono break-all text-muted-foreground">{info.jti ?? '—'}</span>
@@ -376,7 +376,7 @@ export default function HostsTab() {
         </h2>
         <SectionIntro guide={{ guide: 'hosts', anchor: 'join-with-a-join-token' }}>
           One token for every host this workspace builds in bulk. A host that has it asks to join, and waits until an
-          operator accepts it in Hosts → Join requests.
+          operator accepts it under Join requests.
         </SectionIntro>
         {workspace ? (
           <JoinTokenPane key={`${workspace.id}:${round}`} id={workspace.id} />

@@ -1,6 +1,6 @@
 /**
  * Zones, relays and Keel's relay-link key (spec 067 US3, T035; contracts/ui.md "Settings →
- * Relays"). Settings → Relays manages them; the Hosts page reads the same zones and relays to
+ * Relays"). Hosts → Relays manages them; the Hosts page reads the same zones and relays to
  * group hosts and name the relay each one comes through.
  *
  * Reads: `ListZones` and `ListRelays` (View on the workspace) and `GetRelayLinkKeys` (instance

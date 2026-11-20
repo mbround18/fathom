@@ -11,7 +11,7 @@
  * Spec 070: someone who may accept can select pending requests and accept them in one batch
  * (`BulkAcceptDialog`, loaded on demand); the accept form says where its prefill came from; a
  * request that came from a pre-approved token but was not let in says why and links to the token;
- * and the workspace's pre-approved tokens are listed below (`PreapprovedTokens`, loaded on demand).
+ * Pre-approved tokens live on the Enrollment tab; a request that missed one links there.
  */
 import { CheckIcon, ChecksIcon, ProhibitIcon, SealWarningIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { Button, Checkbox } from '@companion/ui'
@@ -26,6 +26,7 @@ import {
   FIELD_AREA,
   LoadFailed,
   LoadState,
+  navigate,
   SectionIntro,
   Select,
   STATUS,
@@ -42,10 +43,9 @@ import { HOST_NAME, MAX_PROFILES } from './enroll-store'
 import { acceptPrefill, MAX_BATCH, missText, ORIGIN_TEXT, outsideAllowed, reasonText } from './join'
 import { useBulkAccept, useJoinRequests, usePreapproved } from './join-store'
 import { parseProfiles } from './store'
-import { canAdminister, canOperate } from './workspaces'
+import { canOperate } from './workspaces'
 
 const BulkAcceptDialog = lazy(() => import('./BulkAcceptDialog'))
-const PreapprovedTokens = lazy(() => import('./PreapprovedTokens'))
 
 const STATES: readonly JoinRequestState[] = ['pending', 'accepted', 'rejected', 'expired']
 
@@ -275,8 +275,11 @@ function MissBadge({ req }: { req: JoinRequestInfo }) {
       href={`#preapproved-${req.jti}`}
       data-preapproval-miss={req.preapproval_miss}
       className="inline-flex min-w-0 items-start gap-1 border border-status-warn/50 px-1.5 text-xs font-medium break-words text-status-warn underline-offset-2 hover:underline focus-visible:ring-1 focus-visible:ring-accent-neon focus-visible:outline-none"
-      onClick={() => {
+      onClick={(e) => {
+        // The token lives on the Enrollment tab, which scrolls to it once its list loads.
+        e.preventDefault()
         setFocus(req.jti)
+        navigate('/hosts?tab=enrollment', { replace: true })
       }}
     >
       <SealWarningIcon aria-hidden className="mt-0.5 shrink-0" />
@@ -424,7 +427,6 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
   const load = useJoinRequests((s) => s.load)
   const me = useSession((s) => s.me)
   const canAct = canOperate(me, workspace)
-  const canAdmin = canAdminister(me, workspace)
   const bulkOpen = useBulkAccept((s) => s.bulk !== null)
 
   useEffect(() => {
@@ -435,7 +437,7 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
     <section aria-label="Join requests" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <SectionIntro guide={{ guide: 'hosts', anchor: 'join-requests' }}>
-          Hosts that asked to join with this workspace&apos;s join token. The token lives in Settings → Hosts.
+          Hosts that asked to join with this workspace&apos;s join token. The token, and pre-approved tokens, are under Enrollment.
         </SectionIntro>
         <StateFilter />
       </div>
@@ -462,11 +464,6 @@ export default function JoinRequestsTab({ workspace }: { workspace: string }) {
             <Request key={r.id} req={r} canAct={canAct} />
           ))}
         </ul>
-      )}
-      {canAct && (
-        <Suspense fallback={<LoadState loading label="Loading pre-approved tokens…" />}>
-          <PreapprovedTokens workspace={workspace} canAdmin={canAdmin} />
-        </Suspense>
       )}
       {bulkOpen && (
         <Suspense fallback={null}>

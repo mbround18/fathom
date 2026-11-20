@@ -14,7 +14,7 @@
  * Converge button and its last converge (features/converge/HostConverge.tsx).
  * Spec 067 US5 (T043): the host's panel asks it typed questions (./QueriesPanel.tsx).
  */
-import { DesktopTowerIcon, DoorOpenIcon, KeyIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { CertificateIcon, DesktopTowerIcon, DoorOpenIcon, KeyIcon, ShareNetworkIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { Button, Checkbox } from '@companion/ui'
 import {
   ConfirmDialog as Confirm,
@@ -69,16 +69,23 @@ import { canAdminister, canOperate, useWorkspaces } from './workspaces'
 import { HostZone, PathCell, ZoneHeader } from './ZoneParts'
 
 const JoinRequestsTab = lazy(() => import('./JoinRequestsTab'))
+const EnrollmentTab = lazy(() => import('./EnrollmentTab'))
+const RelaysTab = lazy(() => import('@/features/settings/RelaysTab'))
 
-/** The Hosts page's tabs: the list, and hosts asking to join (`?tab=join`). */
-type HostsTab = 'hosts' | 'join'
+/**
+ * The Hosts page's tabs: the list, hosts asking to join (`?tab=join`), how hosts get in
+ * (`?tab=enrollment`: join token, pre-approved tokens, the enrolment snippet) and zones and relays
+ * (`?tab=relays`). Enrollment is for anyone who may operate the workspace, Relays for its admins;
+ * a tab this person can't see falls back to the list.
+ */
+type HostsTab = 'hosts' | 'join' | 'enrollment' | 'relays'
 
-function hostsTab(asked: string | null): HostsTab {
-  return asked === 'join' ? 'join' : 'hosts'
+function hostsTab(asked: string | null, visible: readonly HostsTab[]): HostsTab {
+  return visible.find((t) => t === asked) ?? 'hosts'
 }
 
 function navigateTab(tab: HostsTab): void {
-  navigate(tab === 'join' ? '/hosts?tab=join' : '/hosts', { replace: true })
+  navigate(tab === 'hosts' ? '/hosts' : `/hosts?tab=${tab}`, { replace: true })
 }
 
 function tone(state: HostStatus): string {
@@ -441,7 +448,16 @@ export default function HostsPage() {
   const loadRelays = useRelays((s) => s.load)
   const mintedCount = useEnroll((s) => s.mintedCount)
   const current = useCurrentWorkspace()
-  const tab = hostsTab(useSearchParam('tab'))
+  const visibleTabs: HostsTab[] =
+    workspace === null
+      ? ['hosts']
+      : [
+          'hosts',
+          'join',
+          ...(canOperate(me, workspace) ? (['enrollment'] as const) : []),
+          ...(canAdminister(me, workspace) ? (['relays'] as const) : []),
+        ]
+  const tab = hostsTab(useSearchParam('tab'), visibleTabs)
   const loadCatalog = useCatalog((s) => s.load)
   const catalogId = current?.id ?? null
   const primary = current?.primary_binding ?? null
@@ -654,20 +670,24 @@ export default function HostsPage() {
           items={[
             { value: 'hosts', label: 'Hosts', icon: <DesktopTowerIcon aria-hidden /> },
             { value: 'join', label: 'Join requests', icon: <DoorOpenIcon aria-hidden /> },
-          ]}
+            { value: 'enrollment', label: 'Enrollment', icon: <CertificateIcon aria-hidden /> },
+            { value: 'relays', label: 'Relays', icon: <ShareNetworkIcon aria-hidden /> },
+          ].filter((t) => visibleTabs.includes(t.value as HostsTab))}
           value={tab}
           onChange={navigateTab}
         >
-          {tab === 'join' ? (
-            <Suspense fallback={<LoadState loading label="Loading…" />}>
-              <JoinRequestsTab workspace={workspace} />
-            </Suspense>
-          ) : (
+          {tab === 'hosts' ? (
             list(workspace)
+          ) : (
+            <Suspense fallback={<LoadState loading label="Loading…" />}>
+              {tab === 'join' && <JoinRequestsTab workspace={workspace} />}
+              {tab === 'enrollment' && <EnrollmentTab workspace={workspace} />}
+              {tab === 'relays' && <RelaysTab />}
+            </Suspense>
           )}
         </Tabs>
       )}
-      {workspace && <SshCaLine />}
+      {workspace && tab === 'hosts' && <SshCaLine />}
       <ConfirmDialog />
       <EnrollDialog suggestions={suggestions} />
       <AddHostDialog />

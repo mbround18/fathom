@@ -1,5 +1,5 @@
 /**
- * Shared scene for spec 067's Hosts and Settings → Relays specs (T036): workspace `ops` (spec 066's
+ * Shared scene for spec 067's Hosts and Hosts → Relays specs (T036): workspace `ops` (spec 066's
  * set-up, catalog synced) with
  *
  * - `gate-1`, direct, which runs relay `gw-lab`;

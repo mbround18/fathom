@@ -45,7 +45,7 @@ So when a host goes quiet, the Path tells you whether the host or its relay is d
 
 Creating, renaming and removing zones needs the Workspace admin role.
 
-1. Open **Settings → Relays** in the workspace.
+1. Open **Hosts → Relays** in the workspace.
 2. Under **Zones**, choose **Create zone**.
 3. Enter a **Name** (lowercase letters, digits and dashes, not `direct`) and, if you like, a
    **Description**.
@@ -77,7 +77,7 @@ The role's main variables:
 
 | Variable | What it sets |
 |---|---|
-| `keel_relay_hub_keys` | Keel's relay-link key lines, from **Settings → Relays**. Required |
+| `keel_relay_hub_keys` | Keel's relay-link key lines, from **Hosts → Relays**. Required |
 | `keel_relay_link_listen` | The address Keel dials, `0.0.0.0:7832` by default |
 | `keel_relay_runner_listen` | The address the zone's runners dial, `0.0.0.0:7831` by default |
 | `keel_relay_max_streams` | The most runner connections the relay carries at once, 256 by default |
@@ -89,7 +89,7 @@ zone's hosts. The role doesn't change your firewall.
 
 ### Paste the keys
 
-1. Open **Settings → Relays**. Under **Relay-link key**, copy Keel's key line. Only an instance
+1. Open **Hosts → Relays**. Under **Relay-link key**, copy Keel's key line. Only an instance
    admin sees it here; a workspace admin sees the same line in the Register preview.
 2. Add it to `keel_relay_hub_keys` and run the `keel-relay` profile again, so the relay accepts
    Keel.
@@ -171,7 +171,7 @@ retrying with backoff, and the audit log records the mismatch (at most once a mi
 with a count). If you change a relay's host key, Keel has to connect with the new key before a
 mismatch quarantines it again.
 
-A quarantined relay shows its reason in **Settings → Relays**. Find out what happened on the
+A quarantined relay shows its reason in **Hosts → Relays**. Find out what happened on the
 relay's host first. Then choose **Release**: the preview shows the reason, when it happened, and
 the refusals since. Confirm with your passkey, and Keel dials the relay again.
 

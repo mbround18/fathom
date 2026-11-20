@@ -1,6 +1,6 @@
 /**
  * Join tokens and join requests (spec 055 T148, contracts/join.md): the pure parts the Hosts page's
- * Join requests tab and Settings → Hosts share.
+ * Join requests and Enrollment tabs share.
  *
  * A join token is a compact JWS. Keel never shows it again after issue or rotate, so the claims are
  * decoded in the page from the one copy it holds, to show what a host will be told. Decoding does

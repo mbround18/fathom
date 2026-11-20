@@ -21,7 +21,7 @@ const WARNING =
 test('an admin creates a token under the warning, and sees it once', async ({ page, backend }) => {
   const { join } = workspace(backend)
   join.suggestions = { 'web-5': ['base', 'web'] }
-  await page.goto('/hosts?tab=join')
+  await page.goto('/hosts?tab=enrollment')
   await page.getByRole('button', { name: 'Create pre-approved token' }).click()
 
   const create = page.getByRole('dialog', { name: 'Create a pre-approved token' })
@@ -66,7 +66,7 @@ test('a claimed name shows its key and links to the host, which says it was pre-
   const { hosts, join } = workspace(backend)
   join.seedToken()
   hosts.hosts = [hostInfo({ id: 'host-pre-1', inventory_name: 'web-1', preapproved_by: 'Ana' })]
-  await page.goto('/hosts?tab=join')
+  await page.goto('/hosts?tab=enrollment')
 
   const token = page.locator('[data-preapproved-token="pre-1"]')
   await expect(token).toContainText('1 of 2 names claimed')
@@ -79,7 +79,7 @@ test('a claimed name shows its key and links to the host, which says it was pre-
   await expect(claimed).toContainText('db')
 
   await claimed.getByRole('button', { name: 'Show host web-1' }).click()
-  await expect(page).not.toHaveURL(/tab=join/)
+  await expect(page).not.toHaveURL(/tab=enrollment/)
   const panel = page.getByRole('region', { name: 'Host web-1' })
   await expect(panel.locator('[data-preapproved-by]')).toHaveText('pre-approved by Ana')
   await expect(page.getByRole('table').locator('[data-preapproved-by="Ana"]')).toBeVisible()
@@ -89,7 +89,7 @@ test('retiring asks for a passkey when the check has lapsed', async ({ page, bac
   await virtualAuthenticator(page)
   const { join } = workspace(backend)
   join.seedToken()
-  await page.goto('/hosts?tab=join')
+  await page.goto('/hosts?tab=enrollment')
   await registerPasskey(page)
   const verification = fixtures.verification({ enrolled: true, verified: false })
   backend.me = { ...(backend.me ?? fixtures.me()), verification }
@@ -119,6 +119,7 @@ test('a request that missed its pre-approval says why and opens the token', asyn
   const badge = page.locator('[data-join-request="jr-9"] [data-preapproval-miss]')
   await expect(badge).toHaveText('Pre-approved token: Name already claimed by another key')
   await badge.click()
+  await expect(page).toHaveURL(/tab=enrollment/)
   const token = page.locator('[data-preapproved-token="pre-1"]')
   await expect(token).toHaveAttribute('data-focused', 'true')
   await expect(token).toBeFocused()
@@ -127,7 +128,7 @@ test('a request that missed its pre-approval says why and opens the token', asyn
 test('an operator sees the tokens but cannot create or retire one', async ({ page, backend }) => {
   const { join } = workspace(backend, 'operator')
   join.seedToken()
-  await page.goto('/hosts?tab=join')
+  await page.goto('/hosts?tab=enrollment')
   await expect(page.locator('[data-preapproved-token="pre-1"]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create pre-approved token' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Retire pre-1' })).toHaveCount(0)

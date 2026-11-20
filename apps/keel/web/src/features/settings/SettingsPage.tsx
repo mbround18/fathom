@@ -7,52 +7,39 @@
  * Changes go through the governance confirm dialog; a Roll from Tokens opens the Enroll dialog's
  * result step, so both are mounted here.
  */
-import { CertificateIcon, GearSixIcon, HardDrivesIcon, IdentificationCardIcon, KeyIcon, ShareNetworkIcon, ShieldStarIcon, StackIcon } from '@phosphor-icons/react'
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { EmptyState, LoadState, navigate, Page, PageHeader, Tabs, type Params } from '@companion/ui/kit'
+import { GearSixIcon, IdentificationCardIcon, KeyIcon, ShieldStarIcon, StackIcon } from '@phosphor-icons/react'
+import { useEffect, type ReactNode } from 'react'
+import { EmptyState, navigate, Page, PageHeader, Tabs, type Params } from '@companion/ui/kit'
 
 import { useSession } from '@/app/session-store'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { EnrollDialog } from '@/features/hosts/EnrollDialog'
 
-import { EnrollmentTab } from './EnrollmentTab'
 import { IdentityTab } from './IdentityTab'
 import { SystemTab } from './SystemTab'
 import { resolveTab, settingsPath, TAB_LABEL, visibleTabs, type SettingsTab } from './tabs'
 import { TokensTab } from './TokensTab'
 import { WorkspaceTab } from './WorkspaceTab'
 
-const HostsTab = lazy(() => import('./HostsTab'))
-const RelaysTab = lazy(() => import('./RelaysTab'))
 
 const ICON: Record<SettingsTab, ReactNode> = {
   workspace: <StackIcon aria-hidden />,
-  hosts: <HardDrivesIcon aria-hidden />,
-  relays: <ShareNetworkIcon aria-hidden />,
-  enrollment: <CertificateIcon aria-hidden />,
   tokens: <KeyIcon aria-hidden />,
   identity: <IdentificationCardIcon aria-hidden />,
   system: <ShieldStarIcon aria-hidden />,
+}
+
+/** Tabs that moved to the Hosts page, so old links and bookmarks still land. */
+const MOVED: Record<string, string> = {
+  hosts: '/hosts?tab=enrollment',
+  enrollment: '/hosts?tab=enrollment',
+  relays: '/hosts?tab=relays',
 }
 
 function Panel({ tab }: { tab: SettingsTab }) {
   switch (tab) {
     case 'workspace':
       return <WorkspaceTab />
-    case 'hosts':
-      return (
-        <Suspense fallback={<LoadState loading label="Loading…" />}>
-          <HostsTab />
-        </Suspense>
-      )
-    case 'relays':
-      return (
-        <Suspense fallback={<LoadState loading label="Loading…" />}>
-          <RelaysTab />
-        </Suspense>
-      )
-    case 'enrollment':
-      return <EnrollmentTab />
     case 'tokens':
       return <TokensTab />
     case 'identity':
@@ -70,17 +57,20 @@ export default function SettingsPage({ params }: { params: Params }) {
   const tab = resolveTab(asked, role, me, workspace)
   const tabs = visibleTabs(role, me, workspace)
 
-  // An unknown, forbidden or missing tab is replaced, so the address says what is shown.
+  // A tab that moved to the Hosts page goes there; an unknown, forbidden or missing tab is
+  // replaced, so the address says what is shown.
+  const moved = asked === undefined ? undefined : MOVED[asked]
   useEffect(() => {
-    if (tabs.length > 0 && asked !== tab) navigate(settingsPath(tab), { replace: true })
-  }, [asked, tab, tabs.length])
+    if (moved) navigate(moved, { replace: true })
+    else if (tabs.length > 0 && asked !== tab) navigate(settingsPath(tab), { replace: true })
+  }, [asked, moved, tab, tabs.length])
 
   return (
     <Page name="settings" labelledBy="settings-title">
       <PageHeader
         id="settings-title"
         title="Settings"
-        description="The current workspace's repository and forge, how hosts enroll and join, every token on the instance, and how roles come from your identity provider."
+        description="The current workspace's repository and forge, every token on the instance, how roles come from your identity provider, and this Keel's build."
       />
       {tabs.length === 0 ? (
         <EmptyState icon={<GearSixIcon aria-hidden />} title="For admins">

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { canSeeSettings, resolveTab, showsSettings, visibleTabs } from '@/features/settings/tabs'
 import type { Me, MeGrant } from '@/protocol/wire'
 
-const ALL = ['workspace', 'hosts', 'relays', 'enrollment', 'tokens', 'identity', 'system']
+const ALL = ['workspace', 'tokens', 'identity', 'system']
 
 function user(grants: Partial<MeGrant>[]): Me {
   return {
@@ -34,9 +34,9 @@ describe('settings tabs', () => {
     expect(canSeeSettings('owner')).toBe(true)
     expect(showsSettings('user', user([]), 'ws1')).toBe(false)
   })
-  it('a ws_admin of the current workspace sees Workspace, Hosts and Relays, and the nav entry (spec 066 R10, 055 T148, 067 US3)', () => {
+  it('a ws_admin of the current workspace sees Workspace and the nav entry (spec 066 R10; its join token and relays are on the Hosts page)', () => {
     const me = user([{ workspace: 'ws1', role: 'ws_admin' }])
-    expect(visibleTabs('user', me, 'ws1')).toEqual(['workspace', 'hosts', 'relays'])
+    expect(visibleTabs('user', me, 'ws1')).toEqual(['workspace'])
     expect(showsSettings('user', me, 'ws1')).toBe(true)
     expect(visibleTabs('user', me, 'ws2')).toEqual([])
     expect(showsSettings('user', me, null)).toBe(false)
@@ -51,6 +51,6 @@ describe('settings tabs', () => {
     expect(resolveTab(undefined, 'owner')).toBe('workspace')
     const me = user([{ workspace: 'ws1', role: 'ws_admin' }])
     expect(resolveTab('tokens', 'user', me, 'ws1')).toBe('workspace')
-    expect(resolveTab('hosts', 'user', me, 'ws1')).toBe('hosts')
+    expect(resolveTab('hosts', 'user', me, 'ws1')).toBe('workspace')
   })
 })

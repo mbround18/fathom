@@ -15,7 +15,8 @@ import type { Page } from '@playwright/test'
 import { BINDING_068 } from '../support/defaults'
 import { expect, fixtures, test, type FakeBackend } from '../support/fake-backend'
 import { governance, people } from '../support/fake-governance'
-import { FakeHosts } from '../support/fake-hosts'
+import { FakeHosts, FakeJoin } from '../support/fake-hosts'
+import { FakeRelays } from '../support/fake-relays'
 import { HEAD, NOW, PROJECT, WORKSPACE } from '../support/fake-repos'
 import { FakeReviews } from '../support/fake-reviews'
 import { approvalEntry, FakeRuns, hold, runInfo, stats } from '../support/fake-runs'
@@ -41,6 +42,18 @@ function seed(backend: FakeBackend, instance_role: 'owner' | 'admin' = 'owner'):
   const hosts = new FakeHosts(backend)
   hosts.connect('web-frontend-eu-west-1a.internal.example.com')
   hosts.connect('db-1')
+
+  // Hosts → Enrollment and Relays: an active join token, a pre-approved token, two zones.
+  backend.on('GetJoinToken', () => [
+    {
+      type: 'JoinToken',
+      data: { workspace: WORKSPACE, active: true, jti: 'jti-7', expires_at: '2026-11-03T12:00:00Z', created_at: NOW, created_by: 'Ada Lovelace', inventory_name: null, profiles: ['base'] },
+    },
+  ])
+  new FakeJoin(backend, hosts).seedToken()
+  const relays = new FakeRelays(backend, hosts)
+  relays.zone('lab', 'The lab network behind gate-1.')
+  relays.relay('gw-lab-eu-west-1a.internal.example.com', 'lab', { streams: 2, rtt_ms: 9 })
 
   const runs = new FakeRuns(backend)
   runs.add(runInfo({ id: 'run-0001', job_name: 'database-maintenance', state: 'succeeded', ended_at: '2026-10-27T11:00:00Z' }))
@@ -222,7 +235,25 @@ const SCREENS: Screen[] = [
   { name: 'audit', path: '/audit', ready: h1('Audit') },
   { name: 'migration', path: '/migration', ready: h1('Migration') },
   { name: 'passkeys', path: '/account/passkeys', ready: h1('Passkeys') },
-  { name: 'settings-enrollment', path: '/settings/enrollment', ready: h1('Settings') },
+  { name: 'repository', path: '/repository', ready: h1(/.+/) },
+  { name: 'sign-in-methods', path: '/account/sign-in', ready: h1(/.+/) },
+  { name: 'settings-workspace', path: '/settings/workspace', ready: h1('Settings') },
+  {
+    name: 'hosts-enrollment',
+    path: '/hosts?tab=enrollment',
+    ready: async (page) => {
+      await expect(page.locator('[data-pane="join-token"]').getByText('active', { exact: true })).toBeVisible()
+      await expect(page.locator('[data-preapproved-token="pre-1"]')).toBeVisible()
+      await expect(page.getByRole('form', { name: 'Enrollment settings' })).toBeVisible()
+    },
+  },
+  {
+    name: 'hosts-relays',
+    path: '/hosts?tab=relays',
+    ready: async (page) => {
+      await expect(page.getByText('gw-lab-eu-west-1a.internal.example.com').first()).toBeVisible()
+    },
+  },
   { name: 'settings-tokens', path: '/settings/tokens', ready: h1('Settings') },
   { name: 'settings-identity', path: '/settings/identity', ready: h1('Settings') },
   { name: 'settings-system', path: '/settings/system', ready: h1('Settings') },

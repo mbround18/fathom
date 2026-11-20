@@ -1,26 +1,28 @@
 /**
- * Spec 060 US2 (T028): System Settings → Enrollment. The snippet template is checked as it is
+ * Spec 060 US2 (T028): Hosts → Enrollment (moved from Settings). The snippet template is checked as it is
  * typed and previewed live; the instructions are Markdown with raw HTML shown as text; Save goes
  * through step-up; a save by someone else in between shows the conflict banner and overwrites
  * nothing. Against the fake backend (tests/support/fake-settings.ts).
  */
 import { expect, fixtures, test, type FakeBackend } from '../support/fake-backend'
 import { governance } from '../support/fake-governance'
+import { NOW, WORKSPACE } from '../support/fake-repos'
 import { DEFAULT_TEMPLATE, FakeSettings } from '../support/fake-settings'
 
 function owner(backend: FakeBackend): FakeSettings {
   backend.me = fixtures.me({ instance_role: 'owner', grants: [], verification: fixtures.verification({ verified: true }) })
-  governance(backend)
+  // The template lives on the Hosts page, which needs a workspace to show its tabs.
+  governance(backend, (g) => {
+    g.workspaces.push({ id: WORKSPACE, slug: 'ops', name: 'Operations', created: NOW, archived: false, projects: [], system: false, primary_binding: null })
+  })
   return new FakeSettings(backend)
 }
 
 test('the template is checked inline, previewed live and saved with step-up', async ({ page, backend }) => {
   const settings = owner(backend)
-  await page.goto('/settings')
-  // Workspace is the first tab since spec 066 (R10).
-  await expect(page).toHaveURL(/\/settings\/workspace(\?ws=[^#]*)?$/)
+  await page.goto('/hosts')
   await page.getByRole('tab', { name: 'Enrollment' }).click()
-  await expect(page).toHaveURL(/\/settings\/enrollment(\?ws=[^#]*)?$/)
+  await expect(page).toHaveURL(/\/hosts\?tab=enrollment/)
 
   const form = page.getByRole('form', { name: 'Enrollment settings' })
   const template = form.getByRole('textbox', { name: 'Snippet template' })
@@ -75,7 +77,7 @@ test('the template is checked inline, previewed live and saved with step-up', as
 
 test('a save after someone else saved shows the conflict banner and overwrites nothing', async ({ page, backend }) => {
   const settings = owner(backend)
-  await page.goto('/settings/enrollment')
+  await page.goto('/hosts?tab=enrollment')
   const form = page.getByRole('form', { name: 'Enrollment settings' })
   const template = form.getByRole('textbox', { name: 'Snippet template' })
   await expect(template).toHaveValue(DEFAULT_TEMPLATE)
@@ -95,4 +97,17 @@ test('a save after someone else saved shows the conflict banner and overwrites n
   await banner.getByRole('button', { name: 'Reload' }).click()
   await expect(banner).toHaveCount(0)
   await expect(template).toHaveValue('echo theirs %t')
+})
+
+test('the old Settings addresses land on the Hosts page tabs they moved to', async ({ page, backend }) => {
+  owner(backend)
+  for (const [from, to] of [
+    ['/settings/enrollment', /\/hosts\?tab=enrollment/],
+    ['/settings/hosts', /\/hosts\?tab=enrollment/],
+    ['/settings/relays', /\/hosts\?tab=relays/],
+  ] as const) {
+    await page.goto(from)
+    await expect(page).toHaveURL(to)
+  }
+  await expect(page.getByRole('tab', { name: 'Relays', selected: true })).toBeVisible()
 })

@@ -1,5 +1,5 @@
 /**
- * Settings → Relays (spec 067 US3, T035; contracts/ui.md "Settings → Relays"): the workspace's zones
+ * Hosts → Relays (moved from Settings → Relays; spec 067 US3, T035; contracts/ui.md "Settings → Relays"): the workspace's zones
  * and relays, and Keel's relay-link key.
  *
  * - The relay-link key: the line every relay lists in `keel_relay_hub_keys`, with Copy. Instance
