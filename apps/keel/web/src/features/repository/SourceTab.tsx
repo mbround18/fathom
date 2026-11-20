@@ -455,9 +455,14 @@ function Forge({ workspace }: { workspace: WorkspaceInfo }) {
         <CredentialSelect id={`${id}-credential`} workspace={workspace.id} kind="forge_token" value={cred} onChange={setCredential} optional={false} />
       </Field>
       <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-        <Button type="submit" disabled={cred === ''}>
+        <Button type="submit" disabled={cred === ''} aria-describedby={cred === '' ? `${id}-token-why` : undefined}>
           {connection ? 'Preview change' : 'Preview connection'}
         </Button>
+        {cred === '' && (
+          <span id={`${id}-token-why`} className="text-xs text-muted-foreground">
+            Choose a token first.
+          </span>
+        )}
         {connection && (
           <>
             <Button type="button" variant="outline" disabled={probing} onClick={test}>
