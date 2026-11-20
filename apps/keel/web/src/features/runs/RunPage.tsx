@@ -13,7 +13,7 @@
 import { ArrowLeftIcon, StopIcon } from '@phosphor-icons/react'
 import { LogView } from '@companion/terminal'
 import { Button } from '@companion/ui'
-import { ConfirmDialog, DataTable, H2, LABEL, Link, LINK, LoadState, Page, PageHeader, type Params } from '@companion/ui/kit'
+import { DataTable, H2, LABEL, Link, LINK, LoadState, Page, PageHeader, type Params } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
@@ -147,15 +147,6 @@ function Hosts({ hosts }: { hosts: RunHostInfo[] }) {
   )
 }
 
-
-/** The confirm dialog for a pending cancel. */
-function CancelDialog() {
-  const preview = useRuns((s) => s.preview)
-  const confirm = useRuns((s) => s.confirm)
-  const cancel = useRuns((s) => s.cancel)
-  return <ConfirmDialog preview={preview} title="Cancel this run" tone="destructive" onCancel={cancel} onConfirm={confirm} />
-}
-
 function Header({ run }: { run: RunInfo }) {
   const propose = useRuns((s) => s.propose)
   const me = useSession((s) => s.me)
@@ -179,7 +170,7 @@ function Header({ run }: { run: RunInfo }) {
           // Cancelling takes Operate in the run's workspace; a viewer would only meet a refusal.
           active(run.state) &&
           canOperate(me, run.workspace) && (
-            <Button size="sm" variant="destructive" onClick={() => propose({ type: 'PreviewCancel', data: { run: run.id } })}>
+            <Button size="sm" variant="destructive" onClick={() => propose('Cancel this run', { type: 'PreviewCancel', data: { run: run.id } }, { tone: 'destructive' })}>
               <StopIcon aria-hidden />
               Cancel run
             </Button>
@@ -283,7 +274,6 @@ export default function RunPage({ params }: { params: Params }) {
         }
       />
       {run && <Hosts hosts={detail?.hosts ?? []} />}
-      <CancelDialog />
       <DecisionDialog />
     </Page>
   )

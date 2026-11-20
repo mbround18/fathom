@@ -10,14 +10,15 @@
  *
  * `RunChecksChanged` (spec 068 US7) updates a run's required checks in place.
  *
- * Cancelling is two-step, like every change: `PreviewCancel` answers a `Preview`, shown in a
- * confirm dialog, then `Confirm`.
+ * Cancelling goes through the shared change dialog (`@/app/change/store`), like every change; the
+ * open run and the list are read again once it is confirmed.
  */
 import { create } from 'zustand'
 
+import { onChangeConfirmed, useChange, type ProposeOptions } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
-import type { Cmd, Preview, RequestId, RunHostInfo, RunInfo, RunPhase } from '@/protocol/wire'
+import type { Cmd, RequestId, RunHostInfo, RunInfo, RunPhase } from '@/protocol/wire'
 
 /** A commit, shortened for a table cell. */
 export function short(commit: string | null): string {
@@ -78,14 +79,12 @@ export interface RunsState {
   dropped: number
   /** Highest seq of the open run's output received. */
   seq: number
-  preview: Preview | null
   error: string | null
   load: (workspace: string, state?: RunPhase | null) => void
   /** Opens a run (or closes it with `null`): reads it and subscribes to its output. */
   watch: (run: string | null) => void
-  propose: (cmd: Cmd) => void
-  confirm: () => void
-  cancel: () => void
+  /** Opens the shared change dialog for a `Preview*` command titled `title`. */
+  propose: (title: string, cmd: Cmd, options?: ProposeOptions) => void
   clearError: () => void
 }
 
@@ -134,7 +133,6 @@ export const useRuns = create<RunsState>()((set, get) => ({
   partial: '',
   dropped: 0,
   seq: 0,
-  preview: null,
   error: null,
 
   load: (workspace, state = null) => {
@@ -158,21 +156,14 @@ export const useRuns = create<RunsState>()((set, get) => ({
     const was = get().open
     if (was === run) return
     if (was !== null) sendCmd({ type: 'UnsubscribeRun', data: { run: was } })
-    set({ open: run, detail: null, lines: [], partial: '', dropped: 0, seq: 0, preview: null, error: null })
+    set({ open: run, detail: null, lines: [], partial: '', dropped: 0, seq: 0, error: null })
     if (run === null) return
     send({ type: 'GetRun', data: { run } })
     send({ type: 'SubscribeRun', data: { run, from_seq: 0 } })
   },
-  propose: (cmd) => {
-    set({ error: null, preview: null })
-    send(cmd)
-  },
-  confirm: () => {
-    const p = get().preview
-    if (p) send({ type: 'Confirm', data: { preview_id: p.preview_id } })
-  },
-  cancel: () => {
-    set({ preview: null })
+  propose: (title, cmd, options) => {
+    set({ error: null })
+    useChange.getState().propose(title, cmd, undefined, options)
   },
   clearError: () => {
     set({ error: null })
@@ -238,17 +229,11 @@ onServerEvent(({ reply_to, event }) => {
       useRuns.setState({ seq, ...append(s, eventLine(kind, host, task)) })
       break
     }
-    case 'Preview':
-      if (ours) useRuns.setState({ preview: event.data, error: null })
-      break
-    case 'Confirmed':
-      if (ours) useRuns.setState({ preview: null })
-      break
     case 'OpError':
-      if (ours) useRuns.setState({ error: event.data.message, preview: null })
+      if (ours) useRuns.setState({ error: event.data.message })
       break
     case 'Denied':
-      if (ours) useRuns.setState({ error: `Not allowed: ${event.data.reason}`, preview: null })
+      if (ours) useRuns.setState({ error: `Not allowed: ${event.data.reason}` })
       break
     default:
       break
@@ -262,4 +247,10 @@ onReconnected(() => {
     send({ type: 'GetRun', data: { run: open } })
     send({ type: 'SubscribeRun', data: { run: open, from_seq: seq } })
   }
+})
+
+onChangeConfirmed(() => {
+  const { workspace, state, open, load } = useRuns.getState()
+  if (workspace) load(workspace, state)
+  if (open) send({ type: 'GetRun', data: { run: open } })
 })

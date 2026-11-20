@@ -2,10 +2,9 @@
  * Hosts (spec 055 US7, T088): the workspace's enrolled hosts and the SSH CA line runners pin.
  *
  * Lists follow what the server sends: `Hosts`, `Host` and the pushed `HostState` (online, offline,
- * revoked). Revoking is two-step, like every change: `PreviewHostRevoke` answers a `Preview`,
- * shown in a confirm dialog, then `Confirm` (with a passkey assertion when the preview asks for
- * step-up and the session has not just verified). `Preview`, `OpError` and `Denied` count only when
- * they answer a command sent from here.
+ * revoked). Revoking goes through the shared change dialog (`@/app/change/store`), like every
+ * change; the list loads again once one is confirmed. `OpError` and `Denied` count only when they
+ * answer a command sent from here.
  *
  * Enrolling lives in the Enroll dialog (spec 060, `enroll-store.ts`), which holds the minted token.
  *
@@ -16,11 +15,10 @@
  */
 import { create } from 'zustand'
 
+import { onChangeConfirmed, useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
-import { usePasskeys } from '@/features/passkeys/store'
-import type { Cmd, HostDetail, HostInfo, Preview, RequestId, SshCaInfo } from '@/protocol/wire'
+import type { Cmd, HostDetail, HostInfo, RequestId, SshCaInfo } from '@/protocol/wire'
 
 const OFFLINE = 'Keel is not connected. Wait for it to reconnect, then try again.'
 
@@ -43,7 +41,6 @@ export interface HostsState {
   /** Why the list failed to load, until it loads. */
   failed: Refusal | null
   ssh: SshCa | null
-  preview: Preview | null
   error: string | null
   /** List only hosts changed outside Keel. */
   changedOnly: boolean
@@ -54,9 +51,8 @@ export interface HostsState {
   setChangedOnly: (on: boolean) => void
   /** Opens `host`'s detail (`GetHost`); `null` closes it. */
   show: (host: string | null) => void
-  revoke: (host: string) => void
-  confirm: () => Promise<void>
-  cancel: () => void
+  /** Opens the shared change dialog to revoke `host`. */
+  revoke: (host: HostInfo) => void
   clearError: () => void
 }
 
@@ -95,7 +91,6 @@ export const useHosts = create<HostsState>()((set, get) => ({
   loaded: false,
   failed: null,
   ssh: null,
-  preview: null,
   error: null,
   changedOnly: false,
   open: null,
@@ -116,23 +111,10 @@ export const useHosts = create<HostsState>()((set, get) => ({
     if (host !== null) send({ type: 'GetHost', data: { host } })
   },
   revoke: (host) => {
-    set({ error: null, preview: null })
-    send({ type: 'PreviewHostRevoke', data: { host } })
-  },
-  confirm: async () => {
-    const p = get().preview
-    if (!p) return
-    const verified = useSession.getState().me?.verification.verified ?? false
-    if (p.step_up && !verified) {
-      const assertion = await usePasskeys.getState().requestStepUp(p.summary)
-      if (!assertion) return
-      send({ type: 'Confirm', data: { preview_id: p.preview_id, step_up: assertion } })
-    } else {
-      send({ type: 'Confirm', data: { preview_id: p.preview_id } })
-    }
-  },
-  cancel: () => {
-    set({ preview: null })
+    set({ error: null })
+    useChange
+      .getState()
+      .propose(`Revoke ${host.inventory_name}`, { type: 'PreviewHostRevoke', data: { host: host.id } }, undefined, { tone: 'destructive' })
   },
   clearError: () => {
     set({ error: null })
@@ -185,17 +167,11 @@ onServerEvent(({ reply_to, event }) => {
     case 'SshCa':
       if (ours) useHosts.setState({ ssh: { cas: event.data.cas, cert_authority: event.data.cert_authority } })
       break
-    case 'Preview':
-      if (ours) useHosts.setState({ preview: event.data, error: null })
-      break
-    case 'Confirmed':
-      if (ours) useHosts.setState({ preview: null })
-      break
     case 'OpError':
-      if (ours) useHosts.setState({ error: event.data.message, preview: null })
+      if (ours) useHosts.setState({ error: event.data.message })
       break
     case 'Denied':
-      if (ours) useHosts.setState({ error: `Not allowed: ${event.data.reason}`, preview: null })
+      if (ours) useHosts.setState({ error: `Not allowed: ${event.data.reason}` })
       break
     default:
       break
@@ -203,6 +179,11 @@ onServerEvent(({ reply_to, event }) => {
 })
 
 onReconnected(() => {
+  const { workspace, load } = useHosts.getState()
+  if (workspace) load(workspace)
+})
+
+onChangeConfirmed(() => {
   const { workspace, load } = useHosts.getState()
   if (workspace) load(workspace)
 })

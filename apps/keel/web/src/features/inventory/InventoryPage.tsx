@@ -12,7 +12,6 @@
 import { ArrowCounterClockwiseIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { Button, Input } from '@companion/ui'
 import {
-  ConfirmDialog,
   DataTable,
   EmptyState,
   emptyVariant,
@@ -72,13 +71,6 @@ function ErrorLine() {
   return <Alert message={error} onDismiss={clear} />
 }
 
-function PreviewDialog() {
-  const preview = useInventory((s) => s.preview)
-  const confirm = useInventory((s) => s.confirm)
-  const cancel = useInventory((s) => s.cancel)
-  return <ConfirmDialog preview={preview} onCancel={cancel} onConfirm={confirm} />
-}
-
 function Problems({ errors, warnings, label }: { errors: InventoryProblem[]; warnings: InventoryProblem[]; label: string }) {
   if (errors.length + warnings.length === 0) return null
   return (
@@ -118,7 +110,7 @@ function EditHead({ opened }: { opened: Opened }) {
   }
   const save = () => {
     if (inventory.head_seq === null) return
-    propose({ type: 'PreviewInventoryEdit', data: { inventory: inventory.id, base_seq: inventory.head_seq, content: draft } })
+    propose(`Save ${inventory.name}`, { type: 'PreviewInventoryEdit', data: { inventory: inventory.id, base_seq: inventory.head_seq, content: draft } })
   }
 
   return (
@@ -161,7 +153,7 @@ function EditSchema({ opened }: { opened: Opened }) {
     if (text.trim() !== saved.trim() && text.trim() !== '') validateSchema(text)
   }
   const save = () => {
-    propose({ type: 'PreviewInventorySchema', data: { inventory: inventory.id, var_schema: removing ? null : draft } })
+    propose(removing ? `Remove the var schema of ${inventory.name}` : `Save the var schema of ${inventory.name}`, { type: 'PreviewInventorySchema', data: { inventory: inventory.id, var_schema: removing ? null : draft } })
   }
 
   return (
@@ -236,7 +228,7 @@ function History({ opened, canAct }: { opened: Opened; canAct: boolean }) {
                 size="xs"
                 variant="outline"
                 aria-label={`Restore revision ${String(r.seq)}`}
-                onClick={() => propose({ type: 'PreviewInventoryRestore', data: { inventory: inventory.id, seq: r.seq } })}
+                onClick={() => propose(`Restore revision ${String(r.seq)}`, { type: 'PreviewInventoryRestore', data: { inventory: inventory.id, seq: r.seq } })}
               >
                 <ArrowCounterClockwiseIcon aria-hidden />
                 Restore
@@ -339,7 +331,7 @@ function Detail({ opened, canAct }: { opened: Opened; canAct: boolean }) {
             <Button
               size="xs"
               variant="outline"
-              onClick={() => propose({ type: 'PreviewInventoryDeprecate', data: { inventory: inventory.id } })}
+              onClick={() => propose(`Deprecate ${inventory.name}`, { type: 'PreviewInventoryDeprecate', data: { inventory: inventory.id } })}
             >
               Deprecate
             </Button>
@@ -421,7 +413,7 @@ function NewInventory() {
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
     if (!workspace) return
-    propose({ type: 'PreviewInventoryCreate', data: { workspace, name: name.trim(), content, var_schema: schema.trim() === '' ? null : schema } })
+    propose('New inventory', { type: 'PreviewInventoryCreate', data: { workspace, name: name.trim(), content, var_schema: schema.trim() === '' ? null : schema } })
   }
   return (
     <form aria-label="New inventory" onSubmit={submit} className="flex min-w-0 flex-col gap-3 border border-border bg-muted/20 p-3">
@@ -565,7 +557,6 @@ export default function InventoryPage() {
       )}
 
       {opened && <Detail opened={opened} canAct={canAct} />}
-      <PreviewDialog />
     </Page>
   )
 }

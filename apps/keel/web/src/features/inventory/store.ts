@@ -5,14 +5,15 @@
  * shown and the history). Edits are checked as they are typed: `validate` sends
  * `ValidateInventory` after a short pause, and only the answer to the newest check counts, so a
  * slow reply never shows problems for text that has since changed. Saving, restoring and
- * deprecating are two-step, as everywhere else: a `Preview*` command answers a `Preview`, shown in
- * a confirm dialog, then `Confirm`. Inventory changes never ask for step-up.
+ * deprecating go through the shared change dialog (`@/app/change/store`), as everywhere else; the
+ * revision a confirm answers opens, and the list loads again. Inventory changes never ask for step-up.
  *
  * The var schema is edited the same way: `validateSchema` checks the newest revision against the
  * draft schema (its own problems come back under `schema`), and `PreviewInventorySchema` saves it.
  */
 import { create } from 'zustand'
 
+import { onChangeConfirmed, useChange } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
 import type {
@@ -23,7 +24,6 @@ import type {
   InventoryProblem,
   InventoryRevisionInfo,
   InventoryRevisionSummary,
-  Preview,
   RequestId,
 } from '@/protocol/wire'
 
@@ -76,7 +76,6 @@ export interface InventoryState {
   checkingSchema: string | null
   schemaValidation: SchemaValidation | null
   diff: Diff | null
-  preview: Preview | null
   error: string | null
   load: (workspace: string) => void
   /** Opens an inventory at `seq`, or its newest revision. `null` closes it. */
@@ -85,9 +84,8 @@ export interface InventoryState {
   /** Checks the open inventory's newest revision against a draft var schema. */
   validateSchema: (schema: string) => void
   compare: (from: number, to: number) => void
-  propose: (cmd: Cmd) => void
-  confirm: () => void
-  cancel: () => void
+  /** Opens the shared change dialog for a `Preview*` command titled `title`. */
+  propose: (title: string, cmd: Cmd) => void
   clearError: () => void
 }
 
@@ -118,7 +116,6 @@ export const useInventory = create<InventoryState>()((set, get) => ({
   checkingSchema: null,
   schemaValidation: null,
   diff: null,
-  preview: null,
   error: null,
 
   load: (workspace) => {
@@ -183,16 +180,12 @@ export const useInventory = create<InventoryState>()((set, get) => ({
     set({ error: null })
     send({ type: 'DiffInventory', data: { inventory, from, to } })
   },
-  propose: (cmd) => {
-    set({ error: null, preview: null })
-    send(cmd)
-  },
-  confirm: () => {
-    const p = get().preview
-    if (p) send({ type: 'Confirm', data: { preview_id: p.preview_id } })
-  },
-  cancel: () => {
-    set({ preview: null })
+  propose: (title, cmd) => {
+    set({ error: null })
+    // The revision a confirm answers is the one to show: a new inventory opens at once.
+    useChange.getState().propose(title, cmd, (event) => {
+      if (event.type === 'InventoryRevision') set({ opened: event.data })
+    })
   },
   clearError: () => {
     set({ error: null })
@@ -234,17 +227,11 @@ onServerEvent(({ reply_to, event }) => {
         useInventory.setState({ schemaValidation: { schema: latestSchemaCheck.schema, errors, warnings } })
       }
       break
-    case 'Preview':
-      if (ours) useInventory.setState({ preview: event.data, error: null })
-      break
-    case 'Confirmed':
-      if (ours) useInventory.setState({ preview: null })
-      break
     case 'OpError':
-      if (ours) useInventory.setState({ error: event.data.message, preview: null })
+      if (ours) useInventory.setState({ error: event.data.message })
       break
     case 'Denied':
-      if (ours) useInventory.setState({ error: `Not allowed: ${event.data.reason}`, preview: null })
+      if (ours) useInventory.setState({ error: `Not allowed: ${event.data.reason}` })
       break
     default:
       break
@@ -255,4 +242,9 @@ onReconnected(() => {
   const { workspace, opened } = useInventory.getState()
   if (workspace) useInventory.getState().load(workspace)
   if (opened) useInventory.getState().open(opened.inventory.id, opened.revision.summary.seq)
+})
+
+onChangeConfirmed(() => {
+  const { workspace, load } = useInventory.getState()
+  if (workspace) load(workspace)
 })

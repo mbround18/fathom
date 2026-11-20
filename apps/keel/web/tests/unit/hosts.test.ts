@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { useChange } from '@/app/change/store'
 import { HOST_NAME, useEnroll } from '@/features/hosts/enroll-store'
 import { parseProfiles, useHosts } from '@/features/hosts/store'
 import type { HostInfo, Preview } from '@/protocol/wire'
@@ -55,7 +56,6 @@ beforeEach(() => {
     workspace: null,
     hosts: [],
     ssh: null,
-    preview: null,
     error: null,
     changedOnly: false,
     open: null,
@@ -166,13 +166,29 @@ describe('hosts', () => {
     expect(lastCmd(s, 'PreviewEnrollmentRoll')?.cmd?.data).toEqual({ enrollment: 'e-1' })
   })
 
-  it('a revoke is previewed, and a refusal is shown', () => {
+  it('a revoke is previewed in the change dialog, and a refusal is shown there', () => {
     const s = signIn()
     useHosts.getState().load('w-1')
-    useHosts.getState().revoke('h-1')
+    useHosts.getState().revoke(host())
     expect(lastCmd(s, 'PreviewHostRevoke')?.cmd?.data).toEqual({ host: 'h-1' })
+    expect(useChange.getState().change).toMatchObject({ title: 'Revoke web-1', tone: 'destructive', phase: 'asking' })
     answer(s, 'PreviewHostRevoke', { type: 'Denied', data: { action: 'preview_host_revoke', reason: 'no_grant' } })
-    expect(useHosts.getState().error).toBe('Not allowed: no_grant')
+    expect(useChange.getState().change).toMatchObject({ phase: 'refused', refusal: { kind: 'denied', reason: 'no_grant' } })
+    useChange.getState().dismiss()
+  })
+
+  it('a confirmed revoke reloads the host list', () => {
+    const s = signIn()
+    useHosts.getState().load('w-1')
+    const lists = () => frames(s).filter((f) => f.cmd?.type === 'ListHosts').length
+    useHosts.getState().revoke(host())
+    answer(s, 'PreviewHostRevoke', { type: 'Preview', data: preview({ action: 'preview_host_revoke' }) })
+    void useChange.getState().confirm()
+    const before = lists()
+    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'p-1' } })
+    expect(useChange.getState().change?.phase).toBe('done')
+    expect(lists()).toBe(before + 1)
+    useChange.getState().dismiss()
   })
 
   it('filters on changed outside Keel and re-reads on HostChangedOutside (058 A2)', () => {

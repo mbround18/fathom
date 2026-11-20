@@ -17,7 +17,6 @@
 import { CertificateIcon, DesktopTowerIcon, DoorOpenIcon, KeyIcon, ShareNetworkIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { Button, Checkbox } from '@companion/ui'
 import {
-  ConfirmDialog as Confirm,
   CopyBlock,
   DataTable,
   EmptyState,
@@ -374,14 +373,6 @@ function NoHosts({ canAct }: { canAct: boolean }) {
   )
 }
 
-/** The confirm dialog for a pending revoke. */
-function ConfirmDialog() {
-  const preview = useHosts((s) => s.preview)
-  const confirm = useHosts((s) => s.confirm)
-  const cancel = useHosts((s) => s.cancel)
-  return <Confirm preview={preview} onCancel={cancel} onConfirm={() => void confirm()} />
-}
-
 /** The host CA line runners pin. */
 function SshCaLine() {
   const ssh = useHosts((s) => s.ssh)
@@ -620,7 +611,7 @@ export default function HostsPage() {
               className="text-status-err"
               aria-label={`Revoke ${h.inventory_name}`}
               onClick={() => {
-                revoke(h.id)
+                revoke(h)
               }}
             >
               Revoke
@@ -670,7 +661,6 @@ export default function HostsPage() {
         </Tabs>
       )}
       {workspace && tab === 'hosts' && <SshCaLine />}
-      <ConfirmDialog />
       <EnrollDialog suggestions={suggestions} />
       <AddHostDialog />
       <ConvergePreview />
