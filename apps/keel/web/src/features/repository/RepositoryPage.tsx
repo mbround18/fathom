@@ -23,6 +23,7 @@ import type { BindingInfo, CatalogView, WorkspaceInfo } from '@/protocol/wire'
 import { isTab, repositoryHref, type RepoTab } from './address'
 import { Flag } from './parts'
 import { refusalCode, useCatalog } from './store'
+import { SyncProgress } from './SyncProgress'
 
 const PlaybooksTab = lazy(() => import('./PlaybooksTab'))
 const RolesTab = lazy(() => import('./RolesTab'))
@@ -82,17 +83,6 @@ function SetUp({ workspace }: { workspace: WorkspaceInfo }) {
         <SourceTab workspace={workspace} />
       </Suspense>
     </div>
-  )
-}
-
-function NotSynced() {
-  return (
-    <EmptyState
-      page="repository-not-synced"
-      title="Not synced yet"
-      reason="Keel builds the catalog when the primary repository first syncs. This page updates when it does."
-      guide={{ guide: 'workspaces', anchor: 'set-the-primary-repository' }}
-    />
   )
 }
 
@@ -167,7 +157,7 @@ export default function RepositoryPage() {
     // The catalog tabs show the catalog's state; Source works whatever state it is in.
     let panel: ReactNode
     if (tab === 'source') panel = <SourceTab workspace={workspace} />
-    else if (code === 'no_catalog') panel = <NotSynced />
+    else if (code === 'no_catalog') panel = <SyncProgress admin={admin} operator={operator} />
     else if (failed) panel = <LoadFailed what="the catalog" refusal={failed} onRetry={retry} />
     else if (catalog === undefined) panel = <LoadState loading label="Loading the catalog…" />
     else panel = <Panel tab={tab} catalog={catalog} workspace={workspace.id} />

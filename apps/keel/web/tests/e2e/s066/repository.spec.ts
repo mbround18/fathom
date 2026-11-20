@@ -103,7 +103,7 @@ test('with no primary repository a viewer is told who can set one up', async ({ 
 test('before the first sync the page says so', async ({ page, backend }) => {
   setUp(backend, { synced: false })
   await page.goto('/repository')
-  await expect(page.locator('[data-empty-page="repository-not-synced"]')).toContainText('Not synced yet')
+  await expect(page.locator('[data-empty-page="repository-not-synced"]')).toHaveAttribute('data-sync-phase', 'building')
   // The admin can still reach Source, to fix the repository if the sync is failing.
   await page.getByRole('tab', { name: 'Source' }).click()
   await expect(page.getByRole('heading', { name: 'Primary repository' })).toBeVisible()

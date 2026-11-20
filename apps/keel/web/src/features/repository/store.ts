@@ -4,6 +4,11 @@
  * states; `ListJobs` on the primary binding answers `Jobs`. Both load again when the primary
  * binding syncs, so a push shows up without a reload. Hosts and Add host read the same catalog.
  * `GetBinding` on the primary gives the page header its URL and branch.
+ *
+ * `sync()` is the page's Sync now before the first catalog: `SyncBinding` on the primary, which
+ * the server answers once the fetch and catalog build are over. `syncing` is true until then,
+ * `syncFailed` keeps its refusal, and `synced` records that it came back without one, so a page
+ * still without a catalog can say the build, not the fetch, is what failed.
  */
 import { create } from 'zustand'
 
@@ -22,7 +27,14 @@ export interface CatalogState {
   jobsFailed: Refusal | null
   /** The primary binding, for its URL and branch; `null` while loading, or with none. */
   repo: BindingInfo | null
+  /** This page's Sync now is waiting for the server's answer. */
+  syncing: boolean
+  /** Why the last Sync now was refused. */
+  syncFailed: Refusal | null
+  /** The last Sync now came back synced. */
+  synced: boolean
   load: (workspace: Pick<WorkspaceInfo, 'id' | 'primary_binding'>) => void
+  sync: () => void
 }
 
 export const useCatalog = create<CatalogState>()((set, get) => ({
@@ -33,10 +45,13 @@ export const useCatalog = create<CatalogState>()((set, get) => ({
   jobs: null,
   jobsFailed: null,
   repo: null,
+  syncing: false,
+  syncFailed: null,
+  synced: false,
 
   load: ({ id, primary_binding }) => {
     if (get().workspace !== id || get().binding !== primary_binding) {
-      set({ workspace: id, binding: primary_binding, catalog: undefined, jobs: null, repo: null })
+      set({ workspace: id, binding: primary_binding, catalog: undefined, jobs: null, repo: null, syncing: false, syncFailed: null, synced: false })
     }
     set({ failed: null, jobsFailed: null })
     const current = () => get().workspace === id
@@ -62,6 +77,24 @@ export const useCatalog = create<CatalogState>()((set, get) => ({
       },
       failed: (jobsFailed) => {
         if (current()) set({ jobsFailed })
+      },
+    })
+  },
+  sync: () => {
+    const { workspace, binding } = get()
+    if (workspace === null || binding === null || get().syncing) return
+    set({ syncing: true, syncFailed: null, synced: false })
+    const current = () => get().workspace === workspace && get().binding === binding
+    loadList({ type: 'SyncBinding', data: { binding } }, (e) => (e.type === 'BindingSynced' ? e.data : undefined), {
+      // The BindingSynced listener below loads the catalog and the binding again.
+      loaded: () => {
+        if (current()) set({ syncing: false, synced: true })
+      },
+      // The binding records why; load it again so the page shows the same reason a poll would.
+      failed: (syncFailed) => {
+        if (!current()) return
+        set({ syncing: false, syncFailed })
+        get().load({ id: workspace, primary_binding: binding })
       },
     })
   },
