@@ -549,6 +549,7 @@ function Relays({ canEdit }: { canEdit: boolean }) {
         {canEdit && (
           <Button
             size="sm"
+            variant="outline"
             disabled={zones.length === 0}
             title={zones.length === 0 ? 'Create a zone first.' : undefined}
             onClick={() => {

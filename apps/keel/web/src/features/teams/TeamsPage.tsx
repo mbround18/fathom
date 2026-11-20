@@ -332,10 +332,13 @@ function Teams() {
       tip={<TermTip term="team" />}
       count={teams?.length}
       actions={
-        <Button variant="outline" size="sm" aria-expanded={creating} onClick={() => setCreating((c) => !c)}>
-          <PlusIcon aria-hidden />
-          New team
-        </Button>
+        // Hidden while the list is empty: its own Create a team is the one way in, as for workspaces.
+        canAct && teams && teams.length > 0 ? (
+          <Button variant="outline" size="sm" aria-expanded={creating} onClick={() => setCreating((c) => !c)}>
+            <PlusIcon aria-hidden />
+            New team
+          </Button>
+        ) : undefined
       }
     >
       {creating && <NewTeam onDone={() => setCreating(false)} />}

@@ -46,7 +46,8 @@ profiles. A grant with no profiles covers the whole workspace.
 workspaces you hold a grant in, even when you are the owner. Until then they say "You have no
 workspace yet."
 
-1. In **Administration → Teams**, choose **New team** in the **Teams** pane.
+1. In **Administration → Teams**, choose **Create a team** in the **Teams** pane (**New team**
+   once there is one).
 2. Enter a **Team name**, choose **Preview**, and confirm.
 3. Select the team to open it.
 4. Choose a **User** and select **Add member**. Add yourself first. People appear in the list once

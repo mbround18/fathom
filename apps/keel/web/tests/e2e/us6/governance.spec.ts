@@ -41,7 +41,7 @@ test('creates a workspace and a team', async ({ page, backend }) => {
   await expect(page.locator('[data-workspace="payments"]')).toContainText('Payments')
   expect(gov.workspaces.map((w) => w.slug)).toEqual(['payments'])
 
-  await page.getByRole('button', { name: 'New team' }).click()
+  await page.getByRole('button', { name: 'Create a team' }).click()
   const teamForm = page.getByRole('form', { name: 'New team' })
   await teamForm.getByLabel('Team name').fill('Platform')
   await teamForm.getByRole('button', { name: 'Preview' }).click()
