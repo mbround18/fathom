@@ -10,17 +10,17 @@
  *
  * Not configured: an empty state with Set up, which creates it allowing the `base` profile.
  * Configured: the profiles it allows (saved with the version they were edited from; a conflict
- * shows a banner with Reload), its bindings with a link to Repository → Source (the one place to
- * add one), its hosts with Enroll, a link to its runs, and Remove, which needs the workspace's name typed first.
+ * shows a banner with Reload), links that switch to it on Repository → Source, Hosts and Runs
+ * (its contents live there, like any workspace's: one place to add a repository or a host), and
+ * Remove, which needs the workspace's name typed first.
  */
 import { HardDrivesIcon, PlayIcon, ShieldStarIcon, TrashIcon, TreeStructureIcon } from '@phosphor-icons/react'
-import { Badge, Button, Input } from '@companion/ui'
+import { Button, Input } from '@companion/ui'
 import { EmptyState, H2, Link, LoadState } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
-import { useRepos } from '@/features/bindings/store'
 import { useSession } from '@/app/session-store'
-import { useEnroll } from '@/features/hosts/enroll-store'
+import { withWorkspace } from '@/app/workspace-store'
 
 import { BuildPanel } from './BuildPanel'
 import { ConflictBanner } from './EnrollmentTab'
@@ -84,76 +84,34 @@ function Profiles({ system }: { system: SystemInfo }) {
   )
 }
 
-function Bindings({ workspace }: { workspace: string }) {
-  const load = useRepos((s) => s.load)
-  const bindings = useRepos((s) => s.bindings)
-  useEffect(() => {
-    load(workspace)
-  }, [load, workspace])
+/**
+ * What lives in the System workspace (its repository, hosts and runs) is on the workspace pages,
+ * like any workspace's. These links switch to it there; the switcher and the page say so.
+ */
+function Contents({ system }: { system: SystemInfo }) {
+  const hosts = system.hosts.length
+  const link = 'inline-flex min-h-[var(--touch-target)] items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
   return (
-    <section aria-label="System bindings" className={SECTION}>
-      <h2 className={H2}>Repository</h2>
-      {bindings.length === 0 ? (
-        <p data-pane-state="empty" className="text-xs text-muted-foreground">
-          No repository is bound yet. Set up the repository that holds Keel&apos;s own playbooks.
-        </p>
-      ) : (
-        <ul aria-label="Bindings" className="flex min-w-0 flex-col gap-1 text-xs">
-          {bindings.map((b) => (
-            <li key={b.id} data-binding={b.id} className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="min-w-0 font-mono break-all">{b.url}</span>
-              <span className="text-muted-foreground">{b.branch}</span>
-              <Badge variant="outline">{b.status}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link
-        to={`/repository?tab=source&ws=${SYSTEM_SLUG}`}
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <TreeStructureIcon aria-hidden className="size-3.5" />
-        {bindings.length === 0 ? 'Set up on Repository' : 'Manage on Repository'}
-      </Link>
-    </section>
-  )
-}
-
-function Hosts({ system }: { system: SystemInfo }) {
-  const open = useEnroll((s) => s.open)
-  const workspace = system.workspace
-  return (
-    <section aria-label="System hosts" className={SECTION}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 className={H2}>Hosts</h2>
-        <span data-system-hosts className="text-xs text-muted-foreground tabular-nums">
-          {system.hosts.length}
-        </span>
-        <span className="flex-1" />
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() => {
-            open(workspace)
-          }}
-        >
-          <HardDrivesIcon aria-hidden />
-          Add host
-        </Button>
-      </div>
+    <section aria-label="System workspace contents" className={SECTION}>
+      <h2 className={H2}>Repository, hosts and runs</h2>
       <p className="text-xs text-muted-foreground">
-        {system.hosts.length === 0
-          ? 'No host is enrolled here yet. Enroll the machine Keel runs on to manage it from Keel.'
-          : 'Each host enrolled here runs the jobs bound to this workspace.'}
+        {hosts === 0
+          ? 'No host is enrolled yet. Set up the repository with Keel’s own playbooks, then add the machine Keel runs on.'
+          : `${hosts === 1 ? '1 host is' : `${hosts} hosts are`} enrolled. They run the jobs bound to this workspace.`}{' '}
+        These open in the System workspace.
       </p>
-      <div className="flex min-w-0 flex-wrap gap-3 text-xs">
-        <Link to="/hosts" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
-          <HardDrivesIcon aria-hidden className="size-3.5" />
-          See them on Hosts
+      <div className="flex min-w-0 flex-wrap gap-x-4">
+        <Link to={withWorkspace('/repository?tab=source', SYSTEM_SLUG)} className={link}>
+          <TreeStructureIcon aria-hidden className="size-3.5" />
+          Repository
         </Link>
-        <Link to="/runs" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
+        <Link to={withWorkspace('/hosts', SYSTEM_SLUG)} className={link}>
+          <HardDrivesIcon aria-hidden className="size-3.5" />
+          Hosts <span data-system-hosts className="tabular-nums">{hosts}</span>
+        </Link>
+        <Link to={withWorkspace('/runs', SYSTEM_SLUG)} className={link}>
           <PlayIcon aria-hidden className="size-3.5" />
-          Recent runs
+          Runs
         </Link>
       </div>
     </section>
@@ -208,8 +166,7 @@ function Configured({ system }: { system: SystemInfo }) {
     <div data-system="configured" className="flex min-w-0 flex-col gap-3">
       {/* A new version starts the profiles editor over from it. */}
       <Profiles key={system.version} system={system} />
-      {system.workspace && <Bindings workspace={system.workspace} />}
-      <Hosts system={system} />
+      <Contents system={system} />
       <Remove />
     </div>
   )

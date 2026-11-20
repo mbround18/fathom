@@ -1,7 +1,8 @@
 /**
  * Spec 060 US7 (T046): System Settings → System, owners only. An owner sets the System workspace
- * up, changes its profiles, binds a repository, opens Enroll on it and removes it; an admin sees
- * no System tab and is never sent there. Against the fake backend
+ * up, changes its profiles, follows its links into the System workspace (Repository, Hosts, Runs:
+ * the address switches workspace and the shell says so) and removes it; an admin sees the build
+ * without the System workspace. Against the fake backend
  * (tests/support/fake-settings.ts; bindings from tests/support/fake-repos.ts).
  */
 import { expect, fixtures, test, type FakeBackend } from '../support/fake-backend'
@@ -20,13 +21,15 @@ function signIn(backend: FakeBackend, instance_role: 'owner' | 'admin'): { g: Fa
   return { g, settings: new FakeSettings(backend) }
 }
 
-test('an owner sets up the System workspace, binds it, enrolls into it and removes it', async ({ page, backend }) => {
+test('an owner sets up the System workspace, opens its repository in it and removes it', async ({ page, backend }) => {
   const { g, settings } = signIn(backend, 'owner')
   await page.goto('/hosts')
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click()
-  await expect(page).toHaveURL(/\/settings\/tokens(\?ws=[^#]*)?$/)
+  // Settings is instance-wide: no workspace in the address, none named in the header.
+  await expect(page).toHaveURL(/\/settings\/tokens$/)
+  await expect(page.locator('[data-workspace-mark]')).toHaveCount(0)
   await page.getByRole('tab', { name: 'System' }).click()
-  await expect(page).toHaveURL(/\/settings\/system(\?ws=[^#]*)?$/)
+  await expect(page).toHaveURL(/\/settings\/system$/)
 
   // Not configured yet: Set up creates it allowing `base`, through the confirm dialog.
   await expect(page.getByText('No System workspace')).toBeVisible()
@@ -62,22 +65,26 @@ test('an owner sets up the System workspace, binds it, enrolls into it and remov
     system: true,
     primary_binding: null,
   })
-  const bindings = configured.getByRole('region', { name: 'System bindings' })
-  await expect(bindings).toContainText('No repository is bound yet.')
-  await expect(bindings.getByRole('button')).toHaveCount(0)
-  await expect(bindings.getByRole('link', { name: 'Set up on Repository' })).toHaveAttribute(
-    'href',
-    /\/repository\?tab=source&ws=keel-system$/,
-  )
+  // Its repository, hosts and runs live on the workspace pages; Settings only links there.
+  const contents = configured.getByRole('region', { name: 'System workspace contents' })
+  await expect(contents.locator('[data-system-hosts]')).toHaveText('0')
+  await expect(contents.getByRole('button')).toHaveCount(0)
+  await expect(contents.getByRole('link', { name: 'Repository' })).toHaveAttribute('href', /\/repository\?tab=source&ws=keel-system$/)
+  await expect(contents.getByRole('link', { name: /^Hosts/ })).toHaveAttribute('href', /\/hosts\?ws=keel-system$/)
+  await expect(contents.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', /\/runs\?ws=keel-system$/)
 
-  // Enroll a host into it: the dialog starts on the System workspace.
-  const hosts = configured.getByRole('region', { name: 'System hosts' })
-  await expect(hosts.locator('[data-system-hosts]')).toHaveText('0')
-  await hosts.getByRole('button', { name: 'Add host' }).click()
-  await expect(dialog.getByRole('form', { name: 'Enroll host' }).getByLabel('Workspace')).toHaveValue(SYSTEM_WORKSPACE)
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
+  // Following one switches workspace, visibly: the notice, the header mark, and the way back.
+  await contents.getByRole('link', { name: 'Repository' }).click()
+  await expect(page).toHaveURL(/\/repository\?tab=source&ws=keel-system$/)
+  const notice = page.locator('[data-notice="workspace-switch"]')
+  await expect(notice).toContainText('Switched to Keel system (System).')
+  await expect(page.locator('[data-workspace-mark]')).toHaveAttribute('data-workspace-mark', 'keel-system')
+  await notice.getByRole('button', { name: 'Back to ops' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(page).toHaveURL(/\/repository\?tab=source&ws=ops$/)
+  await expect(page.locator('[data-workspace-mark]')).toHaveAttribute('data-workspace-mark', 'ops')
 
+  await page.goto('/settings/system')
   // Remove: held back until the workspace's name is typed.
   const remove = configured.getByRole('form', { name: 'Remove the System workspace' })
   const button = remove.getByRole('button', { name: 'Remove' })
@@ -115,9 +122,9 @@ test('an admin sees the System tab without the System workspace', async ({ page,
   signIn(backend, 'admin')
   await page.goto('/settings/system')
   // Spec 061 FR-024: the tab opens to admins, with the running build and nothing of spec 060's.
-  await expect(page).toHaveURL(/\/settings\/system(\?ws=[^#]*)?$/)
+  await expect(page).toHaveURL(/\/settings\/system$/)
   const tabs = page.getByRole('tablist', { name: 'Settings' }).getByRole('tab')
-  await expect(tabs).toHaveText(['Tokens', 'Identity', 'System'])
+  await expect(tabs).toHaveText(['Tokens', 'Identity', 'Enrollment', 'System'])
   await expect(page.locator('[data-build-panel]')).toBeVisible()
   await expect(page.locator('[data-system]')).toHaveCount(0)
   expect(backend.received.some((c) => c.type === 'GetSystem')).toBe(false)
