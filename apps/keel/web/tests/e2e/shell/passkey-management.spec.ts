@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test'
 
-import { expect, fixtures, test } from '../../support/fake-backend'
+import { expect, fixtures, test, type FakeBackend } from '../../support/fake-backend'
 import { virtualAuthenticator } from '../../support/webauthn'
 
 const OLD_PHONE = { id: 'b2xkLXBob25l', name: 'Old phone', created: '2026-09-01T08:00:00Z', last_used: null }
@@ -22,6 +22,18 @@ async function openFromMenu(page: Page): Promise<void> {
   await page.getByRole('menuitem', { name: 'Passkeys', exact: true }).click()
   await expect(page).toHaveURL(/\/account\/passkeys$/)
   await expect(page.getByRole('heading', { name: 'Passkeys' })).toBeVisible()
+}
+
+/**
+ * The check registering just made goes stale, as it would once the step-up window passes, so the
+ * next risky change asks for a passkey again (inside the window Keel skips the prompt).
+ */
+function staleCheck(backend: FakeBackend): void {
+  const me = backend.me
+  if (!me) throw new Error('not signed in')
+  const verification = { ...me.verification, verified: false }
+  backend.me = { ...me, verification }
+  backend.push({ type: 'Verification', data: verification })
 }
 
 const list = (page: Page) => page.getByRole('list', { name: 'Your passkeys' })
@@ -94,21 +106,25 @@ test('removes a passkey after confirming and checking it is you', async ({ page,
   backend.passkeys.unshift(OLD_PHONE)
   backend.push({ type: 'Passkeys', data: { items: backend.passkeys } })
   await expect(list(page).getByRole('listitem')).toHaveCount(2)
+  staleCheck(backend)
 
   await page.getByRole('button', { name: 'Remove Old phone' }).click()
   const confirm = page.getByRole('dialog', { name: 'Remove passkey' })
   await expect(confirm).toContainText('Remove the passkey “Old phone”')
-  await expect(confirm).toContainText('ask for one of your passkeys')
-  await confirm.getByRole('button', { name: 'Remove' }).click()
+  await expect(confirm).toContainText('Needs your passkey.')
+  await expect(confirm.locator('[data-change-note]')).toContainText('Your other sessions may be signed out.')
+  await confirm.getByRole('button', { name: 'Confirm' }).click()
 
   const stepUp = page.getByRole('dialog', { name: 'Verify it’s you' })
   await expect(stepUp).toContainText('Remove the passkey “Old phone”')
   await expect(confirm).toBeHidden()
   await stepUp.getByRole('button', { name: 'Use passkey' }).click()
 
+  await expect(confirm).toHaveAttribute('data-change-dialog', 'done')
+  await confirm.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(list(page).getByRole('listitem')).toHaveCount(1)
   await expect(list(page)).not.toContainText('Old phone')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
   const sent = await backend.waitForCmd('Confirm')
   const workLaptop = backend.passkeys[0]
   expect(sent.data.step_up?.credential.id).toBe(workLaptop?.id)
@@ -117,10 +133,11 @@ test('removes a passkey after confirming and checking it is you', async ({ page,
 })
 
 test('cancelling the passkey check keeps the passkey', async ({ page, backend }) => {
+  backend.me = fixtures.me({ verification: fixtures.verification({ enrolled: true }) })
   backend.passkeys = [OLD_PHONE, DESK_KEY]
   await page.goto('/account/passkeys')
   await page.getByRole('button', { name: 'Remove Desk key' }).click()
-  await page.getByRole('dialog', { name: 'Remove passkey' }).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('dialog', { name: 'Remove passkey' }).getByRole('button', { name: 'Confirm' }).click()
   await page.getByRole('dialog', { name: 'Verify it’s you' }).getByRole('button', { name: 'Cancel' }).click()
   const confirm = page.getByRole('dialog', { name: 'Remove passkey' })
   await expect(confirm).toBeVisible()
@@ -135,8 +152,8 @@ test('refuses to remove the last passkey', async ({ page, backend }) => {
   await page.goto('/account/passkeys')
   await page.getByRole('button', { name: 'Remove Desk key' }).click()
   const dialog = page.getByRole('dialog', { name: 'Remove passkey' })
-  await expect(dialog.getByRole('alert')).toHaveText('This is your last passkey, so it cannot be removed.')
-  await dialog.getByRole('button', { name: 'OK' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('This is your last passkey, so it cannot be removed.')
+  await dialog.getByRole('button', { name: 'Dismiss' }).click()
   await expect(dialog).toBeHidden()
   await expect(list(page).getByRole('listitem')).toHaveCount(1)
   expect(backend.passkeys).toEqual([DESK_KEY])
@@ -150,12 +167,13 @@ test('a session revoked during a removal signs out without a fight', async ({ pa
   await addHere(page, 'Work laptop')
   backend.passkeys.unshift(OLD_PHONE)
   backend.push({ type: 'Passkeys', data: { items: backend.passkeys } })
+  staleCheck(backend)
   backend.on('Confirm', (_cmd, { backend: b }) => {
     b.revoke()
     return []
   })
   await page.getByRole('button', { name: 'Remove Old phone' }).click()
-  await page.getByRole('dialog', { name: 'Remove passkey' }).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('dialog', { name: 'Remove passkey' }).getByRole('button', { name: 'Confirm' }).click()
   await page.getByRole('dialog', { name: 'Verify it’s you' }).getByRole('button', { name: 'Use passkey' }).click()
 
   await expect(page.locator('[data-notice="revoked"]')).toBeVisible()

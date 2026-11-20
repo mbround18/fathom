@@ -25,6 +25,8 @@ export interface Change {
   /** What the person asked for: the dialog's title and accessible name. */
   title: string
   tone: ChangeTone
+  /** What confirming costs beyond the preview's summary, shown beside it. */
+  note: string | null
   phase: ChangePhase
   preview: Preview | null
   refusal: Refusal | null
@@ -35,7 +37,7 @@ export interface Change {
 }
 
 export type ChangeEvent =
-  | { type: 'ask'; title: string; tone?: ChangeTone }
+  | { type: 'ask'; title: string; tone?: ChangeTone; note?: string }
   | { type: 'previewed'; preview: Preview }
   | { type: 'refused'; refusal: Refusal; hint: string | null }
   | { type: 'stepUp' }
@@ -50,6 +52,7 @@ export function step(change: Change | null, event: ChangeEvent): Change | null {
     return {
       title: event.title,
       tone: event.tone ?? 'default',
+      note: event.note ?? null,
       phase: 'asking',
       preview: null,
       refusal: null,

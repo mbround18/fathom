@@ -10,7 +10,7 @@
  * is the phase (`asking`, `preview`, `confirming`, `refused`, `done`); `[data-summary]`,
  * `[data-affected]`, `[data-step-up]`; Confirm / Cancel, then Done or Dismiss.
  */
-import { FingerprintIcon } from '@phosphor-icons/react'
+import { FingerprintIcon, WarningIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
 import { CopyBlock, Dialog, PreviewDetails, RefusalText } from '@companion/ui/kit'
 
@@ -25,6 +25,12 @@ function Body({ change }: { change: Change }) {
         <>
           {preview.affected.length === 0 && <p className="text-xs text-muted-foreground">Affects nothing else.</p>}
           <PreviewDetails preview={preview} stepUp="Needs your passkey." />
+          {change.note && (
+            <p data-change-note className="flex items-start gap-1 text-xs text-muted-foreground">
+              <WarningIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
+              <span>{change.note}</span>
+            </p>
+          )}
         </>
       )}
       {change.hint && (

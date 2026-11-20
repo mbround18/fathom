@@ -20,7 +20,7 @@ import { create } from 'zustand'
 import { onServerEvent, sendCmd } from '@/app/connection'
 import { OFFLINE, refusalOf as listRefusalOf, type Refusal } from '@/app/load'
 import { useSession } from '@/app/session-store'
-import { usePasskeys } from '@/features/passkeys/store'
+import { REFUSED_MESSAGES, usePasskeys } from '@/features/passkeys/store'
 import type { Cmd, Event, PasskeyAssertion, RequestId } from '@/protocol/wire'
 
 import { step, type Change, type ChangeEvent, type ChangeTone } from './machine'
@@ -33,6 +33,8 @@ export interface ProposeOptions {
   /** Sees a refusal at either step, for a page that also answers it inline (spec 068). */
   onRefusal?: (refusal: Refusal) => void
   tone?: ChangeTone
+  /** What confirming costs beyond the preview's summary ("other sessions may be signed out"). */
+  note?: string
 }
 
 export interface ChangeState {
@@ -83,6 +85,9 @@ onServerEvent(({ reply_to, event }) => {
 
 function refusalOf(event: Event): Refusal | null {
   if (event.type === 'PasskeyEnrolmentRequired') return ENROL_FIRST
+  if (event.type === 'PasskeyRefused') {
+    return { kind: 'error', code: event.data.reason, message: REFUSED_MESSAGES[event.data.reason] }
+  }
   return listRefusalOf(event)
 }
 
@@ -115,7 +120,14 @@ export const useChange = create<ChangeState>()((set, get) => {
       get().dismiss()
       const gen = ++generation
       opened = { cmd, onResult, options }
-      set({ change: step(null, { type: 'ask', title, ...(options.tone ? { tone: options.tone } : {}) }) })
+      set({
+        change: step(null, {
+          type: 'ask',
+          title,
+          ...(options.tone ? { tone: options.tone } : {}),
+          ...(options.note ? { note: options.note } : {}),
+        }),
+      })
       const id = sendForChange(cmd, gen, (event) => {
         if (event.type === 'Preview') apply(gen, { type: 'previewed', preview: event.data })
         else {

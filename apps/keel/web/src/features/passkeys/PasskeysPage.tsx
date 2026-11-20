@@ -1,24 +1,28 @@
 /**
  * Account → Passkeys (spec 055): the person's own passkeys, with add and remove. The state and
  * the protocol live in ./list-store.ts; adding reuses the enrol dialog (./PasskeyDialogs.tsx,
- * mounted by the shell), and removal's step-up reuses the step-up dialog.
+ * mounted by the shell), and removal goes through the shared change dialog with its step-up.
  */
-import { FingerprintIcon, KeyIcon, PlusIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@companion/ui'
+import { FingerprintIcon, KeyIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { Button } from '@companion/ui'
 import { EmptyState, LoadState, Page, PageHeader } from '@companion/ui/kit'
 import { useEffect } from 'react'
 
+import { useChange } from '@/app/change/store'
 import type { PasskeyInfo } from '@/protocol/wire'
 
-import { usePasskeyList, type Removal } from './list-store'
+import { usePasskeyList } from './list-store'
+
+const REMOVE_NOTE = 'You will no longer be able to use it with Keel. Your other sessions may be signed out.'
+
+function remove(passkey: PasskeyInfo): void {
+  useChange.getState().propose(
+    'Remove passkey',
+    { type: 'PreviewPasskeyRemove', data: { id: passkey.id } },
+    undefined,
+    { tone: 'destructive', note: REMOVE_NOTE },
+  )
+}
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -28,8 +32,6 @@ function When({ iso }: { iso: string }) {
 }
 
 function Row({ passkey }: { passkey: PasskeyInfo }) {
-  const startRemove = usePasskeyList((s) => s.startRemove)
-  const busy = usePasskeyList((s) => s.removal !== null)
   return (
     <li
       data-passkey={passkey.id}
@@ -58,9 +60,8 @@ function Row({ passkey }: { passkey: PasskeyInfo }) {
       <Button
         variant="ghost"
         size="sm"
-        disabled={busy}
         aria-label={`Remove ${passkey.name}`}
-        onClick={() => void startRemove(passkey)}
+        onClick={() => remove(passkey)}
       >
         <TrashIcon aria-hidden />
         <span className="hidden sm:inline">Remove</span>
@@ -107,111 +108,6 @@ function List() {
   )
 }
 
-function RemoveBody({ removal }: { removal: Removal }) {
-  const confirmRemove = usePasskeyList((s) => s.confirmRemove)
-  const cancelRemove = usePasskeyList((s) => s.cancelRemove)
-  const { passkey, phase, preview, error } = removal
-
-  if (phase === 'refused')
-    return (
-      <>
-        <DialogDescription>“{passkey.name}” was not removed.</DialogDescription>
-        <p
-          role="alert"
-          data-refusal
-          className="border border-status-warn/60 bg-status-warn/10 p-1.5 text-xs break-words text-status-warn"
-        >
-          {error}
-        </p>
-        <DialogFooter>
-          <Button onClick={cancelRemove}>OK</Button>
-        </DialogFooter>
-      </>
-    )
-
-  if (phase === 'previewing' || !preview)
-    return (
-      <>
-        <DialogDescription>“{passkey.name}”</DialogDescription>
-        <p role="status" data-pane-state="loading" className="text-xs text-muted-foreground">
-          Checking with Keel…
-        </p>
-        <DialogFooter>
-          <Button variant="ghost" onClick={cancelRemove}>
-            Cancel
-          </Button>
-        </DialogFooter>
-      </>
-    )
-
-  const removing = phase === 'removing'
-  return (
-    <>
-      <DialogDescription>{preview.summary}</DialogDescription>
-      {preview.affected.length > 0 && (
-        <ul aria-label="Affects" className="border border-border bg-background/40 px-2 text-xs">
-          {preview.affected.map((a) => (
-            <li key={a} className="border-t border-border py-1 break-words first:border-t-0">
-              {a}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="flex items-start gap-1 text-xs text-muted-foreground">
-        <WarningIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
-        <span>You will no longer be able to use it with Keel. Your other sessions may be signed out.</span>
-      </p>
-      {preview.step_up && (
-        <p className="flex items-start gap-1 text-xs text-muted-foreground">
-          <FingerprintIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
-          <span>Keel will ask for one of your passkeys to confirm.</span>
-        </p>
-      )}
-      {removing && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Removing…
-        </p>
-      )}
-      <DialogFooter>
-        <Button variant="ghost" disabled={removing} onClick={cancelRemove}>
-          Cancel
-        </Button>
-        <Button variant="destructive" disabled={removing} onClick={() => void confirmRemove()}>
-          <TrashIcon aria-hidden />
-          Remove
-        </Button>
-      </DialogFooter>
-    </>
-  )
-}
-
-/** The removal's dialog. Hidden while the step-up dialog asks for the passkey. */
-function RemoveDialog() {
-  const removal = usePasskeyList((s) => s.removal)
-  const cancelRemove = usePasskeyList((s) => s.cancelRemove)
-  const open = removal !== null && removal.phase !== 'verifying'
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        // Closing mid-Confirm would hide the answer; the buttons are disabled then too.
-        if (!o && removal?.phase !== 'removing') cancelRemove()
-      }}
-    >
-      <DialogContent
-        data-remove-dialog={removal?.phase}
-        showCloseButton={removal?.phase !== 'removing'}
-        className="sm:max-w-md"
-      >
-        <DialogHeader>
-          <DialogTitle>Remove passkey</DialogTitle>
-        </DialogHeader>
-        {removal && <RemoveBody removal={removal} />}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export default function PasskeysPage() {
   const load = usePasskeyList((s) => s.load)
   const reset = usePasskeyList((s) => s.reset)
@@ -242,7 +138,6 @@ export default function PasskeysPage() {
         </p>
       )}
       <List />
-      <RemoveDialog />
     </Page>
   )
 }

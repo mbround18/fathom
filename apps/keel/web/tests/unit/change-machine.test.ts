@@ -26,6 +26,7 @@ describe('change machine', () => {
     expect(asking()).toEqual({
       title: 'Add grant',
       tone: 'default',
+      note: null,
       phase: 'asking',
       preview: null,
       refusal: null,
@@ -33,6 +34,7 @@ describe('change machine', () => {
       created: null,
     })
     expect(step(null, { type: 'ask', title: 'Remove', tone: 'destructive' })?.tone).toBe('destructive')
+    expect(step(null, { type: 'ask', title: 'Remove', note: 'Signs out other sessions.' })?.note).toBe('Signs out other sessions.')
   })
 
   it('asking → preview → confirming → done', () => {

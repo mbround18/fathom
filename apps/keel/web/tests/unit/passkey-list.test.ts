@@ -1,10 +1,10 @@
-/** The Account → Passkeys page's state: list, remove (preview, step-up, confirm). Spec 055. */
+/** The Account → Passkeys page's state: list, add, and removal through the shared change dialog. Spec 055. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useChange } from '@/app/change/store'
 import { usePasskeyList } from '@/features/passkeys/list-store'
 import { useSession } from '@/app/session-store'
 import {
-  ENROLMENT_REQUIRED as REFUSED_MESSAGES_ENROL,
   OFFLINE,
   REFUSED_MESSAGES,
   setAuthenticator,
@@ -13,8 +13,8 @@ import {
 import { toB64Url, type Authenticator, type CredentialLike } from '@/protocol/webauthn'
 import type { PasskeyInfo, Preview } from '@/protocol/wire'
 
-import { FakeSocket } from './fake-socket'
-import { frames, lastCmd, ME, resetSession, signIn, timers } from './session-helpers'
+import type { FakeSocket } from './fake-socket'
+import { frames, lastCmd, ME, resetSession, signIn } from './session-helpers'
 
 const b = (...x: number[]) => new Uint8Array(x).buffer
 
@@ -58,12 +58,13 @@ async function loaded(items: PasskeyInfo[] = [LAPTOP, PHONE]): Promise<FakeSocke
   return s
 }
 
-/** Loaded, with the removal of `PHONE` previewed by `p`. */
-async function previewed(p: Preview = preview()): Promise<FakeSocket> {
+/** Loaded, with the removal of `PHONE` proposed in the shared change dialog. */
+async function proposed(): Promise<FakeSocket> {
   const s = await loaded()
-  const started = usePasskeyList.getState().startRemove(PHONE)
-  answer(s, 'PreviewPasskeyRemove', { type: 'Preview', data: p })
-  await started
+  useChange.getState().propose('Remove passkey', { type: 'PreviewPasskeyRemove', data: { id: PHONE.id } }, undefined, {
+    tone: 'destructive',
+    note: 'Your other sessions may be signed out.',
+  })
   return s
 }
 
@@ -71,6 +72,7 @@ beforeEach(() => {
   resetSession()
   usePasskeys.getState().close()
   usePasskeyList.getState().reset()
+  useChange.getState().dismiss()
   get.mockReset().mockResolvedValue(assertion)
   setAuthenticator({ create: () => Promise.resolve(null), get: (o) => get(o) })
 })
@@ -143,149 +145,33 @@ describe('list', () => {
 })
 
 describe('remove', () => {
-  it('previews the removal and waits for confirmation', async () => {
-    const s = await loaded()
-    const started = usePasskeyList.getState().startRemove(PHONE)
-    expect(lastCmd(s, 'PreviewPasskeyRemove')?.cmd).toEqual({ type: 'PreviewPasskeyRemove', data: { id: 'Ag' } })
-    expect(usePasskeyList.getState().removal).toMatchObject({ passkey: PHONE, phase: 'previewing', preview: null })
+  it('previews in the change dialog, destructive, with the note', async () => {
+    const s = await proposed()
+    expect(lastCmd(s, 'PreviewPasskeyRemove')?.cmd?.data).toEqual({ id: PHONE.id })
     answer(s, 'PreviewPasskeyRemove', { type: 'Preview', data: preview() })
-    await started
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'confirm', preview: preview(), error: null })
-    expect(lastCmd(s, 'Confirm')).toBeUndefined()
+    const c = useChange.getState().change
+    expect(c?.phase).toBe('preview')
+    expect(c?.tone).toBe('destructive')
+    expect(c?.note).toBe('Your other sessions may be signed out.')
   })
 
   it('refuses the last passkey with a clear message', async () => {
-    const s = await loaded([LAPTOP])
-    const started = usePasskeyList.getState().startRemove(LAPTOP)
+    const s = await proposed()
     answer(s, 'PreviewPasskeyRemove', { type: 'PasskeyRefused', data: { reason: 'last_passkey' } })
-    await started
-    expect(usePasskeyList.getState().removal).toMatchObject({
-      phase: 'refused',
-      error: REFUSED_MESSAGES.last_passkey,
-    })
+    const c = useChange.getState().change
+    expect(c?.phase).toBe('refused')
+    expect(c?.refusal).toEqual({ kind: 'error', code: 'last_passkey', message: REFUSED_MESSAGES.last_passkey })
   })
 
-  it('confirms without step-up when the preview does not need it, then refreshes', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    expect(lastCmd(s, 'Confirm')?.cmd).toEqual({ type: 'Confirm', data: { preview_id: 'pv-1' } })
-    expect(usePasskeyList.getState().removal?.phase).toBe('removing')
-    expect(usePasskeys.getState().dialog).toBeNull()
-    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'pv-1' } }, { type: 'Passkeys', data: { items: [LAPTOP] } })
-    await confirmed
-    expect(usePasskeyList.getState()).toMatchObject({ removal: null, items: [LAPTOP] })
-    expect(count(s, 'ListPasskeys')).toBe(1)
-  })
-
-  it('asks for a passkey first when the preview needs step-up, and carries it on Confirm', async () => {
-    const s = await previewed(preview({ step_up: true }))
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    expect(usePasskeyList.getState().removal?.phase).toBe('verifying')
-    expect(usePasskeys.getState().dialog).toEqual({
-      kind: 'step_up',
-      mode: 'assert',
-      summary: 'Remove the passkey “Phone”',
-    })
-    const verified = usePasskeys.getState().verify()
-    answer(s, 'PasskeyBegin', { type: 'PasskeyChallenge', data: { ceremony: 'c-9', options: VERIFY_OPTIONS } })
-    await verified
-    await vi.waitFor(() => expect(lastCmd(s, 'Confirm')).toBeDefined())
-    expect(lastCmd(s, 'Confirm')?.cmd).toEqual({
-      type: 'Confirm',
-      data: {
-        preview_id: 'pv-1',
-        step_up: {
-          ceremony: 'c-9',
-          credential: {
-            id: 'AQ',
-            rawId: 'AQ',
-            response: { authenticatorData: 'BA', clientDataJSON: 'BQ', signature: 'Bg' },
-            type: 'public-key',
-          },
-        },
-      },
-    })
-    expect(lastCmd(s, 'PasskeyFinish')).toBeUndefined()
-    expect(usePasskeyList.getState().removal?.phase).toBe('removing')
-    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'pv-1' } }, { type: 'Passkeys', data: { items: [LAPTOP] } })
-    await confirmed
-    expect(usePasskeyList.getState()).toMatchObject({ removal: null, items: [LAPTOP] })
-    expect(count(s, 'ListPasskeys')).toBe(1)
-  })
-
-  it('goes back to the confirmation when step-up is cancelled, sending nothing', async () => {
-    const s = await previewed(preview({ step_up: true }))
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    usePasskeys.getState().close()
-    await confirmed
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'confirm', error: null })
-    expect(lastCmd(s, 'Confirm')).toBeUndefined()
-  })
-
-  it('shows a refusal of the Confirm and refreshes the list', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    answer(s, 'Confirm', { type: 'PasskeyRefused', data: { reason: 'last_passkey' } })
-    await confirmed
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'refused', error: REFUSED_MESSAGES.last_passkey })
-    expect(count(s, 'ListPasskeys')).toBe(2)
-  })
-
-  it('says to register a passkey when Confirm answers PasskeyEnrolmentRequired', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    answer(s, 'Confirm', { type: 'PasskeyEnrolmentRequired' })
-    await confirmed
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'refused', error: REFUSED_MESSAGES_ENROL })
-    expect(usePasskeys.getState().dialog).toBeNull()
-  })
-
-  it('shows Denied and OpError replies verbatim', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    answer(s, 'Confirm', { type: 'OpError', data: { code: 'preview_void', message: 'That preview expired.' } })
-    await confirmed
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'refused', error: 'That preview expired.' })
-  })
-
-  it('cancel closes the removal and ignores a late answer', async () => {
-    const s = await loaded()
-    const started = usePasskeyList.getState().startRemove(PHONE)
-    usePasskeyList.getState().cancelRemove()
+  it('takes the list that follows Confirmed on the same reply', async () => {
+    const s = await proposed()
     answer(s, 'PreviewPasskeyRemove', { type: 'Preview', data: preview() })
-    await started
-    expect(usePasskeyList.getState().removal).toBeNull()
-  })
-
-  it('does not fight a Revoked push: it stops without refreshing', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'pv-1' } })
-    s.serverSend({ event: { type: 'Revoked' } })
-    await confirmed
-    expect(usePasskeyList.getState()).toMatchObject({ status: 'idle', items: [], removal: null })
-    expect(count(s, 'ListPasskeys')).toBe(1)
-  })
-
-  it('settles a removal left waiting when the session is revoked', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    s.serverSend({ event: { type: 'Revoked' } })
-    await confirmed
-    expect(usePasskeyList.getState()).toMatchObject({ status: 'idle', removal: null })
-  })
-
-  it('a dropped socket fails the waiting removal and reloads after reconnecting', async () => {
-    const s = await previewed()
-    const confirmed = usePasskeyList.getState().confirmRemove()
-    s.serverClose(1001)
-    await confirmed
-    expect(usePasskeyList.getState().removal).toMatchObject({ phase: 'refused' })
-    timers.shift()?.()
-    const s2 = FakeSocket.last()
-    expect(s2).not.toBe(s)
-    s2.open()
-    expect(count(s2, 'ListPasskeys')).toBe(1)
+    const done = useChange.getState().confirm()
+    await done
+    answer(s, 'Confirm', { type: 'Confirmed', data: { preview_id: 'pv-1' } }, { type: 'Passkeys', data: { items: [LAPTOP] } })
+    expect(useChange.getState().change?.phase).toBe('done')
+    expect(usePasskeyList.getState().items).toEqual([LAPTOP])
+    expect(count(s, 'Confirm')).toBe(1)
   })
 })
 
