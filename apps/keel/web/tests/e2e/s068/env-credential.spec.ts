@@ -24,6 +24,11 @@ for (const size of WIDTHS) {
       expect(await backend.waitForCmd('PreviewCredentialCreate')).toMatchObject({
         data: { name: 'registry-token', kind: 'env_value', value: 's3cr3t' },
       })
+      // The value leaves the form as soon as it is sent: still gone once the dialog closes.
+      const dialog = page.getByRole('dialog', { name: 'New credential' })
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
       await expect(form.getByLabel('Value')).toHaveValue('')
     })
   })

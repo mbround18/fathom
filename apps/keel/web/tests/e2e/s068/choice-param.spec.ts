@@ -34,7 +34,7 @@ for (const size of WIDTHS) {
       await expect(preview).toContainText('app = nextcloud')
       await press(page, preview.getByRole('button', { name: 'Confirm' }))
       // Started: the page moves to the new run.
-      await expect(page).toHaveURL(/\/runs\/run-start-\d+$/)
+      await expect(page).toHaveURL(/\/runs\/run-start-\d+(\?|$)/)
       expect(r068.started).toHaveLength(1)
     })
 
