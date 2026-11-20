@@ -220,6 +220,7 @@ async fn repository(
     let create_as = CreateAs {
         primary: true,
         ensure_default,
+        ..CreateAs::default()
     };
     bindings::preview_create_in(
         app,

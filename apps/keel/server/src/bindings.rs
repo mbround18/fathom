@@ -406,16 +406,23 @@ pub async fn preview_create(app: &AppState, req: &Request<'_>, spec: BindingSpec
     if let Err(e) = require(app, req, ACTION, Capability::Administer, ws).await {
         return e;
     }
-    preview_create_in(
-        app,
-        req,
-        ws,
-        &slug,
-        spec,
-        "binding_create",
-        CreateAs::default(),
-    )
-    .await
+    // A workspace's first binding becomes its primary repository: until one is primary, nothing
+    // in the workspace can run.
+    let unset: Result<bool, _> =
+        sqlx::query_scalar("select primary_binding is null from workspaces where id = $1")
+            .bind(ws)
+            .fetch_one(&app.db)
+            .await;
+    let create_as = match unset {
+        Ok(true) => CreateAs {
+            primary: true,
+            only_if_none: true,
+            ..CreateAs::default()
+        },
+        Ok(false) => CreateAs::default(),
+        Err(e) => return db_failed(&e),
+    };
+    preview_create_in(app, req, ws, &slug, spec, "binding_create", create_as).await
 }
 
 /// What a confirmed create does besides the binding (spec 066 `PreviewWorkspaceRepository`).
@@ -423,6 +430,9 @@ pub async fn preview_create(app: &AppState, req: &Request<'_>, spec: BindingSpec
 pub(crate) struct CreateAs {
     /// Make it the workspace's primary binding, in the same transaction.
     pub primary: bool,
+    /// With `primary`: only while the workspace still has none at confirm, so a primary chosen
+    /// between preview and confirm is kept.
+    pub only_if_none: bool,
     /// The workspace had no `default` project at preview: create it first. `spec.project` is
     /// then the id it gets, unless another create got there first.
     pub ensure_default: bool,
@@ -665,16 +675,20 @@ async fn create(
             },
         )
         .await?;
-        if create_as.primary {
-            sqlx::query(
+        let primary_set = create_as.primary
+            && sqlx::query(
                 "update workspaces set primary_binding = $1, primary_set_by = $2, \
-                 primary_set_at = now() where id = $3",
+                 primary_set_at = now() where id = $3 and (primary_binding is null or not $4)",
             )
             .bind(id)
             .bind(caller.user.id)
             .bind(ws)
+            .bind(create_as.only_if_none)
             .execute(&mut *tx)
-            .await?;
+            .await?
+            .rows_affected()
+                == 1;
+        if primary_set {
             audit::record(
                 &mut tx,
                 Entry {

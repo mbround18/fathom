@@ -189,8 +189,10 @@ async fn primary_is_set_cleared_and_checked() {
         return;
     };
     let src = Source::new(&manifest(&[]));
-    let id = bind(&h, &src).await;
-    assert_eq!(primary_of(&h).await, None, "a plain binding is not primary");
+    let first = bind(&h, &src).await;
+    assert_eq!(primary_of(&h).await, Some(first), "the first binding becomes primary");
+    let id = bind(&h, &Source::new(&manifest(&[]))).await;
+    assert_eq!(primary_of(&h).await, Some(first), "a later binding leaves the primary alone");
 
     let (_, out) = h
         .confirm(Cmd::PreviewWorkspacePrimary {
