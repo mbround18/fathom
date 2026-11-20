@@ -427,3 +427,41 @@ async fn hosts_are_named_as_actor_and_target() {
     assert_eq!(gone[0].names, json!({}));
     h.db.drop().await;
 }
+
+#[tokio::test]
+async fn a_pre_approved_claim_names_its_approver() {
+    let Some(h) = Harness::new("audit_list_approver").await else {
+        return;
+    };
+    let alice = h.sign_in("1", "alice").await;
+    h.verified(&alice).await;
+    let ws = h.workspace(&alice, "web").await;
+    let mut tx = h.db.app.begin().await.unwrap();
+    audit::record(
+        &mut tx,
+        Entry {
+            actor: &Actor::System,
+            action: "join_preapproved_claimed",
+            workspace: Some(keel_core::WorkspaceId(ws)),
+            target: json!({}),
+            decision: Decision::Allowed,
+            reason: None,
+            context: json!({"approved_by": alice.user.id.to_string()}),
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let (items, _) = h
+        .list(
+            &alice,
+            list(Some(ws), &["join_preapproved_claimed"], None, 10),
+        )
+        .await;
+    assert_eq!(items.len(), 1);
+    assert_eq!(
+        items[0].names["approved_by"],
+        json!(alice.user.display_name)
+    );
+    h.db.drop().await;
+}
