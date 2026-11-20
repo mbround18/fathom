@@ -247,7 +247,6 @@ const SCREENS: Screen[] = [
   { name: 'repository', path: '/repository', ready: h1(/.+/) },
   { name: 'repository-source', path: '/repository?tab=source', ready: async (page) => { await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible() } },
   { name: 'sign-in-methods', path: '/account/sign-in', ready: async (page) => { await expect(page.locator('[data-identity]').first()).toBeVisible() } },
-  { name: 'settings-workspace', path: '/settings/workspace', ready: h1('Settings') },
   {
     name: 'hosts-enrollment',
     path: '/hosts?tab=enrollment',

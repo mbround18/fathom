@@ -89,6 +89,6 @@ a patch.
 
 ## Archive a workspace
 
-Archiving needs the instance owner or admin role. Open **Settings → Workspace**, and under **Danger zone** choose **Archive
-workspace**, then **Confirm**. An archived workspace leaves the switcher; links to it open your
+Archiving needs the instance owner or admin role. Open **Teams**, choose **Archive** (the archive
+icon) on the workspace's row, then **Confirm**. An archived workspace leaves the switcher; links to it open your
 first workspace instead.

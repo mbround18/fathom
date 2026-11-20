@@ -25,7 +25,7 @@ test('an owner sets up the System workspace, binds it, enrolls into it and remov
   const { g, settings } = signIn(backend, 'owner')
   await page.goto('/hosts')
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click()
-  await expect(page).toHaveURL(/\/settings\/workspace(\?ws=[^#]*)?$/)
+  await expect(page).toHaveURL(/\/settings\/tokens(\?ws=[^#]*)?$/)
   await page.getByRole('tab', { name: 'System' }).click()
   await expect(page).toHaveURL(/\/settings\/system(\?ws=[^#]*)?$/)
 
@@ -78,7 +78,7 @@ test('an owner sets up the System workspace, binds it, enrolls into it and remov
   // Enroll a host into it: the dialog starts on the System workspace.
   const hosts = configured.getByRole('region', { name: 'System hosts' })
   await expect(hosts.locator('[data-system-hosts]')).toHaveText('0')
-  await hosts.getByRole('button', { name: 'Enroll host' }).click()
+  await hosts.getByRole('button', { name: 'Add host' }).click()
   await expect(dialog.getByRole('form', { name: 'Enroll host' }).getByLabel('Workspace')).toHaveValue(SYSTEM_WORKSPACE)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
@@ -122,7 +122,7 @@ test('an admin sees the System tab without the System workspace', async ({ page,
   // Spec 061 FR-024: the tab opens to admins, with the running build and nothing of spec 060's.
   await expect(page).toHaveURL(/\/settings\/system(\?ws=[^#]*)?$/)
   const tabs = page.getByRole('tablist', { name: 'Settings' }).getByRole('tab')
-  await expect(tabs).toHaveText(['Workspace', 'Tokens', 'Identity', 'System'])
+  await expect(tabs).toHaveText(['Tokens', 'Identity', 'System'])
   await expect(page.locator('[data-build-panel]')).toBeVisible()
   await expect(page.locator('[data-system]')).toHaveCount(0)
   expect(backend.received.some((c) => c.type === 'GetSystem')).toBe(false)

@@ -1,56 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
 import { canSeeSettings, resolveTab, showsSettings, visibleTabs } from '@/features/settings/tabs'
-import type { Me, MeGrant } from '@/protocol/wire'
 
-const ALL = ['workspace', 'tokens', 'identity', 'system']
-
-function user(grants: Partial<MeGrant>[]): Me {
-  return {
-    id: 'u1',
-    display_name: 'Ana',
-    email: null,
-    instance_role: 'user',
-    grants: grants.map((g): MeGrant => ({ workspace: 'ws1', workspace_slug: 'ws1', role: 'viewer', profiles: [], ...g })),
-    verification: { verified: false, at: null, window_secs: 300, enrolled: false, required: false, recovering: false },
-    keel_version: null,
-    update_dot_dismissed: null,
-    identities: 1,
-  }
-}
+const ALL = ['tokens', 'identity', 'system']
 
 describe('settings tabs', () => {
-  it('owners see every tab, Workspace first and System last', () => {
+  it('owners see every tab, Tokens first and System last', () => {
     expect(visibleTabs('owner')).toEqual(ALL)
   })
   it('admins see every tab, System included (spec 061 FR-024)', () => {
     expect(visibleTabs('admin')).toEqual(ALL)
   })
-  it('users and nobody see none, and no nav entry', () => {
+  it('users and nobody see none, and no nav entry; a workspace admin archives from Teams and sets up the repository on Repository', () => {
     expect(visibleTabs('user')).toEqual([])
     expect(visibleTabs(null)).toEqual([])
     expect(canSeeSettings('user')).toBe(false)
     expect(canSeeSettings('admin')).toBe(true)
     expect(canSeeSettings('owner')).toBe(true)
-    expect(showsSettings('user', user([]), 'ws1')).toBe(false)
+    expect(showsSettings('user')).toBe(false)
+    expect(showsSettings('owner')).toBe(true)
   })
-  it('a ws_admin of the current workspace sees Workspace and the nav entry (spec 066 R10; its join token and relays are on the Hosts page)', () => {
-    const me = user([{ workspace: 'ws1', role: 'ws_admin' }])
-    expect(visibleTabs('user', me, 'ws1')).toEqual(['workspace'])
-    expect(showsSettings('user', me, 'ws1')).toBe(true)
-    expect(visibleTabs('user', me, 'ws2')).toEqual([])
-    expect(showsSettings('user', me, null)).toBe(false)
-    expect(visibleTabs('user', user([{ workspace: 'ws1', role: 'operator' }]), 'ws1')).toEqual([])
-  })
-  it('an unknown or forbidden tab goes to Workspace', () => {
+  it('an unknown or forbidden tab goes to Tokens', () => {
     expect(resolveTab('system', 'owner')).toBe('system')
     expect(resolveTab('system', 'admin')).toBe('system')
-    expect(resolveTab('system', 'user')).toBe('workspace')
-    expect(resolveTab('tokens', 'admin')).toBe('tokens')
-    expect(resolveTab('nope', 'owner')).toBe('workspace')
-    expect(resolveTab(undefined, 'owner')).toBe('workspace')
-    const me = user([{ workspace: 'ws1', role: 'ws_admin' }])
-    expect(resolveTab('tokens', 'user', me, 'ws1')).toBe('workspace')
-    expect(resolveTab('hosts', 'user', me, 'ws1')).toBe('workspace')
+    expect(resolveTab('system', 'user')).toBe('tokens')
+    expect(resolveTab('workspace', 'owner')).toBe('tokens')
+    expect(resolveTab('nope', 'owner')).toBe('tokens')
+    expect(resolveTab(undefined, 'owner')).toBe('tokens')
   })
 })

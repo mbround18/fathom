@@ -66,18 +66,16 @@ async function confirmChange(page: Page, title: string): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
-test('Settings opens on Workspace, titled with the workspace, for an owner with every tab', async ({ page, backend }) => {
+test('Settings opens on Tokens for an owner, and the old Workspace tab lands on Teams', async ({ page, backend }) => {
   setUp(backend)
   await page.goto('/settings')
-  await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
+  await expect(page).toHaveURL(/\/settings\/tokens\?ws=ops$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
-  await expect(page.getByRole('tab')).toHaveText(['Workspace', 'Tokens', 'Identity', 'System'])
-  await expect(page.getByRole('heading', { name: 'Ops: Danger zone' })).toBeVisible()
-  // The repository and forge moved to Repository → Source; Settings points there.
-  await page.locator('[data-moved="repository"]').getByRole('link', { name: 'Repository → Source' }).click()
-  await expect(page).toHaveURL(/\/repository\?tab=source&ws=ops$/)
-  await expect(page.getByRole('heading', { name: 'Primary repository' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveText(['Tokens', 'Identity', 'System'])
+  // Archiving moved to Teams → Workspaces; the repository and forge to Repository → Source.
+  await page.goto('/settings/workspace')
+  await expect(page).toHaveURL(/\/teams(\?ws=ops)?$/)
+  await expect(page.getByRole('button', { name: 'Archive ops' })).toBeVisible()
 })
 
 test('with no primary repository, an admin sets it up on the Repository page itself', async ({ page, backend }) => {
@@ -166,14 +164,10 @@ test('the forge connection is saved, tested and removed', async ({ page, backend
   expect(r.forges.size).toBe(0)
 })
 
-test('a ws_admin of the current workspace sees Settings with the Workspace tab alone', async ({ page, backend }) => {
+test('a ws_admin of the current workspace sees no Settings entry: Repository holds what is theirs', async ({ page, backend }) => {
   setUp(backend, 'user')
   await page.goto('/hosts')
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click()
-  await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
-  await expect(page.getByRole('tab')).toHaveText(['Workspace'])
-  await page.goto('/settings/tokens')
-  await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Settings' })).toHaveCount(0)
 })
 
 test('a user who administers no workspace sees no Settings entry', async ({ page, backend }) => {

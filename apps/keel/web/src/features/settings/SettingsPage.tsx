@@ -1,36 +1,33 @@
 /**
- * Settings (spec 060, spec 066 R10), at `/settings/:tab`. Owners and admins see Workspace,
- * Enrollment, Tokens, Identity and System; the System tab is shaped by role (spec 061 FR-024). A
- * `ws_admin` of the current workspace sees Workspace alone. An unknown or forbidden tab is replaced
- * by Workspace; anyone else is told the page is for admins (the server refuses its reads anyway).
+ * Settings (spec 060, spec 066 R10), at `/settings/:tab`. Owners and admins see Tokens, Identity
+ * and System; the System tab is shaped by role (spec 061 FR-024). An unknown or forbidden tab is
+ * replaced by Tokens; anyone else is told the page is for admins (the server refuses its reads anyway).
  *
  * Changes go through the governance confirm dialog; a Roll from Tokens opens the Enroll dialog's
  * result step, so both are mounted here.
  */
-import { GearSixIcon, IdentificationCardIcon, KeyIcon, ShieldStarIcon, StackIcon } from '@phosphor-icons/react'
+import { GearSixIcon, IdentificationCardIcon, KeyIcon, ShieldStarIcon } from '@phosphor-icons/react'
 import { useEffect, type ReactNode } from 'react'
 import { EmptyState, navigate, Page, PageHeader, Tabs, type Params } from '@companion/ui/kit'
 
 import { useSession } from '@/app/session-store'
-import { useCurrentWorkspace } from '@/app/workspace-store'
 import { EnrollDialog } from '@/features/hosts/EnrollDialog'
 
 import { IdentityTab } from './IdentityTab'
 import { SystemTab } from './SystemTab'
 import { resolveTab, settingsPath, TAB_LABEL, visibleTabs, type SettingsTab } from './tabs'
 import { TokensTab } from './TokensTab'
-import { WorkspaceTab } from './WorkspaceTab'
 
 
 const ICON: Record<SettingsTab, ReactNode> = {
-  workspace: <StackIcon aria-hidden />,
   tokens: <KeyIcon aria-hidden />,
   identity: <IdentificationCardIcon aria-hidden />,
   system: <ShieldStarIcon aria-hidden />,
 }
 
-/** Tabs that moved to the Hosts page, so old links and bookmarks still land. */
+/** Tabs that moved out of Settings, so old links and bookmarks still land. */
 const MOVED: Record<string, string> = {
+  workspace: '/teams',
   hosts: '/hosts?tab=enrollment',
   enrollment: '/hosts?tab=enrollment',
   relays: '/hosts?tab=relays',
@@ -38,8 +35,6 @@ const MOVED: Record<string, string> = {
 
 function Panel({ tab }: { tab: SettingsTab }) {
   switch (tab) {
-    case 'workspace':
-      return <WorkspaceTab />
     case 'tokens':
       return <TokensTab />
     case 'identity':
@@ -52,10 +47,9 @@ function Panel({ tab }: { tab: SettingsTab }) {
 export default function SettingsPage({ params }: { params: Params }) {
   const me = useSession((s) => s.me)
   const role = me?.instance_role
-  const workspace = useCurrentWorkspace()?.id ?? null
   const asked = params.tab
-  const tab = resolveTab(asked, role, me, workspace)
-  const tabs = visibleTabs(role, me, workspace)
+  const tab = resolveTab(asked, role)
+  const tabs = visibleTabs(role)
 
   // A tab that moved to the Hosts page goes there; an unknown, forbidden or missing tab is
   // replaced, so the address says what is shown.
@@ -70,11 +64,11 @@ export default function SettingsPage({ params }: { params: Params }) {
       <PageHeader
         id="settings-title"
         title="Settings"
-        description="The current workspace's danger zone, every token on the instance, how roles come from your identity provider, and this Keel's build."
+        description="Every token on the instance, how roles come from your identity provider, and this Keel's build."
       />
       {tabs.length === 0 ? (
         <EmptyState icon={<GearSixIcon aria-hidden />} title="For admins">
-          Settings are managed by the instance&apos;s owners and admins, and by each workspace&apos;s admins.
+          Settings are managed by the instance&apos;s owners and admins.
         </EmptyState>
       ) : (
         <Tabs
