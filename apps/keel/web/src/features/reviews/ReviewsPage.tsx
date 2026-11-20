@@ -6,7 +6,7 @@
  *
  * The workspace's trusted signers (the early check's list) are edited at the foot of the page.
  */
-import { CaretLeftIcon, CaretRightIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, FingerprintIcon, PlusIcon, ProhibitIcon, XIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
 import {
   ConfirmDialog as Confirm,
@@ -408,17 +408,19 @@ function DecideForm() {
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={!ok}>
+          <FingerprintIcon aria-hidden />
           Approve with passkey
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="destructive"
           size="sm"
           disabled={!ok}
           onClick={() => {
             deny(comment)
           }}
         >
+          <ProhibitIcon aria-hidden />
           Deny
         </Button>
       </div>

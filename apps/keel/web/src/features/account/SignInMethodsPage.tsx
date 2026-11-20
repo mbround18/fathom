@@ -94,7 +94,7 @@ function RowAction({ identity, items }: { identity: IdentityInfo; items: readonl
     )
   const name = `${PROVIDER_LABEL[identity.provider]} ${identity.account_name}`
   return (
-    <Button variant="ghost" size="xs" aria-label={`Remove ${name}`} onClick={() => remove(identity)}>
+    <Button variant="ghost" size="xs" className="text-status-err" aria-label={`Remove ${name}`} onClick={() => remove(identity)}>
       <TrashIcon aria-hidden />
       Remove
     </Button>

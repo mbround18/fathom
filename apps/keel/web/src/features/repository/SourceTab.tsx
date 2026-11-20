@@ -363,6 +363,7 @@ function Forge({ workspace }: { workspace: WorkspaceInfo }) {
             <Button
               type="button"
               variant="ghost"
+              className="text-status-err"
               onClick={() =>
                 propose('Remove forge connection', { type: 'PreviewForgeRemove', data: { workspace: workspace.id } }, reloadOnConfirm(workspace.id))
               }

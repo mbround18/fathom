@@ -231,7 +231,8 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
               </Button>
               <Button
                 size="xs"
-                variant="destructive"
+                variant="ghost"
+                className="text-status-err"
                 onClick={() => propose({ type: 'PreviewBindingRemove', data: { binding: binding.id } })}
               >
                 Remove

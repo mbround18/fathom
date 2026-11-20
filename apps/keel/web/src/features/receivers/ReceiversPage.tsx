@@ -148,7 +148,7 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
                 Disable
               </Button>
             )}
-            <Button size="xs" variant="destructive" onClick={() => propose({ type: 'PreviewReceiverRemove', data: { receiver: r } })}>
+            <Button size="xs" variant="ghost" className="text-status-err" onClick={() => propose({ type: 'PreviewReceiverRemove', data: { receiver: r } })}>
               Remove
             </Button>
           </div>
