@@ -101,7 +101,7 @@ test('with no workspace a page asks for one and names none', async ({ page, back
   owner(backend, [])
   await page.goto('/hosts')
   await expect(page).toHaveURL(/\/hosts$/)
-  await expect(page.getByRole('heading', { name: 'Create a workspace' })).toBeVisible()
+  await expect(page.locator('[data-empty-page="workspace-picker"]')).toContainText('Create a workspace')
   await expect(mark(page)).toHaveCount(0)
   await expect(switcher(page)).toContainText('No workspace')
 })
