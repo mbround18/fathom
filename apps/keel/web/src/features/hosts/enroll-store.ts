@@ -14,7 +14,7 @@
 import { create } from 'zustand'
 
 import { onServerEvent, sendCmd } from '@/app/connection'
-import { useSession } from '@/app/session-store'
+import { ENROL_FIRST, needsStepUp } from '@/app/change/step-up'
 import { usePasskeys } from '@/features/passkeys/store'
 import type { Refusal } from '@/features/teams/store'
 import type { Cmd, Event, PasskeyAssertion, Preview, RequestId } from '@/protocol/wire'
@@ -57,11 +57,6 @@ const OFFLINE: Refusal = {
   kind: 'error',
   code: 'offline',
   message: 'Keel is not connected. Wait for it to reconnect, then try again.',
-}
-const ENROL_FIRST: Refusal = {
-  kind: 'error',
-  code: 'passkey_required',
-  message: 'This change needs a passkey. Register one, then confirm again.',
 }
 
 const handlers = new Map<RequestId, (event: Event) => void>()
@@ -135,9 +130,8 @@ export const useEnroll = create<EnrollState>()((set, get) => {
       const { preview, phase } = get()
       if (!preview || phase !== 'preview') return
       const gen = generation
-      const me = useSession.getState().me
       let stepUp: PasskeyAssertion | null = null
-      if (preview.step_up && !me?.verification.verified && me?.verification.enrolled) {
+      if (needsStepUp(preview)) {
         set({ phase: 'stepping' })
         stepUp = await usePasskeys.getState().requestStepUp(preview.summary)
         if (gen !== generation) return

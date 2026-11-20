@@ -20,7 +20,7 @@ import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, OFFLINE, refusalOf, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
+import { needsStepUp } from '@/app/change/step-up'
 import { usePasskeys } from '@/features/passkeys/store'
 import type {
   Cmd,
@@ -240,9 +240,8 @@ export const useBulkAccept = create<BulkAcceptState>()((set, get) => {
       const b = get().bulk
       if (!b?.preview || b.phase !== 'preview') return
       const { preview } = b
-      const me = useSession.getState().me
       let stepUp: PasskeyAssertion | null | undefined
-      if (preview.step_up && me?.verification.verified !== true && me?.verification.enrolled) {
+      if (needsStepUp(preview)) {
         patch(gen, { phase: 'stepping' })
         stepUp = await usePasskeys.getState().requestStepUp(preview.summary)
         if (gen !== bulkGen) return

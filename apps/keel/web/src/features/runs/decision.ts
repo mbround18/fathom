@@ -16,7 +16,7 @@ import { create } from 'zustand'
 
 import { onServerEvent, sendCmd } from '@/app/connection'
 import { OFFLINE, refusalOf, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
+import { ENROL_FIRST, needsStepUp } from '@/app/change/step-up'
 import { usePasskeys } from '@/features/passkeys/store'
 import type { Cmd, Preview, RequestId } from '@/protocol/wire'
 
@@ -94,8 +94,7 @@ export const useDecision = create<DecisionState>()((set, get) => ({
       return
     }
     set({ busy: true, refusal: null })
-    const verified = useSession.getState().me?.verification.verified ?? false
-    if (preview.step_up && !verified) {
+    if (needsStepUp(preview)) {
       const assertion = await usePasskeys.getState().requestStepUp(preview.summary)
       // Closed: nothing is recorded and the run keeps waiting.
       if (!assertion) {
@@ -128,6 +127,13 @@ onServerEvent(({ reply_to, event }) => {
       break
     case 'Confirmed':
       // The answer follows.
+      break
+    case 'PasskeyEnrolmentRequired':
+      // No passkey to sign the decision with: say so, and open the enrol dialog.
+      mine.delete(reply_to)
+      confirmNext = false
+      useDecision.setState({ refusal: ENROL_FIRST, busy: false })
+      usePasskeys.getState().openEnrol(true)
       break
     case 'Run':
       if (event.data.run.id === s.run) {

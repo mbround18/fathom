@@ -21,7 +21,7 @@ import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
+import { needsStepUp } from '@/app/change/step-up'
 import { signChallenge, usePasskeys } from '@/features/passkeys/store'
 import type {
   Cmd,
@@ -242,8 +242,7 @@ export const useReviews = create<ReviewsState>()((set, get) => ({
       }
       return
     }
-    const verified = useSession.getState().me?.verification.verified ?? false
-    if (p.preview.step_up && !verified) {
+    if (needsStepUp(p.preview)) {
       const assertion = await usePasskeys.getState().requestStepUp(p.preview.summary)
       if (!assertion) return
       send({ type: 'Confirm', data: { preview_id, step_up: assertion } }, p.kind)

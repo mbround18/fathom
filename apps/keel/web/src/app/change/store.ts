@@ -19,11 +19,11 @@ import { create } from 'zustand'
 
 import { onServerEvent, sendCmd } from '@/app/connection'
 import { OFFLINE, refusalOf as listRefusalOf, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
 import { REFUSED_MESSAGES, usePasskeys } from '@/features/passkeys/store'
 import type { Cmd, Event, PasskeyAssertion, RequestId } from '@/protocol/wire'
 
 import { step, type Change, type ChangeEvent, type ChangeTone } from './machine'
+import { ENROL_FIRST, needsStepUp } from './step-up'
 
 export type { Change, ChangePhase, ChangeTone } from './machine'
 
@@ -49,11 +49,6 @@ export interface ChangeState {
   dismiss: () => void
 }
 
-const ENROL_FIRST: Refusal = {
-  kind: 'error',
-  code: 'passkey_required',
-  message: 'This change needs a passkey. Register one, then confirm again.',
-}
 
 type Listener = (cmd: Cmd) => void
 const confirmedListeners = new Set<Listener>()
@@ -143,9 +138,8 @@ export const useChange = create<ChangeState>()((set, get) => {
       const c = get().change
       if (!c?.preview || c.phase !== 'preview') return
       const { preview } = c
-      const me = useSession.getState().me
       let stepUp: PasskeyAssertion | null | undefined
-      if (preview.step_up && me?.verification.verified !== true && me?.verification.enrolled) {
+      if (needsStepUp(preview)) {
         apply(gen, { type: 'stepUp' })
         stepUp = await usePasskeys.getState().requestStepUp(preview.summary)
         if (gen !== generation) return

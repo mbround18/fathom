@@ -19,7 +19,7 @@ import { create } from 'zustand'
 
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { OFFLINE, refusalOf, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
+import { ENROL_FIRST, needsStepUp } from '@/app/change/step-up'
 import { usePasskeys } from '@/features/passkeys/store'
 import type {
   Cmd,
@@ -37,11 +37,6 @@ import { useHosts } from './store'
 
 export type ProfilesPhase = 'closed' | 'edit' | 'asking' | 'preview' | 'stepping' | 'confirming' | 'refused'
 
-const ENROL_FIRST: Refusal = {
-  kind: 'error',
-  code: 'passkey_required',
-  message: 'This change needs a passkey. Register one, then confirm again.',
-}
 
 /** The OpError code while `KEEL_CONVERGE` is off. */
 const FEATURE_DISABLED = 'feature_disabled'
@@ -167,9 +162,8 @@ export const useProfiles = create<ProfilesState>()((set, get) => {
       const { pending, phase, host } = get()
       if (!pending || !host || phase !== 'preview') return
       const gen = generation
-      const me = useSession.getState().me
       let stepUp: PasskeyAssertion | null = null
-      if (pending.step_up && !me?.verification.verified && me?.verification.enrolled) {
+      if (needsStepUp(pending)) {
         set({ phase: 'stepping' })
         stepUp = await usePasskeys.getState().requestStepUp(pending.summary)
         if (gen !== generation) return
