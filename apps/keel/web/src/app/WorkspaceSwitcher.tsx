@@ -34,7 +34,8 @@ import {
 } from './workspace-store'
 import { NoWorkspace } from './WorkspacePicker'
 
-function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The one way to create a workspace: from the switcher, and from Teams → Workspaces. */
+export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const propose = useGovernance((s) => s.propose)
   const chooseWhenListed = useWorkspaceStore((s) => s.chooseWhenListed)
   const [name, setName] = useState('')

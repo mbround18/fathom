@@ -18,38 +18,12 @@ import type { GrantInfo, TeamInfo, WorkspaceInfo } from '@/protocol/wire'
 import { GrantEditor } from './GrantEditor'
 import { ROLE_LABEL } from './labels'
 
+import { CreateWorkspaceDialog } from '@/app/WorkspaceSwitcher'
+
 import { InlineField, InlineForm, ListState, Pane } from './parts'
 import { useGovernance } from './store'
 
 const ROW = 'flex min-h-10 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-sm first:border-t-0'
-
-function NewWorkspace({ onDone }: { onDone: () => void }) {
-  const propose = useGovernance((s) => s.propose)
-  const [slug, setSlug] = useState('')
-  const [name, setName] = useState('')
-  const slugId = useId()
-  const nameId = useId()
-  return (
-    <InlineForm
-      label="New workspace"
-      onSubmit={() => {
-        if (!slug.trim() || !name.trim()) return
-        propose('New workspace', { type: 'PreviewWorkspaceCreate', data: { slug: slug.trim(), name: name.trim() } })
-        onDone()
-      }}
-    >
-      <InlineField label="Slug" htmlFor={slugId}>
-        <Input id={slugId} value={slug} maxLength={63} pattern="[a-z0-9][a-z0-9\-]{0,62}" title="Lowercase letters, digits and dashes" autoComplete="off" onChange={(e) => setSlug(e.target.value)} />
-      </InlineField>
-      <InlineField label="Name" htmlFor={nameId}>
-        <Input id={nameId} value={name} maxLength={64} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-      </InlineField>
-      <Button type="submit" disabled={!slug.trim() || !name.trim()}>
-        Preview
-      </Button>
-    </InlineForm>
-  )
-}
 
 function NewProject({ workspace, onDone }: { workspace: WorkspaceInfo; onDone: () => void }) {
   const propose = useGovernance((s) => s.propose)
@@ -103,14 +77,16 @@ function WorkspaceRow({ ws }: { ws: WorkspaceInfo }) {
             >
               <FolderPlusIcon />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Archive ${ws.slug}`}
-              onClick={() => propose('Archive workspace', { type: 'PreviewWorkspaceArchive', data: { workspace: ws.id } })}
-            >
-              <ArchiveIcon />
-            </Button>
+            {!ws.system && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Archive ${ws.slug}`}
+                onClick={() => propose('Archive workspace', { type: 'PreviewWorkspaceArchive', data: { workspace: ws.id } })}
+              >
+                <ArchiveIcon />
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -146,47 +122,47 @@ function Workspaces() {
       tip={<TermTip term="workspace" />}
       count={workspaces?.length}
       actions={
-        <Button variant="outline" size="sm" aria-expanded={creating} onClick={() => setCreating((c) => !c)}>
-          <PlusIcon aria-hidden />
-          New workspace
-        </Button>
+        canAct && workspaces && workspaces.length > 0 ? (
+          <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+            <PlusIcon aria-hidden />
+            New workspace
+          </Button>
+        ) : undefined
       }
     >
-      {creating && <NewWorkspace onDone={() => setCreating(false)} />}
-      {!creating && (
-        <ListState
-          items={workspaces}
-          refusal={refusal}
-          what="workspaces"
-          onRetry={() => {
-            load('workspaces')
-          }}
-          empty={
-            <EmptyState
-              page="workspaces"
-              title={canAct ? 'Create a workspace' : 'No workspaces yet'}
-              reason="Hosts, bindings and runs all live in a workspace."
-              steps={['Create a workspace.', 'Grant a team access to it.', 'Enroll a host into it.']}
-              action={
-                canAct ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setCreating(true)
-                    }}
-                  >
-                    <PlusIcon aria-hidden />
-                    Create a workspace
-                  </Button>
-                ) : undefined
-              }
-              whoCan="An owner or admin"
-              verb="create workspaces"
-              guide={{ guide: 'getting-started', anchor: 'create-a-workspace' }}
-            />
-          }
-        />
-      )}
+      <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
+      <ListState
+        items={workspaces}
+        refusal={refusal}
+        what="workspaces"
+        onRetry={() => {
+          load('workspaces')
+        }}
+        empty={
+          <EmptyState
+            page="workspaces"
+            title={canAct ? 'Create a workspace' : 'No workspaces yet'}
+            reason="Hosts, bindings and runs all live in a workspace."
+            steps={['Create a workspace.', 'Grant a team access to it.', 'Enroll a host into it.']}
+            action={
+              canAct ? (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setCreating(true)
+                  }}
+                >
+                  <PlusIcon aria-hidden />
+                  Create a workspace
+                </Button>
+              ) : undefined
+            }
+            whoCan="An owner or admin"
+            verb="create workspaces"
+            guide={{ guide: 'getting-started', anchor: 'create-a-workspace' }}
+          />
+        }
+      />
       {workspaces && workspaces.length > 0 && (
         <ul aria-label="Workspaces" className="min-w-0">
           {workspaces.map((ws) => (
