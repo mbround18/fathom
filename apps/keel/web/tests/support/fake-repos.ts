@@ -30,6 +30,18 @@ export class FakeRepos {
   bindings: BindingInfo[] = []
   /** Called once a create is confirmed; ./fake-workspace-repo.ts makes a first binding primary. */
   onCreated: ((binding: BindingInfo) => void) | null = null
+
+  /**
+   * What a confirmed create answers, as the server's shared create path does for both
+   * `PreviewBindingCreate` and `PreviewWorkspaceRepository`: the binding with the jobs its manifest
+   * declares.
+   */
+  created(id: string): Event {
+    this.jobs.set(id, [
+      { name: 'web', playbook: 'playbooks/web.yaml', profiles: ['debian'], inventory: 'prod', blocked: null, defined_at_commit: HEAD },
+    ])
+    return this.binding(id)
+  }
   jobs = new Map<string, JobSummary[]>()
   receivers: ReceiverInfo[] = []
   deliveries: DeliveryInfo[] = []
@@ -121,10 +133,7 @@ export class FakeRepos {
           }
           this.bindings.push(binding)
           this.onCreated?.(binding)
-          this.jobs.set(binding.id, [
-            { name: 'web', playbook: 'playbooks/web.yaml', profiles: ['debian'], inventory: 'prod', blocked: null, defined_at_commit: HEAD },
-          ])
-          return [this.binding(binding.id)]
+          return [this.created(binding.id)]
         })
       }
       case 'ListReceivers':

@@ -126,7 +126,11 @@ test('Sync now syncs the primary, and another can be chosen', async ({ page, bac
   await page.getByLabel('Change primary…').selectOption({ label: 'None' })
   expect((await backend.waitForCmd('PreviewWorkspacePrimary')).data).toEqual({ workspace: g.workspaces[0]?.id, binding: null })
   await confirmChange(page, 'Change primary repository')
-  await expect(page.getByRole('form', { name: 'Set up repository' })).toBeVisible()
+  // The binding is still there, so the page offers it back rather than a blank form.
+  const choose = page.locator('[data-choose-primary]')
+  await expect(choose).toContainText(binding.url)
+  await expect(choose.getByRole('button', { name: 'Use as primary' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Set up repository' })).toHaveCount(0)
 })
 
 test('the forge connection is saved, tested and removed', async ({ page, backend }) => {

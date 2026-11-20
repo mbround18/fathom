@@ -60,7 +60,7 @@ export class FakeWorkspaceRepo {
         }
         this.backend.repos.bindings.push(binding)
         ws.primary_binding = binding.id
-        return [{ type: 'Binding', data: { binding, jobs: [] } }]
+        return [this.backend.repos.created(binding.id)]
       })
     })
     b.on('PreviewWorkspacePrimary', (cmd) => {
