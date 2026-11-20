@@ -19,7 +19,7 @@
  * records the move in `switched`, which the shell shows until the next page.
  */
 import { navigate, slug as slugOf, usePath, useSearchParam } from '@companion/ui/kit'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { create } from 'zustand'
 
 import { useGovernance } from '@/features/teams/store'
@@ -180,6 +180,10 @@ export function useWorkspaceSync(): void {
   const current = useCurrentWorkspace()
   const slug = current?.slug ?? null
   const scoped = isWorkspacePath(path)
+  // A link can name a workspace made since the list loaded (here, or by someone else): ask for the
+  // list once more before falling back, and hold the address until that answer lands. One the list
+  // holds but has archived falls back at once.
+  const recheck = useRef<{ slug: string; items: readonly WorkspaceInfo[] } | null>(null)
 
   useEffect(() => {
     load('workspaces')
@@ -193,6 +197,15 @@ export function useWorkspaceSync(): void {
 
   useEffect(() => {
     if (!loaded || pending !== null) return
+    if (scoped && asked !== null && !items.some((w) => w.slug === asked)) {
+      const r = recheck.current
+      if (r?.slug !== asked) {
+        recheck.current = { slug: asked, items }
+        load('workspaces')
+        return
+      }
+      if (r.items === items) return
+    }
     const { stored } = useWorkspaceStore.getState()
     if (slug !== null && stored !== slug) {
       const moved = linkSwitch(items, stored, current)
@@ -204,5 +217,5 @@ export function useWorkspaceSync(): void {
     }
     const want = scoped ? slug : null
     if (asked !== want) syncAddress(want)
-  }, [loaded, pending, asked, slug, scoped, items, current])
+  }, [loaded, pending, asked, slug, scoped, items, current, load])
 }

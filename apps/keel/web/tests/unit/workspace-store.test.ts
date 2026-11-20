@@ -204,6 +204,10 @@ describe('the store and the address', () => {
     act(() => {
       useGovernance.setState({ workspaces: [PAYMENTS] })
     })
+    // ops vanished: the list is asked for once more (the answer is the same) before falling back.
+    act(() => {
+      useGovernance.setState({ workspaces: [PAYMENTS] })
+    })
     expect(view.result.current?.slug).toBe('payments')
     expect(localStorage.getItem(STORAGE_KEY)).toBe('payments')
   })
@@ -262,8 +266,25 @@ describe('the store and the address', () => {
     history.replaceState(null, '', '/runs?ws=gone')
     useGovernance.setState({ workspaces: [] })
     const view = mount()
+    // An unknown slug asks for the list again first; the address holds until the answer lands.
+    expect(location.search).toBe('?ws=gone')
+    act(() => {
+      useGovernance.setState({ workspaces: [] })
+    })
     expect(view.result.current).toBeNull()
     expect(location.search).toBe('')
+  })
+
+  it('a link to a workspace made since the list loaded waits for the list, then opens it', () => {
+    useGovernance.setState({ workspaces: [OPS] })
+    history.replaceState(null, '', '/runs?ws=payments')
+    const view = mount()
+    expect(location.search).toBe('?ws=payments')
+    act(() => {
+      useGovernance.setState({ workspaces: [OPS, PAYMENTS] })
+    })
+    expect(view.result.current?.slug).toBe('payments')
+    expect(location.search).toBe('?ws=payments')
   })
 })
 
