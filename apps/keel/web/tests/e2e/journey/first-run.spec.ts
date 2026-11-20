@@ -72,7 +72,8 @@ for (const size of WIDTHS) {
       await confirm(page, 'New workspace')
       const ws = g.workspaces[0]
       if (!ws) throw new Error('no workspace was created')
-      await expect(page).toHaveURL(/[?&]ws=ops(&|$)/)
+      // Teams is instance-wide, so its address carries no ?ws=; the new workspace is current.
+      await expect(page.locator('[data-current-workspace]')).toHaveAttribute('data-current-workspace', 'ops')
 
       // 2. Repository: with nothing set up, an owner gets the form right on the page.
       await nav(page, 'Repository')
@@ -95,14 +96,14 @@ for (const size of WIDTHS) {
       const receiver = page.getByRole('form', { name: 'New receiver' })
       await receiver.getByLabel('Name').fill('forge-main')
       await receiver.getByRole('button', { name: 'Preview receiver' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+      await confirm(page, 'New receiver')
       const secret = page.getByRole('region', { name: 'Receiver secret' })
       await secret.getByRole('button', { name: 'I have copied it' }).click()
       await expect(secret).toBeHidden()
       const item = page.getByRole('listitem', { name: 'Receiver forge-main' })
       await item.getByLabel('Bind to').selectOption({ label: `${URL} @ main` })
       await item.getByRole('button', { name: 'Bind', exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+      await confirm(page, 'Bind forge-main')
       await expect(item.getByRole('list', { name: 'Bound bindings' })).toContainText(URL)
 
       // 4. A host: added to the inventory with its token, then its runner enrolls.
