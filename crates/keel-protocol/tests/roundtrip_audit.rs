@@ -57,6 +57,7 @@ fn audit_entries_round_trip() {
             decision: AuditDecision::Denied,
             reason: Some("token_scope".into()),
             context: json!({}),
+            names: json!({"host": "web-1"}),
         }],
         next: Some(7),
     };
@@ -71,8 +72,10 @@ fn audit_kinds_are_unique_and_snake_dotted() {
         assert!(seen.insert(*k), "{k} listed twice");
         assert!(
             !k.is_empty()
-                && k.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.'),
+                && k.bytes().all(|b| b.is_ascii_lowercase()
+                    || b.is_ascii_digit()
+                    || b == b'_'
+                    || b == b'.'),
             "{k}"
         );
     }

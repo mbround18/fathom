@@ -377,25 +377,13 @@ pub(crate) async fn list(
         .unwrap_or(DEFAULT_PAGE)
         .clamp(1, keel_protocol::MAX_AUDIT_PAGE);
     // One more than asked, to know whether there is a next page.
-    let rows = match sqlx::query(
-        "select a.seq, a.id, a.at, a.actor, a.actor_detail ->> 'display_name' as user_name, \
-         h.inventory_name as host_name, r.name as receiver_name, a.action, a.workspace_id, \
-         w.name as workspace_name, a.target, a.decision, a.reason, a.context \
-         from audit_event a \
-         left join workspaces w on w.id = a.workspace_id \
-         left join hosts h on a.actor like 'host:%' and h.id::text = substr(a.actor, 6) \
-         left join receivers r on a.actor like 'receiver:%' and r.id::text = substr(a.actor, 10) \
-         where ($1::uuid is null or a.workspace_id = $1) \
-         and (cardinality($2::text[]) = 0 or a.action = any($2)) \
-         and ($3::bigint is null or a.seq < $3) \
-         order by a.seq desc limit $4",
-    )
-    .bind(workspace)
-    .bind(&actions)
-    .bind(before)
-    .bind(i64::from(limit) + 1)
-    .fetch_all(&app.db)
-    .await
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(list_sql()))
+        .bind(workspace)
+        .bind(&actions)
+        .bind(before)
+        .bind(i64::from(limit) + 1)
+        .fetch_all(&app.db)
+        .await
     {
         Ok(rows) => rows,
         Err(e) => return crate::bindings::db_failed(&e),
@@ -415,6 +403,52 @@ pub(crate) async fn list(
         items,
         next,
     }]
+}
+
+/// What each target key names, and where: `(key, column of x, table x)`. The entry's `names`
+/// carries the name of each one still there, so a sentence reads "revoked web-1", not an id.
+const TARGET_NAMES: &[(&str, &str, &str)] = &[
+    ("host", "inventory_name", "hosts"),
+    ("run", "job_name", "runs"),
+    ("binding", "url || ' @ ' || x.branch", "repo_bindings"),
+    ("user", "display_name", "users"),
+    ("team", "name", "teams"),
+    ("receiver", "name", "receivers"),
+    ("credential", "name", "credentials"),
+    ("inventory", "name", "inventories"),
+    ("zone", "name", "zones"),
+    ("relay", "name", "relays"),
+];
+
+/// `ListAudit`'s query, built only from the constants above, never from input: newest first, the
+/// actor named from the event (a user), the host or the receiver, and the target's ids named from
+/// their tables (a malformed id names nothing).
+fn list_sql() -> String {
+    let names: Vec<String> = TARGET_NAMES
+        .iter()
+        .map(|(key, column, table)| {
+            format!(
+                "'{key}', (select x.{column} from {table} x where x.id = \
+                 (case when a.target ->> '{key}' ~ '^[0-9a-fA-F-]{{36}}$' \
+                 then (a.target ->> '{key}')::uuid end))"
+            )
+        })
+        .collect();
+    format!(
+        "select a.seq, a.id, a.at, a.actor, a.actor_detail ->> 'display_name' as user_name, \
+         h.inventory_name as host_name, r.name as receiver_name, a.action, a.workspace_id, \
+         w.name as workspace_name, a.target, a.decision, a.reason, a.context, \
+         jsonb_strip_nulls(jsonb_build_object({})) as names \
+         from audit_event a \
+         left join workspaces w on w.id = a.workspace_id \
+         left join hosts h on a.actor like 'host:%' and h.id::text = substr(a.actor, 6) \
+         left join receivers r on a.actor like 'receiver:%' and r.id::text = substr(a.actor, 10) \
+         where ($1::uuid is null or a.workspace_id = $1) \
+         and (cardinality($2::text[]) = 0 or a.action = any($2)) \
+         and ($3::bigint is null or a.seq < $3) \
+         order by a.seq desc limit $4",
+        names.join(", ")
+    )
 }
 
 fn entry_info(row: &sqlx::postgres::PgRow) -> Result<keel_protocol::AuditEntryInfo, sqlx::Error> {
@@ -440,6 +474,7 @@ fn entry_info(row: &sqlx::postgres::PgRow) -> Result<keel_protocol::AuditEntryIn
         },
         reason: row.try_get("reason")?,
         context: row.try_get("context")?,
+        names: row.try_get("names")?,
     })
 }
 

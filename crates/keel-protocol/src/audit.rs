@@ -46,6 +46,10 @@ pub struct AuditEntryInfo {
     /// Extra detail; keys depend on the action.
     #[ts(type = "Record<string, unknown>")]
     pub context: serde_json::Value,
+    /// The names of what `target` points at, by the same key (`host`, `run`, `binding`, `user`,
+    /// `team`, `receiver`, `credential`, `inventory`, `zone`, `relay`), for those still there.
+    #[ts(type = "Record<string, string>")]
+    pub names: serde_json::Value,
 }
 
 /// Every action the server records (`audit_event.action`). The server checks its own source

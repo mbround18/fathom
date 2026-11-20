@@ -42,4 +42,9 @@ reason: string | null,
 /**
  * Extra detail; keys depend on the action.
  */
-context: Record<string, unknown>, };
+context: Record<string, unknown>, 
+/**
+ * The names of what `target` points at, by the same key (`host`, `run`, `binding`, `user`,
+ * `team`, `receiver`, `credential`, `inventory`, `zone`, `relay`), for those still there.
+ */
+names: Record<string, string>, };

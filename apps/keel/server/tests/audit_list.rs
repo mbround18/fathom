@@ -200,6 +200,11 @@ impl Harness {
 
     /// Records one allowed event directly.
     async fn record(&self, actor: &Actor, action: &str, ws: Option<Uuid>) {
+        self.record_on(actor, action, ws, Uuid::from_u128(77)).await;
+    }
+
+    /// Records one allowed event against `host`.
+    async fn record_on(&self, actor: &Actor, action: &str, ws: Option<Uuid>, host: Uuid) {
         let mut tx = self.db.app.begin().await.unwrap();
         audit::record(
             &mut tx,
@@ -207,7 +212,7 @@ impl Harness {
                 actor,
                 action,
                 workspace: ws.map(keel_core::WorkspaceId),
-                target: json!({"host": Uuid::from_u128(77).to_string()}),
+                target: json!({"host": host.to_string()}),
                 decision: Decision::Allowed,
                 reason: None,
                 context: json!({}),
@@ -270,9 +275,15 @@ async fn newest_first_paged_and_filtered() {
     assert_eq!(created.decision, AuditDecision::Allowed);
 
     // Pages of two follow on without gaps or overlaps.
-    let (p1, n1) = h.list(&alice, list(Some(ws), &["host_revoked"], None, 2)).await;
-    let (p2, n2) = h.list(&alice, list(Some(ws), &["host_revoked"], n1, 2)).await;
-    let (p3, n3) = h.list(&alice, list(Some(ws), &["host_revoked"], n2, 2)).await;
+    let (p1, n1) = h
+        .list(&alice, list(Some(ws), &["host_revoked"], None, 2))
+        .await;
+    let (p2, n2) = h
+        .list(&alice, list(Some(ws), &["host_revoked"], n1, 2))
+        .await;
+    let (p3, n3) = h
+        .list(&alice, list(Some(ws), &["host_revoked"], n2, 2))
+        .await;
     assert_eq!((p1.len(), p2.len(), p3.len()), (2, 2, 1));
     assert_eq!(n1, Some(p1[1].seq));
     assert_eq!(n2, Some(p2[1].seq));
@@ -324,8 +335,11 @@ async fn a_viewer_reads_only_their_workspace_and_refusals_are_audited() {
     // Both refusals are in the log, against the workspace asked for (or none).
     let (log, _) = h.list(&alice, list(None, &["list_audit"], None, 10)).await;
     assert_eq!(log.len(), 2, "{log:?}");
-    assert!(log.iter().all(|e| e.decision == AuditDecision::Denied
-        && e.actor == format!("user:{}", bob.user.id)));
+    assert!(
+        log.iter()
+            .all(|e| e.decision == AuditDecision::Denied
+                && e.actor == format!("user:{}", bob.user.id))
+    );
     assert_eq!(log[0].workspace, None);
     assert_eq!(log[0].reason.as_deref(), Some("instance_admin_only"));
     assert_eq!(log[1].workspace, Some(other));
@@ -374,7 +388,7 @@ async fn a_token_reads_only_its_own_workspace() {
 }
 
 #[tokio::test]
-async fn a_host_actor_is_named_by_its_inventory_name() {
+async fn hosts_are_named_as_actor_and_target() {
     let Some(h) = Harness::new("audit_list_host_actor").await else {
         return;
     };
@@ -388,8 +402,13 @@ async fn a_host_actor_is_named_by_its_inventory_name() {
         .execute(&h.db.owner)
         .await
         .unwrap();
-    h.record(&Actor::Host(host), "host_outside_runs_reported", Some(ws))
-        .await;
+    h.record_on(
+        &Actor::Host(host),
+        "host_outside_runs_reported",
+        Some(ws),
+        host,
+    )
+    .await;
     let (items, _) = h
         .list(
             &alice,
@@ -399,5 +418,12 @@ async fn a_host_actor_is_named_by_its_inventory_name() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].actor, format!("host:{host}"));
     assert_eq!(items[0].actor_name.as_deref(), Some("web-1"));
+    // The target is named too; a host that is gone (or a bad id) names nothing.
+    assert_eq!(items[0].names, json!({"host": "web-1"}));
+    h.record(&Actor::System, "host_revoked", Some(ws)).await;
+    let (gone, _) = h
+        .list(&alice, list(Some(ws), &["host_revoked"], None, 10))
+        .await;
+    assert_eq!(gone[0].names, json!({}));
     h.db.drop().await;
 }
