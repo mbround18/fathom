@@ -8,6 +8,9 @@ yourself; see [Your first run](#your-first-run).
 The first person to sign in becomes the instance **owner**. This guide assumes you are that person,
 or an instance admin.
 
+Until the workspace has its first run, **Runs** (where Keel opens) shows these steps as a
+checklist, with what is done and where to do the rest; see [The setup checklist](#the-setup-checklist).
+
 Keel shows you every change before making it. You fill in a form, choose **Preview** (or the
 form's own preview button), check what will change, and choose **Confirm**. A preview lapses after
 5 minutes. Some changes also ask for your passkey in a **Verify it's you** dialog. If you have no
@@ -114,6 +117,14 @@ the one **Repository** catalogues.
 6. Back on **Receivers**, find your receiver, choose the binding under **Bind to**, and choose
    **Bind**.
 
+Until the first sync builds the catalog, **Repository** shows the sync as it goes: **Fetch the
+repository**, **Build the catalog**, then **Ready**, when the tabs fill in. Choose **Sync now** to
+sync straight away. If the fetch fails, Keel says why in words (for example, that the branch doesn't
+exist on the remote); choose **Check the source** to fix the URL, branch, credential or host key,
+then **Try again**. Keel fetches the repository when you add it, so a sync started from the page is
+the only one it can show in progress. If Keel fetched the branch but could not build the catalog,
+the page says so, and the Keel server log has the reason.
+
 To let Keel open pull requests on this repository, for example when you add a host, also connect
 the forge. See [Workspaces](workspaces.md#connect-a-forge). Further branches are bound from
 **Repository → Source**; see [Bindings and credentials](bindings.md#bind-a-repository).
@@ -146,3 +157,22 @@ To stop it instead, choose **Deny**. A run that nobody answers expires after 24 
 
 If the binding is in signed mode and the new commits are not all signed by a trusted signer, the
 run waits for a review instead. See [Reviews and trusted signers](reviews.md#approve-or-deny-a-change).
+
+## The setup checklist
+
+While a workspace has no runs, **Runs** shows **Set up this workspace**: the steps on this page,
+in order, and how many are done.
+
+1. **Set up the repository**: the primary repository. Done shows its URL and branch.
+2. **Sync it**: Keel has fetched it and built the catalog. Done shows the commit and how many
+   playbooks it found. If the last sync failed, the step says why.
+3. **Bind a receiver**: a receiver delivers pushes to the repository. This step is optional.
+   Without a receiver, Keel checks for new commits at the repository's poll interval.
+4. **Add a host**: at least one enrolled host that isn't revoked. Done shows how many.
+5. **Start the first run**: once the repository is synced and there is a host, start a job from
+   **Repository → Jobs**, or push to the bound branch.
+
+Each unfinished step links to where it is done, and the next one you can take is the highlighted
+button. Setting up the repository and receivers needs a workspace admin. Adding hosts, syncing and
+starting runs needs an operator or workspace admin. If you can't do a step, the checklist says who
+can. Once the workspace has a run, **Runs** lists runs and the checklist goes away.

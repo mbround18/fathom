@@ -21,7 +21,7 @@ import {
   PageHeader,
   useSearchParam,
 } from '@companion/ui/kit'
-import { useCallback, useId, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useId, useMemo } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
@@ -31,6 +31,9 @@ import type { RunInfo } from '@/protocol/wire'
 import { waitingText } from './approval'
 import { ErrorLine, StateBadge } from './parts'
 import { short, useRuns } from './store'
+
+/** Only an empty workspace needs it, so it loads on its own. */
+const SetupChecklist = lazy(() => import('@/features/setup/SetupChecklist'))
 
 /** No runs in the workspace yet (spec 063 FR-011, FR-012). */
 function NoRuns({ canAct }: { canAct: boolean }) {
@@ -165,7 +168,10 @@ export default function RunsPage() {
         />
       )}
       {workspace && !failed && loaded && shown.length === 0 && variant !== 'no-match' && (
-        <NoRuns canAct={variant === 'guided'} />
+        // An empty workspace is usually one that isn't set up yet: what's left, and where to do it.
+        <Suspense fallback={<LoadState loading label="Loading…" />}>
+          <SetupChecklist runs={runs.length} fallback={<NoRuns canAct={variant === 'guided'} />} />
+        </Suspense>
       )}
       {workspace && !failed && !(loaded && shown.length === 0) && (
         <DataTable<RunInfo>
