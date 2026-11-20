@@ -13,6 +13,8 @@ import {
   FIELD,
   H2,
   LABEL,
+  Link,
+  LINK,
   LoadFailed,
   Page,
   PageHeader,
@@ -162,7 +164,17 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className={LABEL}>Syncs</h3>
           {receiver.bindings.length === 0 && (
-            <p className="text-muted-foreground">No binding yet: deliveries are recorded but sync nothing.</p>
+            <p className="text-muted-foreground">
+              No binding yet: deliveries are recorded but sync nothing.
+              {canAct && bindings.length === 0 && (
+                <>
+                  {' '}
+                  <Link to="/repository?tab=source" className={LINK}>
+                    Set up the repository first
+                  </Link>
+                </>
+              )}
+            </p>
           )}
           <ul aria-label="Bound bindings" className="flex min-w-0 flex-col">
             {receiver.bindings.map((b) => (
@@ -198,10 +210,16 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
               size="sm"
               variant="outline"
               disabled={!binding}
+              aria-describedby={binding ? undefined : `${id}-bind-why`}
               onClick={() => propose({ type: 'PreviewReceiverBind', data: { receiver: r, binding } })}
             >
               Bind
             </Button>
+            {!binding && (
+              <p id={`${id}-bind-why`} className="w-full text-muted-foreground">
+                Choose a binding for this receiver to sync.
+              </p>
+            )}
           </div>
         )}
       </div>

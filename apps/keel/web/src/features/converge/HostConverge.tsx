@@ -50,7 +50,7 @@ export function ConvergeSelected({ hosts, binding }: { hosts: readonly HostInfo[
         variant="outline"
         data-converge-selected
         disabled={blocked !== null}
-        aria-describedby={blocked !== null && hosts.length > 0 ? 'converge-blocked' : undefined}
+        aria-describedby={blocked !== null ? 'converge-blocked' : undefined}
         onClick={() => {
           if (binding === null) return
           preview({ binding_id: binding, hosts: { kind: 'hosts', ids: hosts.map((h) => h.id) }, check: false })
@@ -59,7 +59,7 @@ export function ConvergeSelected({ hosts, binding }: { hosts: readonly HostInfo[
         <ArrowsClockwiseIcon aria-hidden />
         Converge…
       </Button>
-      {blocked !== null && hosts.length > 0 && (
+      {blocked !== null && (
         <span id="converge-blocked" className="text-xs text-muted-foreground">
           {blocked}
           {binding === null && <NoPrimaryLink />}
@@ -114,11 +114,19 @@ export function HostConverge({ host, binding }: { host: HostInfo; binding: strin
           </Button>
         )}
       </div>
-      {binding === null && (
+      {binding === null ? (
         <p data-no-primary className="text-muted-foreground">
           Nothing runs on this host until its workspace has a primary repository.
           <NoPrimaryLink />
         </p>
+      ) : host.state === 'revoked' ? (
+        <p className="text-muted-foreground">A revoked host can’t be converged.</p>
+      ) : (
+        !may && (
+          <p data-who-can className="text-muted-foreground">
+            An operator or workspace admin for every profile of this host can converge it.
+          </p>
+        )
       )}
       {host.converge === null ? (
         <p className="text-muted-foreground">Not converged yet.</p>

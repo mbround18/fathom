@@ -42,6 +42,11 @@ function Detail({ inventory, group, canAdd }: { inventory: CatalogInventory; gro
         )
       }
     >
+      {!canAdd && editable && (
+        <p data-who-can className="text-muted-foreground">
+          An operator or workspace admin can add hosts here.
+        </p>
+      )}
       {group.parent && (
         <Part title="Parent">
           <ItemButton item={groupItem(inventory.path, group.parent)}>{group.parent}</ItemButton>

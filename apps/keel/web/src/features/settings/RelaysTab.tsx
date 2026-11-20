@@ -551,7 +551,7 @@ function Relays({ canEdit }: { canEdit: boolean }) {
             size="sm"
             variant="outline"
             disabled={zones.length === 0}
-            title={zones.length === 0 ? 'Create a zone first.' : undefined}
+            aria-describedby={zones.length === 0 ? 'relays-need-zone' : undefined}
             onClick={() => {
               openEditor(null)
             }}
@@ -561,6 +561,11 @@ function Relays({ canEdit }: { canEdit: boolean }) {
           </Button>
         )}
       </div>
+      {canEdit && zones.length === 0 && (
+        <p id="relays-need-zone" className="text-xs text-muted-foreground">
+          A relay serves a zone. Create a zone above first.
+        </p>
+      )}
       <SectionIntro guide={RELAYS_GUIDE}>Keel dials each relay and carries its zone&apos;s runner sessions through it. Revoking one cuts it off at once.</SectionIntro>
       {relays.refusal && workspace ? (
         <LoadFailed

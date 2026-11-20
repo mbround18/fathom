@@ -85,11 +85,21 @@ function AskForm({ host }: { host: HostInfo }) {
             />
           </label>
         )}
-        <Button type="submit" variant="outline" disabled={asking || host.state === 'revoked'}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={asking || host.state === 'revoked'}
+          aria-describedby={host.state === 'revoked' ? `${problemId}-revoked` : undefined}
+        >
           <QuestionIcon aria-hidden />
           {asking ? 'Asking…' : 'Ask'}
         </Button>
       </div>
+      {host.state === 'revoked' && (
+        <p id={`${problemId}-revoked`} className="text-muted-foreground">
+          A revoked host can’t answer queries.
+        </p>
+      )}
       {touched && problem !== null && (
         <p id={problemId} className="text-status-err">
           {problem}

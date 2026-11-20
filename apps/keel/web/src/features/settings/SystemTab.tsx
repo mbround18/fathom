@@ -70,11 +70,16 @@ function Profiles({ system }: { system: SystemInfo }) {
             setText(e.target.value)
           }}
         />
-        <Button type="submit" size="sm" disabled={!changed || profiles.length === 0}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!changed || profiles.length === 0}
+          aria-describedby={profiles.length === 0 ? 'system-profiles-empty' : undefined}
+        >
           Save
         </Button>
       </div>
-      {profiles.length === 0 && <p className="text-xs text-status-err">Allow at least one profile.</p>}
+      {profiles.length === 0 && <p id="system-profiles-empty" className="text-xs text-status-err">Allow at least one profile.</p>}
     </form>
   )
 }

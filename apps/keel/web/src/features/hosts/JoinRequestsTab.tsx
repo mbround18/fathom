@@ -496,7 +496,18 @@ function SelectionBar() {
             Clear selection
           </Button>
         )}
-        <Button size="xs" className="ml-auto" disabled={selected === 0} onClick={openBulk}>
+        {selected === 0 && (
+          <span id="join-accept-why" className="ml-auto text-xs text-muted-foreground">
+            Select requests to accept them together.
+          </span>
+        )}
+        <Button
+          size="xs"
+          className={selected === 0 ? undefined : 'ml-auto'}
+          disabled={selected === 0}
+          aria-describedby={selected === 0 ? 'join-accept-why' : undefined}
+          onClick={openBulk}
+        >
           <CheckIcon aria-hidden />
           Accept selected ({String(selected)})
         </Button>

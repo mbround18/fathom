@@ -49,6 +49,11 @@ function Detail({ job, canRun }: { job: JobInfo; canRun: boolean }) {
             {job.blocked}
           </p>
         )}
+        {!canRun && (
+          <p data-who-can className="text-muted-foreground">
+            An operator or workspace admin can run this job.
+          </p>
+        )}
         <Part title="Playbook">
           <ItemLink tab="playbooks" item={job.playbook} />
         </Part>

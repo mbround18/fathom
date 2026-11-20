@@ -77,7 +77,7 @@ function ProjectField({ id, value, onChange }: { id: string; value: string; onCh
           Loading projects…
         </p>
       ) : projects.length === 0 ? (
-        <p data-no-projects className="text-xs text-muted-foreground">
+        <p id={`${id}-none`} data-no-projects className="text-xs text-muted-foreground">
           This workspace has no projects yet.{' '}
           <Link to="/teams" className="text-accent-neon underline underline-offset-2">
             Create one in Teams
@@ -184,9 +184,18 @@ export function NewBinding() {
         <Input id={`${id}-poll`} inputMode="numeric" value={poll} onChange={(e) => setPoll(e.target.value)} />
       </FormField>
       <div className="flex items-start sm:col-span-2">
-        <Button type="submit" disabled={project === ''}>
+        <Button
+          type="submit"
+          disabled={project === ''}
+          aria-describedby={project === '' ? (projects.length === 0 ? `${id}-project-none` : `${id}-project-why`) : undefined}
+        >
           Preview binding
         </Button>
+        {project === '' && projects.length > 0 && (
+          <p id={`${id}-project-why`} className="ml-2 self-center text-xs text-muted-foreground">
+            Choose a project first.
+          </p>
+        )}
       </div>
     </form>
   )
@@ -312,12 +321,20 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
             <Button
               variant="outline"
               disabled={!grant}
+              aria-describedby={grant ? undefined : `${id}-grant-why`}
               onClick={() =>
                 propose({ type: 'PreviewCredentialGrant', data: { credential: grant, binding: binding.id, profiles: [] } })
               }
             >
               Grant
             </Button>
+            {!grant && (
+              <p id={`${id}-grant-why`} className="w-full text-xs text-muted-foreground">
+                {credentials.length === 0
+                  ? 'No credentials yet. Add one under Credentials below.'
+                  : 'Choose a credential to grant.'}
+              </p>
+            )}
             {granted.map((c) => (
               <Button
                 key={c.id}
