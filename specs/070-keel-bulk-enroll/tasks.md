@@ -281,8 +281,8 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
   - add the flag to the server configuration guide where `KEEL_CONVERGE` is documented.
 - [x] T042 [P] Add a pointer section to `specs/055-ansible-repo-control-plane/contracts/join.md` naming the optional `keel.preapproved` claim and linking `specs/070-keel-bulk-enroll/contracts/join.md`.
 - [ ] T043 Run the impeccable polish pass on `BulkAcceptDialog.tsx`, `PreapprovedTokens.tsx` and the changed `JoinRequestsTab.tsx` and `HostsPage.tsx`, desktop and mobile in one batch.
-- [ ] T044 Main session only: the full gate (`scripts/ci.sh`) once on the combined branch. Report wall time, the slowest steps, the delta against the last pass, and one idea for speeding it up.
-- [ ] T045 Run `scripts/hygiene.sh`; remove the agent worktrees and branches after merging, and prune build cache if images were built.
+- [x] T044 Main session only: the full gate (`scripts/ci.sh`) once on the combined branch. Report wall time, the slowest steps, the delta against the last pass, and one idea for speeding it up.
+- [x] T045 Run `scripts/hygiene.sh`; remove the agent worktrees and branches after merging, and prune build cache if images were built.
 
 ## Dependencies
 
