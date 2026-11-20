@@ -30,6 +30,28 @@ pub const TTL: Duration = Duration::minutes(5);
 /// The most previews one session may hold; making another drops its oldest.
 pub const MAX_PER_SESSION: usize = 32;
 
+/// Who may learn that a confirmed change happened: the audience of its `Changed` push.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// The change belongs to this workspace: sessions that may view it.
+    Workspace(Uuid),
+    /// The change sits outside any workspace: every signed-in session.
+    Instance,
+    /// The user's own things: only that user's sessions.
+    User(Uuid),
+}
+
+impl Scope {
+    /// The workspace a `Changed` push names.
+    #[must_use]
+    pub const fn workspace(self) -> Option<Uuid> {
+        match self {
+            Scope::Workspace(w) => Some(w),
+            Scope::Instance | Scope::User(_) => None,
+        }
+    }
+}
+
 /// What to show for a new preview.
 #[derive(Debug, Clone)]
 pub struct Draft {
@@ -37,6 +59,16 @@ pub struct Draft {
     pub summary: String,
     pub affected: Vec<String>,
     pub step_up: bool,
+    /// Who hears about it once it is confirmed.
+    pub scope: Scope,
+}
+
+/// A confirmed preview: the operation to run, and what to tell others once it ran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Confirmed<T> {
+    pub op: T,
+    pub action: String,
+    pub scope: Scope,
 }
 
 /// Why a `Confirm` was refused. [`ConfirmError::code`] is the `OpError` code.
@@ -104,6 +136,8 @@ struct Pending<T> {
     /// Creation order, for evicting a session's oldest preview.
     order: u64,
     step_up: bool,
+    action: String,
+    scope: Scope,
     op: T,
 }
 
@@ -165,6 +199,8 @@ impl<T> Previews<T> {
                 created: now,
                 order: self.next.fetch_add(1, Ordering::Relaxed),
                 step_up: draft.step_up,
+                action: draft.action.clone(),
+                scope: draft.scope,
                 op,
             },
         );
@@ -179,12 +215,13 @@ impl<T> Previews<T> {
         }
     }
 
-    /// Consumes the preview and returns its operation, or says why not.
+    /// Consumes the preview and returns its operation with its action and scope, or says why
+    /// not.
     pub async fn confirm(
         &self,
         c: Confirmation<'_>,
         verifier: &dyn StepUpVerifier,
-    ) -> Result<T, ConfirmError> {
+    ) -> Result<Confirmed<T>, ConfirmError> {
         let step_up = self.check(&c)?;
         if step_up {
             let now = self.clock.now();
@@ -205,7 +242,11 @@ impl<T> Previews<T> {
         self.check(&c)?;
         self.lock()
             .remove(&c.preview_id)
-            .map(|p| p.op)
+            .map(|p| Confirmed {
+                op: p.op,
+                action: p.action,
+                scope: p.scope,
+            })
             .ok_or(ConfirmError::Unknown)
     }
 

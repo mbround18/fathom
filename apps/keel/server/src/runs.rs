@@ -38,7 +38,7 @@ use crate::bindings::{
 };
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 use crate::sync::Trigger;
 
@@ -1380,6 +1380,7 @@ async fn preview_run_start(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     );
@@ -1434,6 +1435,7 @@ async fn preview_cancel(app: &AppState, req: &Request<'_>, run: Uuid) -> Vec<Eve
             summary: format!("Cancel run {run} of job {job}."),
             affected: hosts,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1987,6 +1989,7 @@ async fn preview_policy_upsert(app: &AppState, req: &Request<'_>, spec: PolicySp
             summary,
             affected: Vec::new(),
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -2148,6 +2151,7 @@ async fn preview_policy_remove(app: &AppState, req: &Request<'_>, id: Uuid) -> V
             summary,
             affected: Vec::new(),
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

@@ -31,7 +31,7 @@ use crate::dispatch::Request;
 use crate::hosts::{pending, preview, recheck};
 use crate::identity::Caller;
 use crate::join::{self, JoinAttempt, JoinError};
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// What the admin is told before confirming (spec 070 US2 scenario 2).
@@ -418,6 +418,7 @@ async fn preview_mint(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -599,6 +600,7 @@ async fn preview_retire(app: &AppState, req: &Request<'_>, jti: String) -> Vec<E
             summary,
             affected: waiting,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

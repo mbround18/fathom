@@ -27,7 +27,7 @@ use uuid::Uuid;
 use crate::audit::{self, Decision, Entry};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 use crate::sync::{self, Source, SyncError, Trigger};
 
@@ -587,6 +587,7 @@ pub(crate) async fn preview_create_in(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -807,6 +808,7 @@ pub async fn preview_update(app: &AppState, req: &Request<'_>, upd: BindingUpdat
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -971,6 +973,7 @@ pub async fn preview_signed_mode(
             summary,
             affected,
             step_up: !on,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1067,6 +1070,7 @@ pub async fn preview_status(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1161,6 +1165,7 @@ pub async fn preview_remove(app: &AppState, req: &Request<'_>, binding: Uuid) ->
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

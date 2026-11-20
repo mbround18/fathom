@@ -648,9 +648,21 @@ pub(crate) async fn confirm(
         }
     };
     match result {
-        Ok(op) => {
+        Ok(done) => {
             let mut out = vec![Event::Confirmed { preview_id }];
-            out.extend(op(app.clone(), req.caller.clone()).await);
+            out.extend((done.op)(app.clone(), req.caller.clone()).await);
+            // A refused op changed nothing; otherwise tell every session allowed to see it,
+            // this one included, so each of its tabs reloads.
+            if !out
+                .iter()
+                .any(|e| matches!(e, Event::OpError { .. } | Event::Denied { .. }))
+            {
+                let changed = Event::Changed {
+                    action: done.action,
+                    workspace: done.scope.workspace(),
+                };
+                let _ = app.changes.send((done.scope, changed));
+            }
             out
         }
         Err(e) => match passkeys::confirm_refused(app, req, &e).await {

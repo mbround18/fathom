@@ -47,7 +47,7 @@ use crate::bindings::{db_failed, enum_from, enum_str, internal, not_found, op_er
 use crate::dispatch::{PendingOp, Request};
 use crate::governance::{check_admin, deny};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// The token's prefix (and version).
@@ -926,6 +926,7 @@ async fn preview_enroll(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )
@@ -1347,6 +1348,7 @@ async fn preview_profiles(
             summary,
             affected: vec![name],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     );
@@ -1614,6 +1616,7 @@ async fn preview_revoke(app: &AppState, req: &Request<'_>, host: Uuid) -> Vec<Ev
             ),
             affected: vec![name],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1763,6 +1766,7 @@ async fn preview_rotate(app: &AppState, req: &Request<'_>, kind: SshCaKind) -> V
             summary,
             affected: vec![format!("{} CA", enum_str(&kind))],
             step_up: true,
+            scope: Scope::Instance,
         },
         op,
     )

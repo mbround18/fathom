@@ -56,7 +56,7 @@ use crate::bindings::{db_failed, enum_from, internal, not_found, op_error, requi
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
 use crate::passkeys::{BoundAssertion, Passkeys};
-use crate::preview::{Draft, StepUpVerifier};
+use crate::preview::{Draft, Scope, StepUpVerifier};
 use crate::serve::AppState;
 
 /// The most commits a review group lists.
@@ -1263,6 +1263,7 @@ async fn preview_override(
         ),
         affected: hosts,
         step_up: true,
+        scope: Scope::Workspace(ctx.ws),
     };
     challenge_preview(app, req, session, &scope, draft, slot, op).await
 }
@@ -1533,6 +1534,7 @@ async fn preview_deny(
             ),
             affected: ctx.hosts,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1831,6 +1833,7 @@ async fn preview_baseline(
         summary,
         affected: scope.hosts.clone(),
         step_up: true,
+        scope: Scope::Workspace(ws),
     };
     challenge_preview(app, req, session, &scope, draft, slot, op).await
 }
@@ -1998,6 +2001,7 @@ async fn preview_signer_add(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -2075,6 +2079,7 @@ async fn preview_signer_remove(app: &AppState, req: &Request<'_>, signer: Uuid) 
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

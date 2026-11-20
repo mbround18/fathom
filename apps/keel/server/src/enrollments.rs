@@ -22,7 +22,7 @@ use crate::dispatch::Request;
 use crate::governance::{self, Fail, check_admin, deny, origin, ts};
 use crate::hosts::{self, NewEnrollment};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// The most enrolments `ListEnrollments` returns.
@@ -261,6 +261,7 @@ pub async fn preview_revoke(app: &AppState, req: &Request<'_>, enrollment: Uuid)
         e.inventory_name, e.workspace_slug
     );
     let affected = vec![e.inventory_name.clone()];
+    let scope = Scope::Workspace(e.workspace);
     let op = governance::pending(move |app, caller| async move {
         let ws = Some(e.workspace);
         let step: governance::Step = async {
@@ -290,6 +291,7 @@ pub async fn preview_revoke(app: &AppState, req: &Request<'_>, enrollment: Uuid)
         summary,
         affected,
         step_up: true,
+        scope,
     };
     governance::preview(app, req, draft, op)
 }
@@ -331,6 +333,7 @@ pub async fn preview_roll(app: &AppState, req: &Request<'_>, enrollment: Uuid) -
         }
     );
     let affected = vec![e.inventory_name.clone()];
+    let scope = Scope::Workspace(e.workspace);
     let op = governance::pending(move |app, caller| async move {
         let ws = Some(e.workspace);
         if let Err(code) = check_admin(&caller) {
@@ -399,6 +402,7 @@ pub async fn preview_roll(app: &AppState, req: &Request<'_>, enrollment: Uuid) -
         summary,
         affected,
         step_up: true,
+        scope,
     };
     governance::preview(app, req, draft, op)
 }

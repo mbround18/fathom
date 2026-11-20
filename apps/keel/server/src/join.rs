@@ -51,7 +51,7 @@ use crate::dispatch::Request;
 use crate::governance::{check_admin, deny};
 use crate::hosts::{self, pending, preview, recheck};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::runner_listener::RunnerPath;
 use crate::serve::AppState;
 
@@ -1276,6 +1276,7 @@ async fn preview_accept(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1316,6 +1317,7 @@ async fn preview_reject(
             ),
             affected: vec![fp],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1680,6 +1682,7 @@ async fn preview_issue(
             summary,
             affected: vec!["join token".to_owned()],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1721,6 +1724,7 @@ async fn preview_rotate(app: &AppState, req: &Request<'_>, ws: Uuid, days: u16) 
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1895,6 +1899,7 @@ async fn preview_disable(app: &AppState, req: &Request<'_>, ws: Uuid) -> Vec<Eve
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1995,6 +2000,7 @@ async fn preview_key_rotate(app: &AppState, req: &Request<'_>) -> Vec<Event> {
                 .to_owned(),
             affected: vec!["join signing key".to_owned()],
             step_up: true,
+            scope: Scope::Instance,
         },
         op,
     )

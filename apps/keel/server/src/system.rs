@@ -22,7 +22,7 @@ use uuid::Uuid;
 use crate::dispatch::Request;
 use crate::governance::{Fail, Step, deny, internal, origin, pending, preview, record, settle};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// The System workspace's reserved slug; workspace create refuses it.
@@ -290,6 +290,7 @@ async fn configure(
             summary,
             affected: vec![],
             step_up: true,
+            scope: Scope::Instance,
         },
         op,
     )
@@ -456,6 +457,7 @@ async fn remove(app: &AppState, req: &Request<'_>) -> Vec<Event> {
             summary,
             affected,
             step_up: true,
+            scope: Scope::Instance,
         },
         op,
     )

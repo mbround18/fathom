@@ -31,7 +31,7 @@ use crate::bindings::{
 };
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::seal::MasterKey;
 use crate::serve::AppState;
 
@@ -347,6 +347,7 @@ pub async fn preview_create(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )
@@ -457,6 +458,7 @@ pub async fn preview_rotate(
             summary,
             affected: vec![name],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -588,6 +590,7 @@ pub async fn preview_grant(
             summary,
             affected: vec![name, label],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -682,6 +685,7 @@ pub async fn preview_revoke(
             summary,
             affected: vec![name, label],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -745,6 +749,7 @@ pub async fn preview_remove(app: &AppState, req: &Request<'_>, credential: Uuid)
             summary,
             affected: vec![name],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

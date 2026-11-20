@@ -43,7 +43,7 @@ use crate::audit::{self, Actor, Decision, Entry};
 use crate::config::Config;
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::{self, Caller};
-use crate::preview::{ConfirmError, Draft, StepUpVerifier};
+use crate::preview::{ConfirmError, Draft, Scope, StepUpVerifier};
 use crate::serve::AppState;
 
 /// How long a ceremony can be answered.
@@ -941,6 +941,7 @@ pub async fn preview_remove(app: &AppState, req: &Request<'_>, id: B64Url) -> Ve
         summary: format!("Remove the passkey \"{name}\". Your other sessions end."),
         affected: vec![name],
         step_up: true,
+        scope: Scope::User(req.caller.user.id),
     };
     let key = caller.preview_key(Some(session));
     vec![Event::Preview(app.previews.create(&key, draft, op))]

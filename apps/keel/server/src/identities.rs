@@ -20,6 +20,7 @@ use web_auth::session::{EndReason, Identity};
 use crate::audit::{self, Actor, Decision, Entry};
 use crate::dispatch::Request;
 use crate::governance::{Origin, draft, internal, origin, pending, preview, ts};
+use crate::preview::Scope;
 use crate::serve::AppState;
 
 const LINK: &str = "identity_link";
@@ -244,7 +245,7 @@ async fn preview_link_inner(app: &AppState, req: &Request<'_>, provider: Provide
     preview(
         app,
         req,
-        draft(LINK, summary, vec![pid.to_owned()], true),
+        draft(LINK, summary, vec![pid.to_owned()], true, Scope::User(user)),
         op,
     )
 }
@@ -680,7 +681,13 @@ async fn preview_remove_inner(app: &AppState, req: &Request<'_>, identity: Uuid)
     preview(
         app,
         req,
-        draft(REMOVE, summary, vec![format!("{provider} {account}")], true),
+        draft(
+            REMOVE,
+            summary,
+            vec![format!("{provider} {account}")],
+            true,
+            Scope::User(user),
+        ),
         op,
     )
 }

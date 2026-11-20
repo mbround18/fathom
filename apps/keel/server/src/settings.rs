@@ -20,7 +20,7 @@ use crate::config::Config;
 use crate::dispatch::Request;
 use crate::governance::{self, Fail, Step, check_admin, deny, origin};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// The largest instructions accepted, in bytes (the column's check agrees).
@@ -201,6 +201,7 @@ pub async fn preview_update(
         summary,
         affected: vec![],
         step_up: true,
+        scope: Scope::Instance,
     };
     governance::preview(app, req, draft, op)
 }

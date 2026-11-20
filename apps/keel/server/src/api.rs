@@ -21,7 +21,7 @@ use crate::identity;
 use crate::serve::{AppState, error};
 // Governance (US6)
 use crate::governance;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use keel_core::WorkspaceId;
 use keel_core::authz::Capability;
 use keel_protocol::{
@@ -388,6 +388,7 @@ pub async fn token_create(
         summary,
         affected: vec![],
         step_up: true,
+        scope: Scope::User(req.caller.user.id),
     };
     governance::preview(app, req, draft, op)
 }
@@ -492,6 +493,11 @@ pub async fn token_revoke(app: &AppState, req: &Request<'_>, token: uuid::Uuid) 
         summary,
         affected: if by_admin { vec![holder_name] } else { vec![] },
         step_up: by_admin,
+        scope: if by_admin {
+            Scope::Workspace(ws)
+        } else {
+            Scope::User(holder)
+        },
     };
     governance::preview(app, req, draft, op)
 }

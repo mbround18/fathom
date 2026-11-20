@@ -29,7 +29,7 @@ use crate::dispatch::Request;
 use crate::governance::{check_admin, deny};
 use crate::hosts::{pending, preview, recheck};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::relays::{self, LinkKeyError, RegisterError, RelayActionError, RelayRegistration};
 use crate::serve::AppState;
 
@@ -325,6 +325,7 @@ async fn preview_zone_create(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -412,6 +413,7 @@ async fn preview_zone_update(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -532,6 +534,7 @@ async fn preview_zone_remove(app: &AppState, req: &Request<'_>, zone: Uuid) -> V
                 summary,
                 affected,
                 step_up: false,
+                scope: Scope::Workspace(ws),
             },
             op,
         ),
@@ -654,6 +657,7 @@ async fn preview_host_zone(
                 summary,
                 affected: vec![host_name],
                 step_up: false,
+                scope: Scope::Workspace(ws),
             },
             op,
         ),
@@ -897,6 +901,7 @@ async fn preview_relay_edit(
                 summary,
                 affected,
                 step_up: true,
+                scope: Scope::Workspace(ws),
             },
             op,
         ),
@@ -967,6 +972,7 @@ async fn preview_relay_revoke(app: &AppState, req: &Request<'_>, relay: Uuid) ->
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1030,6 +1036,7 @@ async fn preview_relay_release(app: &AppState, req: &Request<'_>, relay: Uuid) -
                 summary,
                 affected: vec![format!("relay {name}")],
                 step_up: true,
+                scope: Scope::Workspace(ws),
             },
             op,
         ),
@@ -1116,6 +1123,7 @@ async fn preview_key_rotate(app: &AppState, req: &Request<'_>) -> Vec<Event> {
                 .to_owned(),
             affected: vec!["relay-link key".to_owned()],
             step_up: true,
+            scope: Scope::Instance,
         },
         op,
     )
@@ -1205,6 +1213,7 @@ async fn preview_key_step(
                 summary,
                 affected: vec!["relay-link key".to_owned()],
                 step_up: true,
+                scope: Scope::Instance,
             },
             op,
         ),

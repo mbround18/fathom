@@ -11,7 +11,8 @@ use keel_protocol::{
     PasskeyExtensions, PasskeyRefusedReason, PublicKeyType,
 };
 use keel_server::preview::{
-    ConfirmError, Confirmation, Draft, MAX_PER_SESSION, NoStepUp, Previews, StepUpVerifier, TTL,
+    ConfirmError, Confirmation, Draft, MAX_PER_SESSION, NoStepUp, Previews, Scope, StepUpVerifier,
+    TTL,
 };
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
@@ -32,6 +33,7 @@ fn draft(step_up: bool) -> Draft {
         summary: "Create workspace infra".into(),
         affected: vec!["workspace infra".into()],
         step_up,
+        scope: Scope::Instance,
     }
 }
 
@@ -79,11 +81,17 @@ async fn single_use() {
     let (_, previews) = setup();
     let p = previews.create("s1", draft(false), "op");
     assert_eq!(
-        previews.confirm(confirm("s1", &p), &NoStepUp).await,
+        previews
+            .confirm(confirm("s1", &p), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Ok("op")
     );
     assert_eq!(
-        previews.confirm(confirm("s1", &p), &NoStepUp).await,
+        previews
+            .confirm(confirm("s1", &p), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Err(ConfirmError::Unknown)
     );
 }
@@ -95,11 +103,15 @@ async fn another_session_is_refused_and_does_not_consume() {
     let err = previews
         .confirm(confirm("s2", &p), &NoStepUp)
         .await
+        .map(|c| c.op)
         .unwrap_err();
     assert_eq!(err, ConfirmError::Unknown);
     assert_eq!(err.code(), "preview_unknown");
     assert_eq!(
-        previews.confirm(confirm("s1", &p), &NoStepUp).await,
+        previews
+            .confirm(confirm("s1", &p), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Ok("op")
     );
 }
@@ -111,7 +123,10 @@ async fn expires_after_five_minutes() {
     clock.advance(TTL - Duration::seconds(1));
     let q = previews.create("s1", draft(false), "op2");
     assert_eq!(
-        previews.confirm(confirm("s1", &q), &NoStepUp).await,
+        previews
+            .confirm(confirm("s1", &q), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Ok("op2")
     );
     assert_eq!(previews.len(), 1);
@@ -119,6 +134,7 @@ async fn expires_after_five_minutes() {
     let err = previews
         .confirm(confirm("s1", &p), &NoStepUp)
         .await
+        .map(|c| c.op)
         .unwrap_err();
     assert_eq!(
         (err.clone(), err.code()),
@@ -153,6 +169,7 @@ async fn step_up_required_then_failed_then_ok() {
     let err = previews
         .confirm(confirm("s1", &p), &NoStepUp)
         .await
+        .map(|c| c.op)
         .unwrap_err();
     assert_eq!(err.code(), "step_up_required");
 
@@ -160,24 +177,30 @@ async fn step_up_required_then_failed_then_ok() {
     let mut with = confirm("s1", &p);
     with.step_up = Some(&a);
     assert_eq!(
-        previews.confirm(with, &NoStepUp).await,
+        previews.confirm(with, &NoStepUp).await.map(|c| c.op),
         Err(ConfirmError::StepUpFailed(PasskeyRefusedReason::Invalid))
     );
     // Neither consumed the preview.
-    assert_eq!(previews.confirm(with, &AcceptAll).await, Ok("op"));
+    assert_eq!(
+        previews.confirm(with, &AcceptAll).await.map(|c| c.op),
+        Ok("op")
+    );
 
     // A session verified within the window needs no assertion.
     let q = previews.create("s1", draft(true), "op2");
     let mut recent = confirm("s1", &q);
     recent.verified_at = Some(clock_now(&clock) - Duration::minutes(4));
-    assert_eq!(previews.confirm(recent, &NoStepUp).await, Ok("op2"));
+    assert_eq!(
+        previews.confirm(recent, &NoStepUp).await.map(|c| c.op),
+        Ok("op2")
+    );
 
     // One verified outside the window does.
     let r = previews.create("s1", draft(true), "op3");
     let mut stale = confirm("s1", &r);
     stale.verified_at = Some(clock_now(&clock) - Duration::minutes(6));
     assert_eq!(
-        previews.confirm(stale, &NoStepUp).await,
+        previews.confirm(stale, &NoStepUp).await.map(|c| c.op),
         Err(ConfirmError::StepUpRequired)
     );
 }
@@ -192,13 +215,48 @@ async fn forget_session_and_per_session_cap() {
     let other = previews.create("s2", draft(false), "other");
     assert_eq!(previews.len(), MAX_PER_SESSION + 1);
     assert_eq!(
-        previews.confirm(confirm("s1", &first), &NoStepUp).await,
+        previews
+            .confirm(confirm("s1", &first), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Err(ConfirmError::Unknown)
     );
     previews.forget_session("s1");
     assert_eq!(previews.len(), 1);
     assert_eq!(
-        previews.confirm(confirm("s2", &other), &NoStepUp).await,
+        previews
+            .confirm(confirm("s2", &other), &NoStepUp)
+            .await
+            .map(|c| c.op),
         Ok("other")
     );
+}
+
+#[tokio::test]
+async fn confirm_returns_the_action_and_scope() {
+    let (_, previews) = setup();
+    let ws = Uuid::from_u128(42);
+    let user = Uuid::from_u128(43);
+    for scope in [Scope::Workspace(ws), Scope::Instance, Scope::User(user)] {
+        let p = previews.create(
+            "s1",
+            Draft {
+                action: "binding_add".into(),
+                scope,
+                ..draft(false)
+            },
+            "op",
+        );
+        let done = previews
+            .confirm(confirm("s1", &p), &NoStepUp)
+            .await
+            .unwrap();
+        assert_eq!(
+            (done.op, done.action.as_str(), done.scope),
+            ("op", "binding_add", scope)
+        );
+    }
+    assert_eq!(Scope::Workspace(ws).workspace(), Some(ws));
+    assert_eq!(Scope::Instance.workspace(), None);
+    assert_eq!(Scope::User(user).workspace(), None);
 }

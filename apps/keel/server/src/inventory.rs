@@ -19,7 +19,7 @@ use crate::audit::{self, Decision, Entry};
 use crate::bindings::{channel, db_failed, enum_from, not_found, op_error, preview, require, ts};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// A host as one inventory revision lists it.
@@ -770,6 +770,7 @@ pub async fn preview_create(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )
@@ -893,6 +894,7 @@ pub async fn preview_edit(
             summary,
             affected: vec![row.name],
             step_up: false,
+            scope: Scope::Workspace(row.workspace),
         },
         op,
     )
@@ -964,6 +966,7 @@ pub async fn preview_restore(
             summary,
             affected: vec![row.name],
             step_up: false,
+            scope: Scope::Workspace(row.workspace),
         },
         op,
     )
@@ -1026,6 +1029,7 @@ pub async fn preview_deprecate(app: &AppState, req: &Request<'_>, inventory: Uui
             summary,
             affected: vec![row.name],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -1122,6 +1126,7 @@ pub async fn preview_schema(
             summary,
             affected: vec![row.name],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

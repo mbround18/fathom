@@ -135,6 +135,8 @@ pub struct AppState {
     pub repos: crate::sync::Repos,
     /// A user's `authz_epoch` changed (or they were disabled): sockets of that user re-check.
     pub revocations: broadcast::Sender<Uuid>,
+    /// `Changed` after each confirmed change, with who may hear of it (sockets filter by scope).
+    pub changes: broadcast::Sender<(crate::preview::Scope, keel_protocol::Event)>,
     /// The only accepted `Origin`.
     pub origin: Arc<str>,
     /// Runs (US2): connected runners, dispatch and run output.
@@ -199,6 +201,7 @@ impl AppState {
             db,
             clock,
             revocations,
+            changes: broadcast::channel(256).0,
             origin,
             runs: crate::queue::Runs::new(crate::queue::RunSettings {
                 log_cap: cfg_log_cap,

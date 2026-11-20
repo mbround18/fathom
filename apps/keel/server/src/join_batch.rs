@@ -27,7 +27,7 @@ use crate::dispatch::Request;
 use crate::hosts::{pending, preview, recheck};
 use crate::identity::Caller;
 use crate::join::{self, Accept, REQUEST_COLUMNS, RequestRow};
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// Routes the spec 070 US1 commands.
@@ -317,6 +317,7 @@ async fn preview_batch(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

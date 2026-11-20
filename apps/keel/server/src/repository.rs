@@ -25,7 +25,7 @@ use crate::dispatch::Request;
 use crate::governance::{
     self, Fail, Step, check_ws, deny, live_in_tx, live_workspace, origin, pending, record, settle,
 };
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// Handles the spec 066 commands.
@@ -53,12 +53,13 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
     }
 }
 
-fn draft(action: &str, summary: String, affected: Vec<String>) -> Draft {
+fn draft(action: &str, summary: String, affected: Vec<String>, ws: Uuid) -> Draft {
     Draft {
         action: action.to_owned(),
         summary,
         affected,
         step_up: false,
+        scope: Scope::Workspace(ws),
     }
 }
 
@@ -177,7 +178,7 @@ async fn primary(app: &AppState, req: &Request<'_>, ws: Uuid, binding: Option<Uu
         }
         governance::list_workspaces(&app, &caller).await
     });
-    governance::preview(app, req, draft(ACTION, summary, vec![name]), op)
+    governance::preview(app, req, draft(ACTION, summary, vec![name], ws), op)
 }
 
 async fn repository(
@@ -405,7 +406,7 @@ async fn forge_set(
             Err(e) => bindings::db_failed(&e),
         }
     });
-    governance::preview(app, req, draft(ACTION, summary, vec![name]), op)
+    governance::preview(app, req, draft(ACTION, summary, vec![name], ws), op)
 }
 
 async fn forge_remove(app: &AppState, req: &Request<'_>, ws: Uuid) -> Vec<Event> {
@@ -455,7 +456,7 @@ async fn forge_remove(app: &AppState, req: &Request<'_>, ws: Uuid) -> Vec<Event>
         }
         vec![Event::ForgeConnection(None)]
     });
-    governance::preview(app, req, draft(ACTION, summary, vec![name]), op)
+    governance::preview(app, req, draft(ACTION, summary, vec![name], ws), op)
 }
 
 /// `ForgeProbe`: what the token may do on the primary repository. Reads only on the forge; the

@@ -50,7 +50,7 @@ use crate::audit::{self, Actor, Decision, Entry};
 use crate::bindings::{binding_workspace, db_failed, enum_from, not_found, op_error, require, ts};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 const PREVIEW: &str = "preview_converge";
@@ -713,6 +713,7 @@ async fn respond(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     );

@@ -30,7 +30,7 @@ use uuid::Uuid;
 use crate::audit::{self, Decision, Entry};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::{self, Caller};
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// Routes one governance command (dispatch.rs sends every `// Governance (US6)` command here).
@@ -292,12 +292,19 @@ pub(crate) fn preview(
     vec![Event::Preview(app.previews.create(&key, draft, op))]
 }
 
-pub(crate) fn draft(action: &str, summary: String, affected: Vec<String>, step_up: bool) -> Draft {
+pub(crate) fn draft(
+    action: &str,
+    summary: String,
+    affected: Vec<String>,
+    step_up: bool,
+    scope: Scope,
+) -> Draft {
     Draft {
         action: action.to_owned(),
         summary,
         affected,
         step_up,
+        scope,
     }
 }
 
@@ -561,7 +568,12 @@ async fn workspace_create(
         }
         list_workspaces(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![], false, Scope::Instance),
+        op,
+    )
 }
 
 const SLUG_TAKEN: &str = "That slug is already in use.";
@@ -651,7 +663,12 @@ async fn workspace_update(app: &AppState, req: &Request<'_>, ws: Uuid, name: Lab
         }
         list_workspaces(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![], false, Scope::Workspace(ws)),
+        op,
+    )
 }
 
 async fn workspace_archive(app: &AppState, req: &Request<'_>, ws: Uuid) -> Vec<Event> {
@@ -719,7 +736,7 @@ async fn workspace_archive(app: &AppState, req: &Request<'_>, ws: Uuid) -> Vec<E
     preview(
         app,
         req,
-        draft(ACTION, summary, names(&affected), false),
+        draft(ACTION, summary, names(&affected), false, Scope::Instance),
         op,
     )
 }
@@ -800,7 +817,12 @@ async fn project_create(
         }
         list_workspaces(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![], false, Scope::Workspace(ws)),
+        op,
+    )
 }
 
 // ---- teams, members and grants --------------------------------------------------------------
@@ -948,7 +970,12 @@ async fn team_create(app: &AppState, req: &Request<'_>, name: Label) -> Vec<Even
         }
         teams(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![], false, Scope::Instance),
+        op,
+    )
 }
 
 const NAME_TAKEN: &str = "A team with that name already exists.";
@@ -1052,7 +1079,12 @@ async fn member_add(app: &AppState, req: &Request<'_>, team: Uuid, user: Uuid) -
         }
         teams(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![display], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![display], false, Scope::Instance),
+        op,
+    )
 }
 
 const ALREADY_MEMBER: &str = "That user is already in the team.";
@@ -1121,7 +1153,12 @@ async fn member_remove(app: &AppState, req: &Request<'_>, team: Uuid, user: Uuid
         }
         teams(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, vec![display], false), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![display], false, Scope::Instance),
+        op,
+    )
 }
 
 const NOT_MEMBER: &str = "That user is not in the team.";
@@ -1233,7 +1270,12 @@ async fn grant_add(
         }
         teams(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, names(&members), true), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, names(&members), true, Scope::Workspace(ws)),
+        op,
+    )
 }
 
 async fn grant_remove(app: &AppState, req: &Request<'_>, grant: Uuid) -> Vec<Event> {
@@ -1311,7 +1353,18 @@ async fn grant_remove(app: &AppState, req: &Request<'_>, grant: Uuid) -> Vec<Eve
         }
         teams(&app, &caller).await
     });
-    preview(app, req, draft(ACTION, summary, names(&members), false), op)
+    preview(
+        app,
+        req,
+        draft(
+            ACTION,
+            summary,
+            names(&members),
+            false,
+            Scope::Workspace(ws),
+        ),
+        op,
+    )
 }
 
 // ---- users ----------------------------------------------------------------------------------
@@ -1536,7 +1589,12 @@ async fn user_role(
         }
         users(&app).await
     });
-    preview(app, req, draft(ACTION, summary, vec![display], true), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![display], true, Scope::Instance),
+        op,
+    )
 }
 
 const NO_CHANGE: &str = "The user already has that role.";
@@ -1650,5 +1708,10 @@ async fn user_remove(app: &AppState, req: &Request<'_>, user: Uuid) -> Vec<Event
         }
         users(&app).await
     });
-    preview(app, req, draft(ACTION, summary, vec![display], true), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, summary, vec![display], true, Scope::Instance),
+        op,
+    )
 }

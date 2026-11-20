@@ -29,7 +29,7 @@ use crate::dispatch::Request;
 use crate::governance::{pending, preview};
 use crate::hosts::{NewEnrollment, check_enroll, enrollment_event, insert_enrollment};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::repo_catalog::{self, Primary, Stored};
 use crate::runs::recheck;
 use crate::serve::AppState;
@@ -412,6 +412,7 @@ async fn preview_host_add(app: &AppState, req: &Request<'_>, add: HostAdd) -> Ve
         add.groups.join(", "),
     );
     let affected = vec![add.name.clone(), path];
+    let scope = Scope::Workspace(add.workspace);
     let op = pending(move |app, caller| async move {
         if let Err(d) = recheck(&caller, ACTION, Capability::Operate, add.workspace) {
             return d;
@@ -426,6 +427,7 @@ async fn preview_host_add(app: &AppState, req: &Request<'_>, add: HostAdd) -> Ve
             summary,
             affected,
             step_up: false,
+            scope,
         },
         op,
     )
@@ -682,6 +684,7 @@ async fn preview_sops_recipient(app: &AppState, req: &Request<'_>, host: Uuid) -
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )
@@ -801,6 +804,7 @@ async fn preview_job_propose(
             summary,
             affected,
             step_up: false,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )

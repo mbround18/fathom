@@ -18,7 +18,7 @@ use crate::build_info::{self, BuildInfo};
 use crate::dispatch::Request;
 use crate::governance::{deny, internal, origin, pending, preview, ts};
 use crate::identity::{self, Caller};
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::runs::{self, UpdateAudit};
 use crate::serve::AppState;
 use crate::system::{self, UpdateTarget};
@@ -493,6 +493,7 @@ async fn preview_update(app: &AppState, req: &Request<'_>, digest: String) -> Ve
             summary,
             affected: hosts,
             step_up: true,
+            scope: Scope::Workspace(target.workspace),
         },
         op,
     )

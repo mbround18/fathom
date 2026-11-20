@@ -23,7 +23,7 @@ use crate::audit::{self, Decision, Entry};
 use crate::bindings::{binding_event, channel, db_failed, not_found, op_error, preview, require};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::proposals::ForgeTarget;
 use crate::serve::AppState;
 
@@ -262,6 +262,7 @@ pub async fn preview_required_checks(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

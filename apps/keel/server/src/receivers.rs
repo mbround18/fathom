@@ -21,7 +21,7 @@ use crate::bindings::{
 };
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 /// How long the previous secret keeps verifying after a rotation, unless the command says.
@@ -180,6 +180,7 @@ pub async fn preview_create(
             summary,
             affected,
             step_up: true,
+            scope: Scope::Workspace(workspace),
         },
         op,
     )
@@ -290,6 +291,7 @@ pub async fn preview_rotate(
             summary,
             affected: vec![name],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -402,6 +404,7 @@ pub async fn preview_disable(app: &AppState, req: &Request<'_>, receiver: Uuid) 
             summary,
             affected: vec![name],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -437,6 +440,7 @@ pub async fn preview_remove(app: &AppState, req: &Request<'_>, receiver: Uuid) -
             summary,
             affected: vec![name],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -510,6 +514,7 @@ pub async fn preview_bind(
             summary,
             affected: vec![name, label],
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -550,6 +555,7 @@ pub async fn preview_unbind(
             summary,
             affected: vec![name, label],
             step_up: false,
+            scope: Scope::Workspace(ws),
         },
         op,
     )

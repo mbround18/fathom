@@ -20,6 +20,7 @@ use crate::dispatch::Request;
 use crate::governance::{bump, decode, draft, internal, origin, pending, preview, users};
 use crate::identities::refuse;
 use crate::identity::Caller;
+use crate::preview::Scope;
 use crate::serve::AppState;
 
 const CMD: &str = "preview_user_merge";
@@ -243,7 +244,12 @@ async fn preview_merge(app: &AppState, req: &Request<'_>, keep: Uuid, merge: Uui
         let span = tracing::info_span!("identity.merge", %keep, %merge);
         async move { confirm(&app, &caller, keep, merge, &fingerprint, &o).await }.instrument(span)
     });
-    preview(app, req, draft(ACTION, text, affected, true), op)
+    preview(
+        app,
+        req,
+        draft(ACTION, text, affected, true, Scope::Instance),
+        op,
+    )
 }
 
 enum Outcome {

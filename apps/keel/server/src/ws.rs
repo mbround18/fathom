@@ -29,6 +29,7 @@ use web_auth::session::{EndReason, Session};
 
 use crate::dispatch::{self, Channel, Request};
 use crate::identity::{self, Caller};
+use crate::preview::Scope;
 use crate::serve::{AppState, error};
 use keel_core::WorkspaceId;
 use keel_core::authz::Capability;
@@ -124,6 +125,18 @@ async fn check(app: &AppState, session: &str) -> Check {
     }
 }
 
+/// Whether this caller may hear of a change with this scope.
+fn hears(c: &Caller, scope: Scope) -> bool {
+    match scope {
+        Scope::Workspace(w) => {
+            let subject = crate::bindings::subject(c);
+            keel_core::authz::require(&subject, Capability::View, WorkspaceId(w), &[]).is_ok()
+        }
+        Scope::Instance => true,
+        Scope::User(id) => c.user.id == id,
+    }
+}
+
 async fn run(app: AppState, session: Option<Session>, mut socket: WebSocket) {
     let Some(session) = session else {
         return close(socket, CLOSE_SIGNED_OUT, "signed_out").await;
@@ -132,6 +145,7 @@ async fn run(app: AppState, session: Option<Session>, mut socket: WebSocket) {
     let mut ended = app.auth.sessions.subscribe_ended();
     let mut epochs = app.revocations.subscribe();
     let mut pushed = app.repos.events.subscribe();
+    let mut changes = app.changes.subscribe();
     // Run output (US2): subscribed before any `SubscribeRun`, so nothing between the history a
     // subscription replays and the live stream is lost. `subs` holds, per run, the last seq sent.
     let mut live = app.runs.live();
@@ -261,6 +275,20 @@ async fn run(app: AppState, session: Option<Session>, mut socket: WebSocket) {
                     Check::Unavailable => {}
                 },
                 // Missed pushes: the page re-reads on its next command.
+                Err(RecvError::Lagged(_) | RecvError::Closed) => {}
+            },
+            // A confirmed change: to the sessions its scope allows, checked as they are now.
+            ch = changes.recv() => match ch {
+                Ok((scope, event)) => match check(&app, &session.id).await {
+                    Check::Valid(c) => {
+                        if hears(&c, scope) && !send(&mut socket, &EventEnvelope::push(event)).await {
+                            return;
+                        }
+                    }
+                    Check::Gone => return revoke(&app, &session.id, socket).await,
+                    Check::Unavailable => {}
+                },
+                // Missed changes: the page re-reads on its next command.
                 Err(RecvError::Lagged(_) | RecvError::Closed) => {}
             },
             // The update status (spec 061 R5), shaped by the caller's role as it is now: owners

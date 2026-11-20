@@ -21,7 +21,7 @@ use crate::audit::{self, Decision, Entry};
 use crate::bindings::{db_failed, internal, not_found, op_error, require, subject};
 use crate::dispatch::{PendingOp, Request};
 use crate::identity::Caller;
-use crate::preview::Draft;
+use crate::preview::{Draft, Scope};
 use crate::serve::AppState;
 
 const APPROVE: &str = "preview_run_approve";
@@ -305,6 +305,7 @@ async fn preview_run_approve(app: &AppState, req: &Request<'_>, run: Uuid) -> Ve
             ),
             affected: h.resolved_hosts,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
@@ -603,6 +604,7 @@ async fn preview_run_deny(
             ),
             affected: h.resolved_hosts,
             step_up: true,
+            scope: Scope::Workspace(ws),
         },
         op,
     )
