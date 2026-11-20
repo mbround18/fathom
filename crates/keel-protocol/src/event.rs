@@ -120,6 +120,14 @@ pub enum Event {
     Preview(Preview),
     /// The preview was carried out. Any result the command has follows as its own event.
     Confirmed { preview_id: PreviewId },
+    /// A confirmed change touched what this session may be showing: its own change, another
+    /// tab's or another person's (pushed, never a reply). `workspace` is the workspace it changed;
+    /// none for changes outside one (teams, people, the caller's own sign-in). Reload what is shown.
+    Changed {
+        action: String,
+        #[ts(type = "string | null")]
+        workspace: Option<Uuid>,
+    },
     /// Authorization refused the command. Audited.
     Denied { action: String, reason: String },
     /// The command failed; `message` is shown to the user verbatim.
