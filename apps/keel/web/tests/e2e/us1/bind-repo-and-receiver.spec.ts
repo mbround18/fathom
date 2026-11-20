@@ -39,7 +39,7 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
   await expect(page.locator('[data-empty-page="bindings"]')).toContainText('Bind a repository')
 
   // Create a binding: the preview reports the test fetch before anything is stored.
-  await page.getByRole('button', { name: 'New binding' }).click()
+  await page.getByRole('button', { name: 'Bind a repository' }).click()
   const form = page.getByRole('form', { name: 'New binding' })
   await form.getByLabel('Project').selectOption(PROJECT)
   await form.getByLabel('Repository URL').fill(URL)
@@ -104,7 +104,7 @@ test('a repository bound twice is refused with the reason', async ({ page, backe
   admin(backend)
   await page.goto('/bindings')
   for (const attempt of [1, 2]) {
-    if (attempt === 1) await page.getByRole('button', { name: 'New binding' }).click()
+    if (attempt === 1) await page.getByRole('button', { name: 'Bind a repository' }).click()
     const form = page.getByRole('form', { name: 'New binding' })
     await form.getByLabel('Project').selectOption(PROJECT)
     await form.getByLabel('Repository URL').fill(URL)

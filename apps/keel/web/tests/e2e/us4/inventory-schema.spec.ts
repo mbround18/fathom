@@ -77,7 +77,7 @@ test('a var schema is checked against the newest revision, then saved and remove
 test('a new inventory can start with a var schema', async ({ page, backend }) => {
   admin(backend)
   await page.goto('/inventory')
-  await page.getByRole('button', { name: 'New inventory' }).click()
+  await page.getByRole('button', { name: 'Create an inventory' }).click()
   const form = page.getByRole('form', { name: 'New inventory' })
   await form.getByLabel('Name').fill('edge')
   await replaceText(page, 'New inventory YAML', V1)

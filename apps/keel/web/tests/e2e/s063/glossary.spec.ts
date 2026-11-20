@@ -97,7 +97,7 @@ const PAGES: readonly PageCase[] = [
     open: async (page, backend) => {
       admin(backend)
       await page.goto('/inventory')
-      await page.locator('header').getByRole('button', { name: 'New inventory' }).click()
+      await page.getByRole('button', { name: 'Create an inventory' }).click()
     },
   },
   {

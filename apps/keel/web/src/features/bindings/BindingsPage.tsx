@@ -501,9 +501,11 @@ export default function BindingsPage() {
         description="Branches Keel runs from, their jobs and their credentials."
         guide={{ guide: 'bindings' }}
         actions={
+          // While the list is empty its own action is the one way in (one primary at a time).
           workspace &&
-          canAct && (
-            <Button size="sm" variant={adding ? 'ghost' : empty ? 'outline' : 'default'} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+          canAct &&
+          !empty && (
+            <Button size="sm" variant={adding ? 'ghost' : 'default'} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
               {adding ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
               {adding ? 'Close the form' : 'New binding'}
             </Button>

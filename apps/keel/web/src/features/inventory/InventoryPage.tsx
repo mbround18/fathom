@@ -495,10 +495,12 @@ export default function InventoryPage() {
         description="The hosts and groups each job runs against, by revision."
         guide={{ guide: 'inventory' }}
         actions={
-          canAct && (
+          // While the list is empty its own action is the one way in (one primary at a time).
+          canAct &&
+          !(empty && !creating) && (
             <Button
               size="sm"
-              variant={creating ? 'ghost' : empty ? 'outline' : 'default'}
+              variant={creating ? 'ghost' : 'default'}
               aria-expanded={creating} onClick={() => setCreating((c) => !c)}>
               {creating ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
               {creating ? 'Close the form' : 'New inventory'}

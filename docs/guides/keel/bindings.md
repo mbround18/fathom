@@ -51,7 +51,8 @@ Before you start, you need:
 - a project in the workspace for the binding to belong to. Create one under **Administration →
   Teams** if there is none.
 
-1. Open **Pipelines → Bindings** and choose **New binding**.
+1. Open **Pipelines → Bindings** and choose **New binding**, or **Bind a repository** while
+   there are none yet.
 2. Pick the **Project**. If the workspace has only one, Keel picks it for you. With none, the form
    links to Teams to create one.
 3. Enter the **Repository URL** and the **Branch**. The branch is `main` unless you change it.

@@ -26,7 +26,7 @@ test('the binding is made in the project picked', async ({ page, backend }) => {
     { id: OTHER, slug: 'apps', name: 'Apps' },
   ])
   await page.goto('/bindings')
-  await page.getByRole('button', { name: 'New binding' }).first().click()
+  await page.getByRole('button', { name: 'Bind a repository' }).click()
   const form = page.getByRole('form', { name: 'New binding' })
   await expect(form.getByLabel('Project id')).toHaveCount(0)
   const project = form.getByLabel('Project')
@@ -42,7 +42,7 @@ test('the binding is made in the project picked', async ({ page, backend }) => {
 test('one project is picked for you', async ({ page, backend }) => {
   admin(backend, [{ id: PROJECT, slug: 'infra', name: 'Infra' }])
   await page.goto('/bindings')
-  await page.getByRole('button', { name: 'New binding' }).first().click()
+  await page.getByRole('button', { name: 'Bind a repository' }).click()
   const form = page.getByRole('form', { name: 'New binding' })
   await expect(form.getByLabel('Project')).toHaveValue(PROJECT)
   await form.getByLabel('Repository URL').fill('https://git.example.com/ops/infra.git')
@@ -54,7 +54,7 @@ test('a workspace with no projects sends you to Teams, which shows each id to co
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const g = admin(backend, [])
   await page.goto('/bindings')
-  await page.getByRole('button', { name: 'New binding' }).first().click()
+  await page.getByRole('button', { name: 'Bind a repository' }).click()
   const form = page.getByRole('form', { name: 'New binding' })
   await expect(form.locator('[data-no-projects]')).toContainText('This workspace has no projects yet.')
   await expect(form.getByRole('button', { name: 'Preview binding' })).toBeDisabled()
