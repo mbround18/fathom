@@ -253,7 +253,6 @@ const SCREENS: Screen[] = [
     ready: async (page) => {
       await expect(page.locator('[data-pane="join-token"]').getByText('active', { exact: true })).toBeVisible()
       await expect(page.locator('[data-preapproved-token="pre-1"]')).toBeVisible()
-      await expect(page.getByRole('form', { name: 'Enrollment settings' })).toBeVisible()
     },
   },
   {
@@ -265,6 +264,13 @@ const SCREENS: Screen[] = [
   },
   { name: 'settings-tokens', path: '/settings/tokens', ready: h1('Settings') },
   { name: 'settings-identity', path: '/settings/identity', ready: h1('Settings') },
+  {
+    name: 'settings-enrollment',
+    path: '/settings/enrollment',
+    ready: async (page) => {
+      await expect(page.getByRole('form', { name: 'Enrollment settings' })).toBeVisible()
+    },
+  },
   { name: 'settings-system', path: '/settings/system', ready: h1('Settings') },
 ]
 

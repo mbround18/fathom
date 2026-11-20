@@ -77,7 +77,7 @@ The role's main variables:
 
 | Variable | What it sets |
 |---|---|
-| `keel_relay_hub_keys` | Keel's relay-link key lines, from **Hosts → Relays**. Required |
+| `keel_relay_hub_keys` | Keel's relay-link key lines, from **Hosts → Relays** or **Settings → Enrollment**. Required |
 | `keel_relay_link_listen` | The address Keel dials, `0.0.0.0:7832` by default |
 | `keel_relay_runner_listen` | The address the zone's runners dial, `0.0.0.0:7831` by default |
 | `keel_relay_max_streams` | The most runner connections the relay carries at once, 256 by default |
@@ -127,7 +127,8 @@ A new host enrolls through the relay the same way it would directly, with its en
 
 ### Rotate Keel's relay-link key
 
-An instance admin can choose **Rotate** under **Relay-link key**. Keel makes a pending key and
+The key is the same for every workspace, so it is managed in **Settings → Enrollment**. An
+instance admin can choose **Rotate** under **Relay-link key** there. Keel makes a pending key and
 keeps using the active one. Add the pending line to every relay's `keel_relay_hub_keys`, then
 choose **Activate**. Remove the old line from the relays afterwards. **Retire** drops a pending key
 you no longer want.

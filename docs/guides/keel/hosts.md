@@ -148,7 +148,7 @@ How it behaves:
 - The token view shows each name as waiting or claimed, with the claiming key's fingerprint, the
   source address and the time, and links to the host. It never shows the token again.
 - **Retire** stops further claims. Expired and retired tokens refuse joins like any other join
-  token, and rotating Keel's join signing key retires them too.
+  token, and rotating Keel's join signing key (**Settings → Enrollment**) retires them too.
 - A workspace can have at most 5 unexpired pre-approved tokens. Its ordinary join token keeps
   working alongside them.
 - A host accepted this way that you did not expect can be revoked like any host.

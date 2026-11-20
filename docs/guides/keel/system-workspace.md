@@ -29,10 +29,12 @@ role, not to a team.
 
 Then do what you would for any workspace:
 
-- **Set up its repository.** The System tab links to **Repository → Source** in the System
-  workspace, the same place as for other workspaces.
-- **Enrol the Keel host.** Open Enroll, pick the System workspace and run the snippet on the
-  Keel server. See [the enrolment snippet](enrollment-template.md).
+The System tab links to its **Repository**, **Hosts** and **Runs**. Each opens in the System
+workspace, and Keel says it switched you there, with a way back.
+
+- **Set up its repository** on **Repository → Source**, the same place as for other workspaces.
+- **Enrol the Keel host.** On **Hosts**, choose **Add host** and run the snippet on the Keel
+  server. See [the enrolment snippet](enrollment-template.md).
 - **Run jobs** from the workspace as usual. Runs are reviewed and confirmed like any others.
 
 You can change the allowed profiles later from the same tab. If someone else changed them first,

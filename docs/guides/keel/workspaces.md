@@ -14,9 +14,17 @@ workspace's name and slug.
 2. Choose a workspace. The ones you can see are listed by slug, with a check on the current one.
 
 Every page follows the switcher: Runs, Reviews, Bindings, Receivers, Repository, Inventory and
-Hosts all show the current workspace. The address carries it as `?ws=<slug>`, so a link you share
+Hosts all show the current workspace, and name it first under the page title. A run names its
+own workspace. The address carries it as `?ws=<slug>`, so a link you share
 opens the same workspace for the person who follows it, as long as they can see it. Keel also
 remembers your last workspace, so a reload stays put.
+
+Teams, Users and Settings cover the whole instance, not one workspace. They name no workspace,
+their address has no `?ws=`, and the switcher is dimmed there. Your workspace stays as it was.
+
+When a link opens a different workspace from the one you were in (for example, the links on
+**Settings → System**), Keel says so under the top bar: *Switched to …*. Choose **Back to …** to
+return to the workspace you were in, or dismiss the note.
 
 If the workspace in a link is archived or you can't see it, Keel opens your first workspace
 instead.

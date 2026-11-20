@@ -4,7 +4,9 @@ When someone enrols a host, Keel shows the one-time token once, together with a 
 command: the enrolment snippet. Instance owners and admins decide what that command looks like, and
 can add instructions that appear under it.
 
-Both live in **Hosts → Enrollment**, below the join token (instance owners and admins). Saving asks you to confirm with your passkey, and the
+Both apply to every workspace, so they live in **Settings → Enrollment** (instance owners and
+admins). A workspace's own join token and pre-approved tokens are on **Hosts → Enrollment**.
+Saving asks you to confirm with your passkey, and the
 change is recorded in the audit log with the text before and after.
 
 ## Placeholders
