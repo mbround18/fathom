@@ -24,6 +24,7 @@ export const GUIDE_SLUGS = [
   'inventory',
   'enrollment-template',
   'oidc-roles',
+  'sign-in',
   'system-workspace',
   'updates',
 ] as const

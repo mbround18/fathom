@@ -14,7 +14,7 @@ import { useGovernance } from '@/features/teams/store'
 import type { UserInfo } from '@/protocol/wire'
 
 /** People `merge` can be merged into: active, not merged, not `merge` itself. */
-export function mergeTargets(users: readonly UserInfo[], merge: UserInfo): UserInfo[] {
+function mergeTargets(users: readonly UserInfo[], merge: UserInfo): UserInfo[] {
   return users.filter((u) => u.id !== merge.id && !u.disabled && u.merged_into === null)
 }
 

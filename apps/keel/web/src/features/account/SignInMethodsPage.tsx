@@ -31,17 +31,16 @@ import {
   outcomeBanner,
   PROVIDER_LABEL,
   PROVIDERS,
-  providerIcon,
   removable,
   type Banner,
 } from './identities'
+import { ProviderIcon } from './ProviderChips'
 import { takeLinkProvider, useSignInMethods } from './store'
 
 function ProviderCell({ identity }: { identity: IdentityInfo }) {
-  const Icon = providerIcon(identity.provider)
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-      <Icon aria-hidden className="size-4 shrink-0" />
+      <ProviderIcon provider={identity.provider} className="size-4 shrink-0" />
       <span data-field="provider">{PROVIDER_LABEL[identity.provider]}</span>
       {identity.current && (
         <Badge variant="secondary" data-current title="You signed in with this method this session.">
@@ -145,10 +144,9 @@ function AddMethod() {
       <DropdownMenuContent align="end" className="min-w-48">
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Sign in with</DropdownMenuLabel>
         {PROVIDERS.map((p) => {
-          const Icon = providerIcon(p)
           return (
             <DropdownMenuItem key={p} onSelect={() => link(p)}>
-              <Icon aria-hidden className="size-3.5" />
+              <ProviderIcon provider={p} className="size-3.5" />
               {PROVIDER_LABEL[p]}
             </DropdownMenuItem>
           )
