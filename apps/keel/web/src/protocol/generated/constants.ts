@@ -2,3 +2,7 @@
 
 /** The version a client states in `Hello.protocol_version`. */
 export const PROTOCOL_VERSION = 1 as const;
+
+/** Every action the server records in the audit log (`AUDIT_KINDS`). */
+export const AUDIT_KINDS = [
+] as const;

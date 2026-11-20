@@ -12,6 +12,8 @@ export type * from "./AssertionCredential";
 export type * from "./AssertionResponse";
 export type * from "./AttestationCredential";
 export type * from "./AttestationResponse";
+export type * from "./AuditDecision";
+export type * from "./AuditEntryInfo";
 export type * from "./AvailableImage";
 export type * from "./B64Url";
 export type * from "./BaselineHosts";

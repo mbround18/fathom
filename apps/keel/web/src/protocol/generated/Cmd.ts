@@ -134,4 +134,4 @@ host_key: string, host: string | null, } } | { "type": "PreviewRelayUpdate", "da
 /**
  * `unit` for `unit_state`, `path` for `path_free`; nothing for the others.
  */
-params: { [key in string]: string }, } } | { "type": "ListHostQueries", "data": { host: string, limit: number | null, } };
+params: { [key in string]: string }, } } | { "type": "ListHostQueries", "data": { host: string, limit: number | null, } } | { "type": "ListAudit", "data": { workspace: string | null, actions: Array<string>, before: number | null, limit: number | null, } };

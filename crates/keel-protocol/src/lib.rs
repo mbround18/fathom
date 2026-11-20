@@ -3,12 +3,14 @@
 //! Spec 055 (Keel). Wire-only types; `tests/export_bindings.rs` writes the TypeScript bindings to
 //! `apps/keel/web/src/protocol/generated/`, and `tests/roundtrip.rs` round-trips every variant.
 
+pub mod audit;
 pub mod binding;
 pub mod cmd;
 pub mod event;
 pub mod passkey;
 pub mod types;
 
+pub use audit::{AUDIT_KINDS, AuditDecision, AuditEntryInfo, MAX_AUDIT_PAGE};
 pub use binding::{
     ActiveStatus, BindingInfo, BindingSpec, BindingUpdate, BranchName, CredentialGrantInfo,
     CredentialInfo, CredentialKind, DeliveryDecision, DeliveryInfo, DeliveryRefusal, Instant,

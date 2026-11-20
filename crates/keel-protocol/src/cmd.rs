@@ -1068,6 +1068,22 @@ pub enum Cmd {
         #[serde(default)]
         limit: Option<u32>,
     },
+    // The audit log (spec 055 T115)
+    /// `AuditEntries`: newest first, at most `limit` (default 50, at most
+    /// [`crate::audit::MAX_AUDIT_PAGE`]), older than `before` (a `seq`) when given. With a
+    /// `workspace`, that workspace's entries (View); without one, every entry, the instance's
+    /// own included (instance admins). `actions` narrows to those actions when not empty.
+    ListAudit {
+        #[serde(default)]
+        #[ts(type = "string | null")]
+        workspace: Option<Uuid>,
+        #[serde(default)]
+        actions: Vec<String>,
+        #[serde(default)]
+        before: Option<i64>,
+        #[serde(default)]
+        limit: Option<u32>,
+    },
 }
 
 /// The commands an API token may be scoped to, by [`Cmd::name`]: reads only, for now. Anything
@@ -1114,6 +1130,8 @@ pub const TOKEN_ACTIONS: &[&str] = &[
     "list_zones",
     "list_relays",
     "list_host_queries",
+    // The audit log (spec 055 T115)
+    "list_audit",
 ];
 
 impl Cmd {
@@ -1285,6 +1303,7 @@ impl Cmd {
             Cmd::PreviewRelayLinkKeyRetire { .. } => "preview_relay_link_key_retire",
             Cmd::AskHost { .. } => "ask_host",
             Cmd::ListHostQueries { .. } => "list_host_queries",
+            Cmd::ListAudit { .. } => "list_audit",
         }
     }
 
@@ -1457,6 +1476,7 @@ impl Cmd {
             | Cmd::PreviewRelayLinkKeyRetire { .. }
             | Cmd::AskHost { .. }
             | Cmd::ListHostQueries { .. } => false,
+            Cmd::ListAudit { .. } => false,
         }
     }
 }

@@ -252,7 +252,9 @@ pub fn authorize(caller: &Caller, cmd: &Cmd) -> Result<(), Refused> {
         | Cmd::PreviewRelayLinkKeyRetire { .. }
         // Host queries (spec 067 US5): checked on the host's workspace in the handler.
         | Cmd::AskHost { .. }
-        | Cmd::ListHostQueries { .. } => Ok(()),
+        | Cmd::ListHostQueries { .. }
+        // The audit log (spec 055 T115): View on the workspace, or instance admin for all of it.
+        | Cmd::ListAudit { .. } => Ok(()),
         // Settings, enrolments, admin tokens and the System workspace (spec 060): sessions
         // only; the handlers check instance admin or owner.
         Cmd::GetSettings
@@ -591,6 +593,13 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         other @ (Cmd::AskHost { .. } | Cmd::ListHostQueries { .. }) => {
             crate::host_queries::handle(app, req, other).await
         }
+        // The audit log (spec 055 T115).
+        Cmd::ListAudit {
+            workspace,
+            actions,
+            before,
+            limit,
+        } => audit::list(app, req, workspace, actions, before, limit).await,
     };
     events
         .into_iter()

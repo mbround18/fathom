@@ -50,6 +50,15 @@ fn export_typescript_bindings() {
         "/** The version a client states in `Hello.protocol_version`. */\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION} as const;"
     )
     .unwrap();
+    writeln!(
+        constants,
+        "\n/** Every action the server records in the audit log (`AUDIT_KINDS`). */\nexport const AUDIT_KINDS = [\n{}] as const;",
+        keel_protocol::AUDIT_KINDS
+            .iter()
+            .map(|k| format!("  {k:?},\n"))
+            .collect::<String>()
+    )
+    .unwrap();
     std::fs::write(out_dir.join(format!("{CONSTANTS}.ts")), constants).unwrap();
 
     let mut names: Vec<String> = std::fs::read_dir(&out_dir)

@@ -324,6 +324,125 @@ pub async fn verify(conn: &mut PgConnection) -> Result<Report, sqlx::Error> {
     }
 }
 
+/// `ListAudit` without a limit.
+const DEFAULT_PAGE: u32 = 50;
+/// The most actions one `ListAudit` may filter on.
+const MAX_FILTER_ACTIONS: usize = 100;
+
+/// Handles `ListAudit` (spec 055 T115): with a workspace, that workspace's entries, for anyone
+/// with `View` there (a token only on its own workspace); without one, every entry, the
+/// instance's own (`workspace_id` null) included, for instance owners and admins from a session.
+/// Newest first, `before` a `seq`; a refusal is audited and answered `Denied`.
+pub(crate) async fn list(
+    app: &crate::serve::AppState,
+    req: &crate::dispatch::Request<'_>,
+    workspace: Option<Uuid>,
+    actions: Vec<String>,
+    before: Option<i64>,
+    limit: Option<u32>,
+) -> Vec<keel_protocol::Event> {
+    use keel_core::authz::Capability;
+    use keel_protocol::Event;
+
+    const ACTION: &str = "list_audit";
+    match workspace {
+        Some(ws) => {
+            if let Err(denied) =
+                crate::bindings::require(app, req, ACTION, Capability::View, ws).await
+            {
+                return denied;
+            }
+        }
+        None => {
+            if let Err(reason) = crate::governance::check_admin(req.caller) {
+                return crate::governance::deny(
+                    app,
+                    req.caller,
+                    ACTION,
+                    None,
+                    reason,
+                    crate::bindings::channel(req),
+                )
+                .await;
+            }
+        }
+    }
+    if actions.len() > MAX_FILTER_ACTIONS || actions.iter().any(|a| a.is_empty() || a.len() > 64) {
+        return crate::bindings::op_error(
+            "invalid",
+            "Filter on at most 100 actions, each 1 to 64 characters.",
+        );
+    }
+    let limit = limit
+        .unwrap_or(DEFAULT_PAGE)
+        .clamp(1, keel_protocol::MAX_AUDIT_PAGE);
+    // One more than asked, to know whether there is a next page.
+    let rows = match sqlx::query(
+        "select a.seq, a.id, a.at, a.actor, a.actor_detail ->> 'display_name' as user_name, \
+         h.inventory_name as host_name, r.name as receiver_name, a.action, a.workspace_id, \
+         w.name as workspace_name, a.target, a.decision, a.reason, a.context \
+         from audit_event a \
+         left join workspaces w on w.id = a.workspace_id \
+         left join hosts h on a.actor like 'host:%' and h.id::text = substr(a.actor, 6) \
+         left join receivers r on a.actor like 'receiver:%' and r.id::text = substr(a.actor, 10) \
+         where ($1::uuid is null or a.workspace_id = $1) \
+         and (cardinality($2::text[]) = 0 or a.action = any($2)) \
+         and ($3::bigint is null or a.seq < $3) \
+         order by a.seq desc limit $4",
+    )
+    .bind(workspace)
+    .bind(&actions)
+    .bind(before)
+    .bind(i64::from(limit) + 1)
+    .fetch_all(&app.db)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => return crate::bindings::db_failed(&e),
+    };
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows.iter().take(limit as usize) {
+        match entry_info(row) {
+            Ok(item) => items.push(item),
+            Err(e) => return crate::bindings::db_failed(&e),
+        }
+    }
+    let next = (rows.len() > limit as usize)
+        .then(|| items.last().map(|i| i.seq))
+        .flatten();
+    vec![Event::AuditEntries {
+        workspace,
+        items,
+        next,
+    }]
+}
+
+fn entry_info(row: &sqlx::postgres::PgRow) -> Result<keel_protocol::AuditEntryInfo, sqlx::Error> {
+    let decision: String = row.try_get("decision")?;
+    let at: OffsetDateTime = row.try_get("at")?;
+    let user_name: Option<String> = row.try_get("user_name")?;
+    let host_name: Option<String> = row.try_get("host_name")?;
+    let receiver_name: Option<String> = row.try_get("receiver_name")?;
+    Ok(keel_protocol::AuditEntryInfo {
+        seq: row.try_get("seq")?,
+        id: row.try_get("id")?,
+        at: at.format(&Rfc3339).unwrap_or_default(),
+        actor: row.try_get("actor")?,
+        actor_name: user_name.or(host_name).or(receiver_name),
+        action: row.try_get("action")?,
+        workspace: row.try_get("workspace_id")?,
+        workspace_name: row.try_get("workspace_name")?,
+        target: row.try_get("target")?,
+        decision: if decision == "denied" {
+            keel_protocol::AuditDecision::Denied
+        } else {
+            keel_protocol::AuditDecision::Allowed
+        },
+        reason: row.try_get("reason")?,
+        context: row.try_get("context")?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

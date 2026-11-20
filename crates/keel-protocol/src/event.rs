@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use keel_core::uuid::Uuid;
 
+use crate::audit::AuditEntryInfo;
 use crate::binding::{BindingInfo, CredentialInfo, DeliveryInfo, JobSummary, ReceiverInfo};
 use crate::passkey::{PasskeyInfo, PasskeyRefusedReason, PasskeyRequest, Verification};
 use crate::types::{Me, Preview, PreviewId, RequestId};
@@ -500,6 +501,14 @@ pub enum Event {
         /// Whether the host's connected runner answers queries (`query-v1`); `None` while it
         /// is not connected.
         query_v1: Option<bool>,
+    },
+    /// Reply to `ListAudit`, newest first. `next` is the `before` that fetches the following
+    /// page, absent on the last one.
+    AuditEntries {
+        #[ts(type = "string | null")]
+        workspace: Option<Uuid>,
+        items: Vec<AuditEntryInfo>,
+        next: Option<i64>,
     },
 }
 
