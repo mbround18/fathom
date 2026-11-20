@@ -12,7 +12,7 @@ describe('nav groups', () => {
     expect(NAV_GROUPS.map((g) => [g.id, g.label, labels(g)])).toEqual([
       ['pipelines', 'Pipelines', ['Runs', 'Reviews', 'Bindings', 'Repository', 'Receivers']],
       ['infrastructure', 'Infrastructure', ['Inventory', 'Hosts']],
-      ['administration', 'Administration', ['Teams', 'Users']],
+      ['administration', 'Administration', ['Teams', 'Users', 'Audit']],
     ])
   })
 
@@ -28,6 +28,7 @@ describe('nav groups', () => {
       '/hosts',
       '/teams',
       '/users',
+      '/audit',
     ])
   })
 

@@ -46,6 +46,7 @@ import {
 } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
+import { useOpenFromAddress } from '@/app/deep-link'
 import { useSession } from '@/app/session-store'
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
 import { useCurrentWorkspace } from '@/app/workspace-store'
@@ -428,6 +429,8 @@ export default function HostsPage() {
   const zones = useRelays((s) => s.zones.value)
   const relays = useRelays((s) => s.relays.value)
   const loadRelays = useRelays((s) => s.load)
+  // `?host=<id>` (from the audit log) opens that host once the list is in.
+  useOpenFromAddress('host', loaded && workspace !== null, show)
   const mintedCount = useEnroll((s) => s.mintedCount)
   const current = useCurrentWorkspace()
   const visibleTabs: HostsTab[] =

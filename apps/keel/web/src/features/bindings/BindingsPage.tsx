@@ -32,6 +32,7 @@ import {
 } from '@companion/ui/kit'
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 
+import { useOpenFromAddress } from '@/app/deep-link'
 import { useSession } from '@/app/session-store'
 import { canAdminister, canOperate, useWorkspaces } from '@/features/hosts/workspaces'
 import type { BindingInfo, CredentialInfo, CredentialKind, JobSummary, Transport } from '@/protocol/wire'
@@ -487,6 +488,8 @@ export default function BindingsPage() {
   const failed = useRepos((s) => s.failed.bindings)
   const load = useRepos((s) => s.load)
   const me = useSession((s) => s.me)
+  // `?binding=<id>` (from the audit log) opens that binding once the list is in.
+  useOpenFromAddress('binding', loaded && workspace !== null, open)
   const variant = emptyVariant({ filtered: false, canAct: workspace !== null && canAdminister(me, workspace) })
   const canAct = variant === 'guided'
   const canSync = workspace !== null && canOperate(me, workspace)

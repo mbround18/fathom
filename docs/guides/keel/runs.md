@@ -141,3 +141,4 @@ Run parameters may not start with `ansible_` or `keel_internal_`.
 **Administration → Audit** records every approval, every denial with its reason, every refused
 attempt with why it was refused, every expiry, and the moment a run is queued after its last
 approval. Each entry names who acted, or Keel for an expiry, and the run, workspace and policy.
+See [The audit log](audit.md) for reading and narrowing it.

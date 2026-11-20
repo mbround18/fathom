@@ -1,7 +1,7 @@
 /** The section navigation and its empty pages (spec 055 T030). */
 import { expect, test } from '../../support/fake-backend'
 
-const SECTIONS = ['Runs', 'Reviews', 'Bindings', 'Receivers', 'Inventory', 'Hosts', 'Teams', 'Users']
+const SECTIONS = ['Runs', 'Reviews', 'Bindings', 'Receivers', 'Inventory', 'Hosts', 'Teams', 'Users', 'Audit']
 
 test('/ goes to runs', async ({ page }) => {
   await page.goto('/')
@@ -20,10 +20,9 @@ test('every section opens from the navigation', async ({ page }) => {
   }
 })
 
-test('Audit and Migration are kept out of the nav until they hold something, but their addresses still open', async ({ page }) => {
+test('Migration is kept out of the nav until it holds something, but its address still opens', async ({ page }) => {
   await page.goto('/runs')
   const nav = page.getByRole('navigation', { name: 'Sections' })
-  await expect(nav.getByRole('link', { name: 'Audit' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Migration' })).toHaveCount(0)
   await page.goto('/migration')
   await expect(page.getByRole('heading', { name: 'Migration', level: 1 })).toBeVisible()

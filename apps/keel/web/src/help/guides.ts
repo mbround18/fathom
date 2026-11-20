@@ -27,6 +27,7 @@ export const GUIDE_SLUGS = [
   'sign-in',
   'system-workspace',
   'updates',
+  'audit',
 ] as const
 
 export type GuideSlug = (typeof GUIDE_SLUGS)[number]

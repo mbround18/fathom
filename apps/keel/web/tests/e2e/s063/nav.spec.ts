@@ -12,7 +12,7 @@ import type { Me } from '../../../src/protocol/wire'
 const GROUPS = [
   { id: 'pipelines', name: 'Pipelines', links: ['Runs', 'Reviews', 'Bindings', 'Repository', 'Receivers'] },
   { id: 'infrastructure', name: 'Infrastructure', links: ['Inventory', 'Hosts'] },
-  { id: 'administration', name: 'Administration', links: ['Teams', 'Users'] },
+  { id: 'administration', name: 'Administration', links: ['Teams', 'Users', 'Audit'] },
 ] as const
 
 async function open(page: Page, backend: FakeBackend, instance_role: Me['instance_role'], width: number) {

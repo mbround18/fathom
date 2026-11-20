@@ -23,3 +23,4 @@ New to Keel? Start with [Getting started](getting-started.md).
 | [Sign-in methods and merging people](sign-in.md) | Signing in with several accounts, adding and removing a method, and owners merging two people |
 | [The System workspace](system-workspace.md) | Letting the instance owner run Ansible against Keel's own host |
 | [Keeping Keel up to date](updates.md) | Which build runs, update checks, updating from the card or by hand, and rolling back |
+| [The audit log](audit.md) | Who did what and when: reading, narrowing and sharing the audit log, and who may read it |
