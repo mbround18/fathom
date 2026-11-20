@@ -135,7 +135,7 @@ export function DraftJobDialog({ workspace, playbook, onClose }: { workspace: st
           ) : (
             connection === null && (
               <p data-no-forge className="text-xs text-muted-foreground">
-                Copy the entry into .keel/jobs.yaml. With a forge connection in Settings → Workspace, Keel can open the pull request for you.
+                Copy the entry into .keel/jobs.yaml. With a forge connection under Repository → Source, Keel can open the pull request for you.
               </p>
             )
           )}

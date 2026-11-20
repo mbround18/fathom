@@ -70,7 +70,7 @@ export default function SettingsPage({ params }: { params: Params }) {
       <PageHeader
         id="settings-title"
         title="Settings"
-        description="The current workspace's repository and forge, every token on the instance, how roles come from your identity provider, and this Keel's build."
+        description="The current workspace's danger zone, every token on the instance, how roles come from your identity provider, and this Keel's build."
       />
       {tabs.length === 0 ? (
         <EmptyState icon={<GearSixIcon aria-hidden />} title="For admins">

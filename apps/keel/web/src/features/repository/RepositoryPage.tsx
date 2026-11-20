@@ -1,18 +1,19 @@
 /**
  * Repository (spec 066 T051, contracts/ui.md "Repository page"): what the current workspace's
  * primary repository holds, from its catalog. Five tabs (Playbooks, Roles, Inventory, Secrets,
- * Jobs), each loaded when first opened; the tab is `?tab=` and the selected item `?item=`, so a
- * selection is a link. With no primary repository, or before its first sync, the page says so and
- * who can fix it (spec 063 empty states). A stale catalog says its last build failed.
+ * Jobs), each loaded when first opened, and Source (the primary repository and forge connection,
+ * moved from Settings → Workspace) for workspace admins; the tab is `?tab=` and the selected item `?item=`, so a
+ * selection is a link. With no primary repository a workspace admin gets the setup form in place;
+ * anyone else, and every tab before the first sync, says so and who can fix it (spec 063 empty states). A stale catalog says its last build failed.
  */
-import { BookOpenIcon, FileCodeIcon, KeyIcon, ListChecksIcon, PlusIcon, StackIcon, TreeStructureIcon } from '@phosphor-icons/react'
+import { BookOpenIcon, FileCodeIcon, GitBranchIcon, KeyIcon, ListChecksIcon, PlusIcon, StackIcon, TreeStructureIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
-import { EmptyState, Link, LoadFailed, LoadState, navigate, Page, PageHeader, Tabs, Time, useSearchParam } from '@companion/ui/kit'
+import { EmptyState, LoadFailed, LoadState, navigate, Page, PageHeader, Tabs, Time, useSearchParam } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { NoWorkspace } from '@/app/WorkspacePicker'
-import { useCurrentWorkspace, withWorkspace } from '@/app/workspace-store'
+import { useCurrentWorkspace } from '@/app/workspace-store'
 import { AddHostDialog } from '@/features/hosts/AddHostDialog'
 import { useAddHost } from '@/features/hosts/add-host-store'
 import { canAdminister, canOperate } from '@/features/hosts/workspaces'
@@ -28,6 +29,7 @@ const RolesTab = lazy(() => import('./RolesTab'))
 const InventoryTab = lazy(() => import('./InventoryTab'))
 const SecretsTab = lazy(() => import('./SecretsTab'))
 const JobsTab = lazy(() => import('./JobsTab'))
+const SourceTab = lazy(() => import('./SourceTab'))
 
 const ITEMS: { value: RepoTab; label: string; icon: ReactNode }[] = [
   { value: 'playbooks', label: 'Playbooks', icon: <FileCodeIcon aria-hidden /> },
@@ -36,6 +38,9 @@ const ITEMS: { value: RepoTab; label: string; icon: ReactNode }[] = [
   { value: 'secrets', label: 'Secrets', icon: <KeyIcon aria-hidden /> },
   { value: 'jobs', label: 'Jobs', icon: <ListChecksIcon aria-hidden /> },
 ]
+
+/** Where the playbooks come from: the primary repository and the forge, for workspace admins. */
+const SOURCE = { value: 'source' as const, label: 'Source', icon: <GitBranchIcon aria-hidden /> }
 
 function Panel({ tab, catalog, workspace }: { tab: RepoTab; catalog: CatalogView; workspace: string }) {
   switch (tab) {
@@ -49,29 +54,34 @@ function Panel({ tab, catalog, workspace }: { tab: RepoTab; catalog: CatalogView
       return <SecretsTab catalog={catalog} />
     case 'jobs':
       return <JobsTab workspace={workspace} />
+    case 'source':
+      return null
   }
 }
 
-/** No primary repository: an admin is sent to set one up, anyone else told who can. */
-function NoRepository({ workspace, admin }: { workspace: WorkspaceInfo; admin: boolean }) {
+/** No primary repository, for someone who can't set one up: who can. An admin gets the form instead. */
+function NoRepository() {
   return (
     <EmptyState
       page="repository"
       icon={<BookOpenIcon aria-hidden />}
-      title={admin ? 'Set up the repository' : 'No repository yet'}
+      title="No repository yet"
       reason="The workspace's playbooks, roles, inventory and secrets come from its primary repository."
-      steps={admin ? ['Bind the Ansible repository in Settings → Workspace.', 'Make it the primary repository.', 'Wait for the first sync.'] : undefined}
-      action={
-        admin ? (
-          <Button asChild size="sm">
-            <Link to={withWorkspace('/settings/workspace', workspace.slug)}>Set up the repository</Link>
-          </Button>
-        ) : undefined
-      }
       whoCan="A workspace admin"
       verb="set up the repository"
       guide={{ guide: 'workspaces', anchor: 'set-the-primary-repository' }}
     />
+  )
+}
+
+/** No primary repository, for an admin: set it up right here. */
+function SetUp({ workspace }: { workspace: WorkspaceInfo }) {
+  return (
+    <div data-repository-setup className="flex min-w-0 flex-col gap-4">
+      <Suspense fallback={<LoadState loading label="Loading…" />}>
+        <SourceTab workspace={workspace} />
+      </Suspense>
+    </div>
   )
 }
 
@@ -133,7 +143,6 @@ export default function RepositoryPage() {
   const load = useCatalog((s) => s.load)
   const showAddHost = useAddHost((s) => s.show)
   const asked = useSearchParam('tab')
-  const tab: RepoTab = isTab(asked) ? asked : 'playbooks'
   const id = workspace?.id ?? null
   const primary = workspace?.primary_binding ?? null
 
@@ -144,30 +153,35 @@ export default function RepositoryPage() {
   const code = refusalCode(failed)
   const admin = id !== null && canAdminister(me, id)
   const operator = id !== null && canOperate(me, id)
+  // Source is for workspace admins; anyone else asking for it gets Playbooks.
+  const tab: RepoTab = isTab(asked) && (asked !== 'source' || admin) ? asked : 'playbooks'
+  const items = admin ? [...ITEMS, SOURCE] : ITEMS
   const retry = () => {
     if (id !== null) load({ id, primary_binding: primary })
   }
 
   let body: ReactNode
   if (workspace === null) body = listed ? <NoWorkspace /> : <LoadState loading label="Loading workspaces…" />
-  else if (primary === null || code === 'no_primary_repository') body = <NoRepository workspace={workspace} admin={admin} />
-  else if (code === 'no_catalog') body = <NotSynced />
-  else if (failed) body = <LoadFailed what="the catalog" refusal={failed} onRetry={retry} />
-  else if (catalog === undefined) body = <LoadState loading label="Loading the catalog…" />
+  else if ((primary === null || code === 'no_primary_repository') && tab !== 'source') body = admin ? <SetUp workspace={workspace} /> : <NoRepository />
   else {
+    // The catalog tabs show the catalog's state; Source works whatever state it is in.
+    let panel: ReactNode
+    if (tab === 'source') panel = <SourceTab workspace={workspace} />
+    else if (code === 'no_catalog') panel = <NotSynced />
+    else if (failed) panel = <LoadFailed what="the catalog" refusal={failed} onRetry={retry} />
+    else if (catalog === undefined) panel = <LoadState loading label="Loading the catalog…" />
+    else panel = <Panel tab={tab} catalog={catalog} workspace={workspace.id} />
     body = (
       <Tabs
         label="Repository"
-        items={ITEMS}
+        items={items}
         value={tab}
         onChange={(t) => {
           navigateTab(t)
         }}
       >
         <div data-testid={`repo-tab-${tab}`} className="min-w-0">
-          <Suspense fallback={<LoadState loading label="Loading…" />}>
-            <Panel tab={tab} catalog={catalog} workspace={workspace.id} />
-          </Suspense>
+          <Suspense fallback={<LoadState loading label="Loading…" />}>{panel}</Suspense>
         </div>
       </Tabs>
     )

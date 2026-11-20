@@ -100,8 +100,8 @@ A binding ties one branch of your Ansible repository to a project. Keel reads th
 `.keel/jobs.yaml` to learn its jobs. The workspace's main repository is its *primary* repository:
 the one **Repository** catalogues.
 
-1. Open **Settings → Workspace**.
-2. Under **Repository**, enter the **Repository URL** and the **Branch**, and pick the
+1. Open **Repository**. With no primary repository yet, it shows the setup form.
+2. Under **Primary repository**, enter the **Repository URL** and the **Branch**, and pick the
    **Transport**. For SSH, also paste the server's **Known host line**.
 3. Pick the **Credential**. If the repository is private and you have none yet, choose **New
    credential…** and enter a **Credential name** and the token or key.

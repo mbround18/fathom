@@ -40,8 +40,9 @@ Each workspace has one primary repository: the Ansible repository Keel reads pla
 inventories and sops files from, and the one **Repository** shows. Setting it needs the Workspace
 admin role.
 
-1. Open **Settings → Workspace**. The sections are titled with the current workspace's name.
-2. Under **Repository**, enter:
+1. Open **Repository**. With no primary repository yet, the page shows the setup form; once there
+   is one, it is on the **Source** tab.
+2. Under **Primary repository**, enter:
    - **Repository URL**, for example `https://git.example.com/org/ansible.git`;
    - **Branch**, usually `main`;
    - **Transport**, HTTPS or SSH. For SSH, also paste the forge's **Known host line**;
@@ -71,7 +72,7 @@ admin role.
    - **Forgejo or Gitea**: an access token with the `write:repository` scope.
    - **GitHub**: a fine-grained token on the repository with **Contents** and **Pull requests** set
      to read and write.
-2. Under **Forge connection**, choose the **Provider**.
+2. Open **Repository → Source**. Under **Forge connection**, choose the **Provider**.
 3. **API base** defaults to `https://<host>/api/v1` for Forgejo and Gitea and to
    `https://api.github.com` for GitHub. Change it only if your forge serves its API elsewhere.
 4. Choose the **Credential**, or **New credential…** to store the token as a `forge_token`.
@@ -88,6 +89,6 @@ a patch.
 
 ## Archive a workspace
 
-Archiving needs the instance owner or admin role. Under **Danger zone**, choose **Archive
+Archiving needs the instance owner or admin role. Open **Settings → Workspace**, and under **Danger zone** choose **Archive
 workspace**, then **Confirm**. An archived workspace leaves the switcher; links to it open your
 first workspace instead.

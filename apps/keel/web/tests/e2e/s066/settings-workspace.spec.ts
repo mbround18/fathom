@@ -1,8 +1,8 @@
 /**
  * Spec 066 T034/T035 (R10, contracts/ui.md "Settings → Workspace"): the current workspace's
- * repository, forge connection and danger zone, under Settings → Workspace. Owners and admins see
- * every tab, Workspace first; a ws_admin of the current workspace sees Workspace alone. Against the
- * fake backend.
+ * repository and forge connection, now under Repository → Source, and its danger zone under
+ * Settings → Workspace. Owners and admins see every Settings tab, Workspace first; a ws_admin of
+ * the current workspace sees Workspace alone. Against the fake backend.
  */
 import type { Page } from '@playwright/test'
 
@@ -71,10 +71,21 @@ test('Settings opens on Workspace, titled with the workspace, for an owner with 
   await page.goto('/settings')
   await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
-  await expect(page.getByRole('tab')).toHaveText(['Workspace', 'Hosts', 'Relays', 'Enrollment', 'Tokens', 'Identity', 'System'])
-  await expect(page.getByRole('heading', { name: 'Ops: Repository' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Ops: Forge connection' })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveText(['Workspace', 'Tokens', 'Identity', 'System'])
   await expect(page.getByRole('heading', { name: 'Ops: Danger zone' })).toBeVisible()
+  // The repository and forge moved to Repository → Source; Settings points there.
+  await page.locator('[data-moved="repository"]').getByRole('link', { name: 'Repository → Source' }).click()
+  await expect(page).toHaveURL(/\/repository\?tab=source&ws=ops$/)
+  await expect(page.getByRole('heading', { name: 'Primary repository' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible()
+})
+
+test('with no primary repository, an admin sets it up on the Repository page itself', async ({ page, backend }) => {
+  setUp(backend)
+  await page.goto('/repository')
+  await expect(page.locator('[data-repository-setup]')).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Set up repository' })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveCount(0)
 })
 
 test('the guided form sets up the repository, then the summary shows where it stands', async ({ page, backend }) => {
@@ -82,7 +93,7 @@ test('the guided form sets up the repository, then the summary shows where it st
   const ops = g.workspaces[0]
   const token = r.credential(ops?.id ?? '', 'deploy-token', 'git_https_token')
   r.credential(ops?.id ?? '', 'deploy-key', 'git_ssh_key')
-  await page.goto('/settings/workspace')
+  await page.goto('/repository?tab=source')
 
   const form = page.getByRole('form', { name: 'Set up repository' })
   await form.getByLabel('Repository URL').fill(URL)
@@ -110,7 +121,7 @@ test('the guided form sets up the repository, then the summary shows where it st
 test('Sync now syncs the primary, and another can be chosen', async ({ page, backend }) => {
   const { g } = setUp(backend)
   const binding = bound(backend, g)
-  await page.goto('/settings/workspace')
+  await page.goto('/repository?tab=source')
   await page.getByRole('button', { name: 'Sync now' }).click()
   expect((await backend.waitForCmd('SyncBinding')).data.binding).toBe(binding.id)
 
@@ -126,7 +137,7 @@ test('the forge connection is saved, tested and removed', async ({ page, backend
   const ops = g.workspaces[0]
   const token = r.credential(ops?.id ?? '', 'forge-bot', 'forge_token')
   r.probe = { ok: true, can_push: true, message: null }
-  await page.goto('/settings/workspace')
+  await page.goto('/repository?tab=source')
 
   const form = page.getByRole('form', { name: 'Forge connection' })
   // The default API base is derived from the primary repository and shown, not filled in.
@@ -155,12 +166,12 @@ test('the forge connection is saved, tested and removed', async ({ page, backend
   expect(r.forges.size).toBe(0)
 })
 
-test('a ws_admin of the current workspace sees Settings with the Workspace and Hosts tabs', async ({ page, backend }) => {
+test('a ws_admin of the current workspace sees Settings with the Workspace tab alone', async ({ page, backend }) => {
   setUp(backend, 'user')
   await page.goto('/hosts')
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
-  await expect(page.getByRole('tab')).toHaveText(['Workspace', 'Hosts', 'Relays'])
+  await expect(page.getByRole('tab')).toHaveText(['Workspace'])
   await page.goto('/settings/tokens')
   await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
 })

@@ -17,6 +17,7 @@ import { expect, fixtures, test, type FakeBackend } from '../support/fake-backen
 import { governance, people } from '../support/fake-governance'
 import { FakeHosts, FakeJoin } from '../support/fake-hosts'
 import { FakeRelays } from '../support/fake-relays'
+import { workspaceRepo } from '../support/fake-workspace-repo'
 import { HEAD, NOW, PROJECT, WORKSPACE } from '../support/fake-repos'
 import { FakeReviews } from '../support/fake-reviews'
 import { approvalEntry, FakeRuns, hold, runInfo, stats } from '../support/fake-runs'
@@ -34,11 +35,13 @@ function seed(backend: FakeBackend, instance_role: 'owner' | 'admin' = 'owner'):
     verification: fixtures.verification({ verified: true, enrolled: true, at: '2026-10-27T11:59:00Z' }),
   })
 
-  governance(backend, (g) => {
+  const gov = governance(backend, (g) => {
     g.workspaces.push({ id: WORKSPACE, slug: 'ops', name: 'Operations', created: NOW, archived: false, projects: [], system: false, primary_binding: null })
     g.team('platform-operations', [people.ada(), people.grace()], [{ workspace: WORKSPACE, workspace_slug: 'ops', role: 'operator', profiles: ['base'] }])
   })
 
+  // Repository → Source: the forge connection loads instead of failing.
+  workspaceRepo(backend, gov)
   const hosts = new FakeHosts(backend)
   hosts.connect('web-frontend-eu-west-1a.internal.example.com')
   hosts.connect('db-1')
@@ -236,6 +239,7 @@ const SCREENS: Screen[] = [
   { name: 'migration', path: '/migration', ready: h1('Migration') },
   { name: 'passkeys', path: '/account/passkeys', ready: h1('Passkeys') },
   { name: 'repository', path: '/repository', ready: h1(/.+/) },
+  { name: 'repository-source', path: '/repository?tab=source', ready: async (page) => { await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible() } },
   { name: 'sign-in-methods', path: '/account/sign-in', ready: h1(/.+/) },
   { name: 'settings-workspace', path: '/settings/workspace', ready: h1('Settings') },
   {
@@ -402,7 +406,8 @@ const THEMES = ['dark', 'light'] as const
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     test.describe(`${theme} at ${String(width)} px`, () => {
-      test.use({ viewport: { width, height: 800 } })
+      // KEEL_SHOTS_HEIGHT makes the viewport taller, so a saved screen shows the whole page: the shell scrolls inside.
+      test.use({ viewport: { width, height: Number(process.env.KEEL_SHOTS_HEIGHT ?? 800) } })
 
       for (const screen of SCREENS) {
         test(`${screen.name} fits the viewport`, async ({ page, backend }) => {

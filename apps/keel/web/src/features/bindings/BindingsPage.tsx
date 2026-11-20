@@ -27,7 +27,7 @@ import {
   Time,
   useReveal,
 } from '@companion/ui/kit'
-import { useId, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { canAdminister, canOperate, useWorkspaces } from '@/features/hosts/workspaces'
@@ -365,7 +365,13 @@ function Credentials({ canAct }: { canAct: boolean }) {
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CredentialKind>('git_https_token')
   const [value, setValue] = useState('')
+  // The form opens on Add a credential, so an empty list shows one way to add, not two.
+  const [adding, setAdding] = useState(false)
   const id = useId()
+
+  useEffect(() => {
+    if (adding) nameRef.current?.focus()
+  }, [adding])
 
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
@@ -383,6 +389,13 @@ function Credentials({ canAct }: { canAct: boolean }) {
             Credentials
           </h2>
           <TermTip term="credential" />
+          <span className="flex-1" />
+          {canAct && !adding && credentials.length > 0 && (
+            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <PlusIcon aria-hidden />
+              Add a credential
+            </Button>
+          )}
         </div>
         <SectionIntro guide={{ guide: 'bindings', anchor: 'credentials' }}>
           Secrets a binding uses to fetch or run.
@@ -397,12 +410,7 @@ function Credentials({ canAct }: { canAct: boolean }) {
           }}
         />
       ) : loaded && credentials.length === 0 ? (
-        <NoCredentials
-          canAct={canAct}
-          onAdd={() => {
-            nameRef.current?.focus()
-          }}
-        />
+        !adding && <NoCredentials canAct={canAct} onAdd={() => setAdding(true)} />
       ) : (
         <DataTable<CredentialInfo>
           label="Credentials"
@@ -417,7 +425,7 @@ function Credentials({ canAct }: { canAct: boolean }) {
           empty={<LoadState loading label="Loading credentials…" />}
         />
       )}
-      {canAct && (
+      {canAct && adding && (
         <form aria-label="New credential" onSubmit={submit} className="flex min-w-0 flex-wrap items-end gap-2 border border-border bg-muted/20 p-3">
           <Field label="Name" id={`${id}-name`}>
             <Input id={`${id}-name`} ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} required />
@@ -443,6 +451,17 @@ function Credentials({ canAct }: { canAct: boolean }) {
           </Field>
           <Button type="submit" size="sm">
             Preview credential
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setAdding(false)
+              setValue('')
+            }}
+          >
+            Cancel
           </Button>
           {kind === 'env_value' && (
             <p data-kind-hint className="w-full text-xs text-muted-foreground">

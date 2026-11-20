@@ -14,6 +14,7 @@ for (const size of WIDTHS) {
     test('an Environment value credential is offered and previewed', async ({ page, backend }) => {
       running(backend, { role: 'ws_admin' })
       await page.goto('/bindings')
+      await page.getByRole('button', { name: 'Add a credential' }).click()
       const form = page.getByRole('form', { name: 'New credential' })
       await form.getByLabel('Name').fill('registry-token')
       await form.getByLabel('Kind').selectOption({ label: 'Environment value' })

@@ -4,7 +4,7 @@
  */
 import { navigate, useSearchParam } from '@companion/ui/kit'
 
-export const TABS = ['playbooks', 'roles', 'inventory', 'secrets', 'jobs'] as const
+export const TABS = ['playbooks', 'roles', 'inventory', 'secrets', 'jobs', 'source'] as const
 export type RepoTab = (typeof TABS)[number]
 
 export function isTab(value: string | null): value is RepoTab {

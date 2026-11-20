@@ -12,7 +12,8 @@ test('Repository is in the nav and opens on Playbooks with the catalog', async (
   await page.getByRole('link', { name: 'Repository' }).click()
   await expect(page).toHaveURL(/\/repository/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repository')
-  await expect(page.getByRole('tab')).toHaveText(['Playbooks', 'Roles', 'Inventory', 'Secrets', 'Jobs'])
+  // Source (the repository and forge settings) is for workspace admins.
+  await expect(page.getByRole('tab')).toHaveText(['Playbooks', 'Roles', 'Inventory', 'Secrets', 'Jobs', 'Source'])
   const tab = page.getByTestId('repo-tab-playbooks')
   await expect(tab.getByTestId('catalog-item')).toHaveCount(7)
   await expect(tab.locator('[data-testid="catalog-item"][data-item="playbooks/keel-server.yaml"]')).toBeVisible()
@@ -67,12 +68,12 @@ test('a stale catalog says its last build failed', async ({ page, backend }) => 
   await expect(page.getByTestId('repo-tab-playbooks').getByTestId('catalog-item')).toHaveCount(7)
 })
 
-test('with no primary repository an admin is sent to set one up', async ({ page, backend }) => {
+test('with no primary repository an admin sets one up on the page', async ({ page, backend }) => {
   setUp(backend, { bound: false })
   await page.goto('/repository')
-  await expect(page.locator('[data-empty-page="repository"]')).toContainText('Set up the repository')
-  await page.getByRole('link', { name: 'Set up the repository', exact: true }).click()
-  await expect(page).toHaveURL(/\/settings\/workspace\?ws=ops$/)
+  await expect(page.locator('[data-repository-setup]')).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Set up repository' })).toBeVisible()
+  await expect(page.locator('[data-empty-page="repository"]')).toHaveCount(0)
 })
 
 test('with no primary repository a viewer is told who can set one up', async ({ page, backend }) => {
@@ -88,7 +89,9 @@ test('before the first sync the page says so', async ({ page, backend }) => {
   setUp(backend, { synced: false })
   await page.goto('/repository')
   await expect(page.locator('[data-empty-page="repository-not-synced"]')).toContainText('Not synced yet')
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  // The admin can still reach Source, to fix the repository if the sync is failing.
+  await page.getByRole('tab', { name: 'Source' }).click()
+  await expect(page.getByRole('heading', { name: 'Primary repository' })).toBeVisible()
 })
 
 test.describe('Draft job', () => {
