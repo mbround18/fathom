@@ -2,7 +2,7 @@
  * Teams (spec 055 US6 T038): workspaces, the teams with their members, and each team's grants.
  *
  * Dense lists, mobile first: one row per object, actions at the row's end, forms inline under the
- * pane header. Every change goes through the preview dialog (./ChangeDialog.tsx); the page never
+ * pane header. Every change goes through the shared change dialog (`@/app/change`); the page never
  * hides an action it guesses the person may not take: the server decides, and its refusal is
  * shown as sent.
  */
