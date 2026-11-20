@@ -272,7 +272,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
   - a claimed name shows its fingerprint, source and time, and links to the host;
   - a fallback badge links to and opens the token.
 - [x] T039 [US3] Claim details (fingerprint in mono, source, relative time with an absolute title, host link) and the "Show retired" toggle in `apps/keel/web/src/features/hosts/PreapprovedTokens.tsx`. The fallback badge in `JoinRequestsTab.tsx` links to the token by `jti`.
-- [ ] T040 [US3] (Deferred: the audit page is still a placeholder and nothing renders `join_accepted` today; covered when the audit log view is built.) Audit rendering for `join_batch_accepted`, `join_preapproved_token_issued`, `join_preapproved_token_retired` and `join_preapproved_claimed` (actor System with "approved by <name>") in the audit log feature, in the same file that renders `join_accepted` today (find it with grep in `apps/keel/web/src/features/`).
+- [X] T040 [US3] (Done with the audit log view: `apps/keel/web/src/features/audit/sentences.ts`, one sentence per kind in `keel_protocol::AUDIT_KINDS`.) Audit rendering for `join_batch_accepted`, `join_preapproved_token_issued`, `join_preapproved_token_retired` and `join_preapproved_claimed` (actor System with "approved by <name>") in the audit log feature, in the same file that renders `join_accepted` today (find it with grep in `apps/keel/web/src/features/`).
 
 ## Phase 6: Polish
 
@@ -280,7 +280,7 @@ data-model.md, contracts/join.md, contracts/protocol.md and quickstart.md.
   - include the risk sentence, the 1–168-hour lifetime, that each name is claimed once, the limit of 5 tokens, and the `KEEL_PREAPPROVED_JOIN` kill switch;
   - add the flag to the server configuration guide where `KEEL_CONVERGE` is documented.
 - [x] T042 [P] Add a pointer section to `specs/055-ansible-repo-control-plane/contracts/join.md` naming the optional `keel.preapproved` claim and linking `specs/070-keel-bulk-enroll/contracts/join.md`.
-- [ ] T043 Run the impeccable polish pass on `BulkAcceptDialog.tsx`, `PreapprovedTokens.tsx` and the changed `JoinRequestsTab.tsx` and `HostsPage.tsx`, desktop and mobile in one batch.
+- [X] T043 Run the impeccable polish pass on `BulkAcceptDialog.tsx`, `PreapprovedTokens.tsx` and the changed `JoinRequestsTab.tsx` and `HostsPage.tsx`, desktop and mobile in one batch.
 - [x] T044 Main session only: the full gate (`scripts/ci.sh`) once on the combined branch. Report wall time, the slowest steps, the delta against the last pass, and one idea for speeding it up.
 - [x] T045 Run `scripts/hygiene.sh`; remove the agent worktrees and branches after merging, and prune build cache if images were built.
 
