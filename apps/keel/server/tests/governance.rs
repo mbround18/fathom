@@ -1054,3 +1054,95 @@ async fn creating_a_workspace_adds_its_default_project() {
 
     h.db.drop().await;
 }
+
+/// The next pushed event, which must be `Changed`: its action and workspace.
+async fn changed(s: &mut Socket) -> (String, Option<Uuid>) {
+    let env = next(&mut *s).await.expect("a push");
+    assert_eq!(env.reply_to, None, "{env:?}");
+    match env.event {
+        Event::Changed { action, workspace } => (action, workspace),
+        other => panic!("expected Changed, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_confirmed_change_is_pushed_only_to_those_who_may_see_it() {
+    let Some(h) = Harness::new("gov_changed").await else {
+        return;
+    };
+    let alice = h.sign_in("1", "alice").await;
+    let bob = h.sign_in("2", "bob").await;
+    let carol = h.sign_in("3", "carol").await;
+    h.verified(&alice).await;
+    let a = h.workspace(&alice, "infra").await;
+    let b = h.workspace(&alice, "other").await;
+    let viewers = h.team(&alice, "Viewers").await;
+    h.member(&alice, viewers, carol.user.id).await;
+    h.grant(&alice, viewers, a, TeamRole::Viewer).await;
+
+    let (addr, stop) = spawn(&h).await;
+    // Alice's other tab, a viewer of A, and bob who holds no grant.
+    let mut tab = open_socket(addr, &alice).await;
+    let mut viewer = open_socket(addr, &carol).await;
+    let mut outsider = open_socket(addr, &bob).await;
+
+    // A change in workspace A.
+    h.apply(
+        &alice,
+        Cmd::PreviewWorkspaceUpdate {
+            workspace: a,
+            name: Label::new("Infra 2").unwrap(),
+        },
+    )
+    .await;
+    // The caller's own thing: only her sessions.
+    h.apply(
+        &alice,
+        Cmd::PreviewApiTokenCreate {
+            name: Label::new("ci").unwrap(),
+            workspace: a,
+            actions: TokenActions(vec![ActionName::new("list_workspaces").unwrap()]),
+            expires_in_days: 7,
+        },
+    )
+    .await;
+    // A refused confirm changed nothing: preview a rename, archive B, then confirm the rename.
+    let stale = h
+        .preview(
+            &alice,
+            Cmd::PreviewWorkspaceUpdate {
+                workspace: b,
+                name: Label::new("Late").unwrap(),
+            },
+        )
+        .await;
+    h.apply(&alice, Cmd::PreviewWorkspaceArchive { workspace: b })
+        .await;
+    let events = h.confirm(&alice, stale.preview_id).await;
+    assert!(
+        events.iter().any(|e| matches!(e, Event::OpError { .. })),
+        "{events:?}"
+    );
+    // Outside any workspace: everyone signed in.
+    h.team(&alice, "Last").await;
+
+    let ws_update = ("workspace_update".to_owned(), Some(a));
+    let token = ("api_token_create".to_owned(), None);
+    let archive = ("workspace_archive".to_owned(), None);
+    let team = ("team_create".to_owned(), None);
+    assert_eq!(changed(&mut tab).await, ws_update);
+    assert_eq!(changed(&mut tab).await, token);
+    assert_eq!(changed(&mut tab).await, archive);
+    assert_eq!(changed(&mut tab).await, team);
+
+    assert_eq!(changed(&mut viewer).await, ws_update);
+    assert_eq!(changed(&mut viewer).await, archive);
+    assert_eq!(changed(&mut viewer).await, team);
+
+    // Nothing from A reached bob: his first push is the archive.
+    assert_eq!(changed(&mut outsider).await, archive);
+    assert_eq!(changed(&mut outsider).await, team);
+
+    let _ = stop.send(());
+    h.db.drop().await;
+}
