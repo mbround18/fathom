@@ -7,6 +7,8 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  isWorkspacePath,
+  linkSwitch,
   resolveWorkspace,
   SLUG_PATTERN,
   slugFromName,
@@ -76,6 +78,38 @@ describe('resolveWorkspace', () => {
   })
 })
 
+describe('isWorkspacePath', () => {
+  it('is true for the workspace sections and the pages under them', () => {
+    for (const path of ['/runs', '/runs/run-1', '/reviews', '/bindings', '/repository', '/receivers', '/inventory', '/hosts']) {
+      expect(isWorkspacePath(path), path).toBe(true)
+    }
+  })
+
+  it('is false for instance-wide and personal pages, and for look-alikes', () => {
+    for (const path of ['/', '/teams', '/users', '/settings/system', '/audit', '/migration', '/account/tokens', '/help', '/runsx']) {
+      expect(isWorkspacePath(path), path).toBe(false)
+    }
+  })
+})
+
+describe('linkSwitch', () => {
+  it('is the move from the stored workspace to the one the address chose', () => {
+    expect(linkSwitch([OPS, PAYMENTS], 'ops', PAYMENTS)).toEqual({ from: OPS, to: PAYMENTS })
+  })
+
+  it('is nothing while loading, with nothing stored, or when nothing changed', () => {
+    expect(linkSwitch(null, 'ops', PAYMENTS)).toBeNull()
+    expect(linkSwitch([OPS, PAYMENTS], null, PAYMENTS)).toBeNull()
+    expect(linkSwitch([OPS, PAYMENTS], 'ops', OPS)).toBeNull()
+    expect(linkSwitch([OPS, PAYMENTS], 'ops', null)).toBeNull()
+  })
+
+  it('is a fallback, not a switch, when the stored one is archived or gone', () => {
+    expect(linkSwitch([{ ...OPS, archived: true }, PAYMENTS], 'ops', PAYMENTS)).toBeNull()
+    expect(linkSwitch([PAYMENTS], 'ops', PAYMENTS)).toBeNull()
+  })
+})
+
 describe('withWorkspace', () => {
   it('sets ws and keeps the path, the other params and the fragment', () => {
     expect(withWorkspace('/runs?state=pending_approval#top', 'ops')).toBe('/runs?state=pending_approval&ws=ops#top')
@@ -92,7 +126,7 @@ describe('the store and the address', () => {
   beforeEach(() => {
     localStorage.clear()
     history.replaceState(null, '', '/runs')
-    useWorkspaceStore.setState({ stored: null, pending: null })
+    useWorkspaceStore.setState({ stored: null, pending: null, switched: null })
     useGovernance.setState({ workspaces: null, refused: {} })
     // The sync asks for the list; the test supplies it.
     vi.spyOn(useGovernance.getState(), 'load').mockImplementation(() => undefined)
@@ -189,6 +223,39 @@ describe('the store and the address', () => {
     expect(location.search).toBe('?ws=payments')
     expect(localStorage.getItem(STORAGE_KEY)).toBe('payments')
     expect(useWorkspaceStore.getState().pending).toBeNull()
+  })
+
+  it('a link to another workspace records the switch; choosing in the switcher does not', () => {
+    localStorage.setItem(STORAGE_KEY, 'ops')
+    useWorkspaceStore.setState({ stored: 'ops' })
+    history.replaceState(null, '', '/repository?tab=source&ws=payments')
+    useGovernance.setState({ workspaces: [PAYMENTS, OPS] })
+    const view = mount()
+    expect(view.result.current?.slug).toBe('payments')
+    expect(useWorkspaceStore.getState().switched).toEqual({ from: 'ops', to: 'payments', path: '/repository' })
+    act(() => {
+      useWorkspaceStore.getState().choose('ops')
+    })
+    expect(useWorkspaceStore.getState().switched).toBeNull()
+    expect(location.search).toBe('?tab=source&ws=ops')
+  })
+
+  it('an instance-wide page drops ws and keeps the stored workspace', () => {
+    history.replaceState(null, '', '/settings/system?ws=payments')
+    useGovernance.setState({ workspaces: [PAYMENTS, OPS] })
+    const view = mount()
+    expect(view.result.current?.slug).toBe('payments')
+    expect(location.search).toBe('')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('payments')
+    act(() => {
+      useWorkspaceStore.getState().choose('ops')
+    })
+    expect(location.search).toBe('')
+    act(() => {
+      history.pushState(null, '', '/hosts')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(location.search).toBe('?ws=ops')
   })
 
   it('clears ws when there is no workspace at all', () => {

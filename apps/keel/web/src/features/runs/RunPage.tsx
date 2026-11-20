@@ -17,6 +17,8 @@ import { ConfirmDialog, DataTable, H2, LABEL, Link, LINK, LoadState, Page, PageH
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
+import { WorkspaceMark } from '@/app/WorkspacePicker'
+import { useGovernance } from '@/features/teams/store'
 import { canOperate } from '@/features/hosts/workspaces'
 import type { HostStats, RunHostInfo, RunInfo, RunSummary } from '@/protocol/wire'
 import { when } from '@/features/settings/updates'
@@ -157,6 +159,8 @@ function CancelDialog() {
 function Header({ run }: { run: RunInfo }) {
   const propose = useRuns((s) => s.propose)
   const me = useSession((s) => s.me)
+  // A run names its own workspace, which a pasted link may not share with the switcher.
+  const workspace = useGovernance((s) => s.workspaces?.find((w) => w.id === run.workspace) ?? null)
   return (
     <>
       <PageHeader
@@ -181,7 +185,9 @@ function Header({ run }: { run: RunInfo }) {
             </Button>
           )
         }
-      />
+      >
+        {workspace && <WorkspaceMark workspace={workspace} />}
+      </PageHeader>
       {run.newer_inventory_revision && (
         <p role="note" aria-label="Newer inventory" className="border border-status-warn/50 px-3 py-2 text-xs text-status-warn">
           This run used an older revision: a newer revision of inventory {run.inventory} exists, and the next run uses

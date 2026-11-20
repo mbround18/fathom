@@ -12,8 +12,13 @@
  * `useWorkspaceSync` (mounted once, by the shell's switcher) keeps the address and the stored
  * choice in line with what was resolved. It replaces the history entry and never pushes one, so
  * Back leaves the page rather than stepping through workspaces. Pages read `useCurrentWorkspace`.
+ *
+ * Only workspace pages (`isWorkspacePath`) carry `?ws=`: an instance-wide page (Users, Teams,
+ * Settings, Account, Help) has it dropped, so its address never implies a workspace. A link that
+ * opens another workspace than the stored one (Settings → System → Repository, a pasted link)
+ * records the move in `switched`, which the shell shows until the next page.
  */
-import { navigate, slug as slugOf, useSearchParam } from '@companion/ui/kit'
+import { navigate, slug as slugOf, usePath, useSearchParam } from '@companion/ui/kit'
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 
@@ -22,6 +27,17 @@ import type { WorkspaceInfo } from '@/protocol/wire'
 
 export const STORAGE_KEY = 'keel.workspace'
 export const WS_PARAM = 'ws'
+
+/**
+ * The sections that act on one workspace, and their detail pages. Everything else (Teams, Users,
+ * Settings, Audit, Migration, Account, Help) is instance-wide or personal.
+ */
+export const WORKSPACE_PATHS: readonly string[] = ['/runs', '/reviews', '/bindings', '/repository', '/receivers', '/inventory', '/hosts']
+
+/** Whether `path` is a workspace page: one of `WORKSPACE_PATHS` or a page under one. */
+export function isWorkspacePath(path: string): boolean {
+  return WORKSPACE_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
+}
 
 /** A workspace slug, as the server checks it. */
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/
@@ -68,6 +84,27 @@ export function resolveWorkspace(
   return find(asked) ?? find(stored) ?? visible[0] ?? null
 }
 
+/** A move to another workspace that the person did not pick in the switcher. */
+export interface WorkspaceSwitch {
+  from: WorkspaceInfo
+  to: WorkspaceInfo
+}
+
+/**
+ * The switch a link made: the stored workspace was still there to stay on, and the address chose
+ * `resolved` instead. `null` when nothing was stored, or the stored one is archived or gone (that
+ * is a fallback, not a switch), or nothing changed.
+ */
+export function linkSwitch(
+  items: readonly WorkspaceInfo[] | null,
+  stored: string | null,
+  resolved: WorkspaceInfo | null,
+): WorkspaceSwitch | null {
+  if (items === null || stored === null || resolved === null || resolved.slug === stored) return null
+  const from = visibleWorkspaces(items).find((w) => w.slug === stored)
+  return from ? { from, to: resolved } : null
+}
+
 /** `href` (path, query and fragment) with `?ws=` set to `slug`, or removed for `null`. */
 export function withWorkspace(href: string, slug: string | null): string {
   const url = new URL(href, 'http://keel.invalid')
@@ -99,18 +136,25 @@ interface WorkspaceStore {
   choose: (slug: string) => void
   /** Makes `slug` current once `ListWorkspaces` returns it. */
   chooseWhenListed: (slug: string) => void
+  /** The last move a link made, by slug, and the page it landed on; `null` once seen. */
+  switched: { from: string; to: string; path: string } | null
+  clearSwitched: () => void
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>()((set) => ({
   stored: readStored(),
   pending: null,
+  switched: null,
   choose: (slug) => {
     writeStored(slug)
-    set({ stored: slug, pending: null })
-    syncAddress(slug)
+    set({ stored: slug, pending: null, switched: null })
+    syncAddress(isWorkspacePath(globalThis.location.pathname) ? slug : null)
   },
   chooseWhenListed: (slug) => {
     set({ pending: slug })
+  },
+  clearSwitched: () => {
+    set({ switched: null })
   },
 }))
 
@@ -132,8 +176,10 @@ export function useWorkspaceSync(): void {
   const loaded = items !== null
   const pending = useWorkspaceStore((s) => s.pending)
   const asked = useSearchParam(WS_PARAM)
+  const path = usePath()
   const current = useCurrentWorkspace()
   const slug = current?.slug ?? null
+  const scoped = isWorkspacePath(path)
 
   useEffect(() => {
     load('workspaces')
@@ -147,10 +193,16 @@ export function useWorkspaceSync(): void {
 
   useEffect(() => {
     if (!loaded || pending !== null) return
-    if (slug !== null && useWorkspaceStore.getState().stored !== slug) {
+    const { stored } = useWorkspaceStore.getState()
+    if (slug !== null && stored !== slug) {
+      const moved = linkSwitch(items, stored, current)
       writeStored(slug)
-      useWorkspaceStore.setState({ stored: slug })
+      useWorkspaceStore.setState({
+        stored: slug,
+        switched: moved ? { from: moved.from.slug, to: moved.to.slug, path: globalThis.location.pathname } : null,
+      })
     }
-    if (asked !== slug) syncAddress(slug)
-  }, [loaded, pending, asked, slug])
+    const want = scoped ? slug : null
+    if (asked !== want) syncAddress(want)
+  }, [loaded, pending, asked, slug, scoped, items, current])
 }

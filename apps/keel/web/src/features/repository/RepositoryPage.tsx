@@ -12,7 +12,7 @@ import { EmptyState, LoadFailed, LoadState, navigate, Page, PageHeader, Tabs, Ti
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 
 import { useSession } from '@/app/session-store'
-import { NoWorkspace } from '@/app/WorkspacePicker'
+import { NoWorkspace, WorkspaceMark } from '@/app/WorkspacePicker'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { AddHostDialog } from '@/features/hosts/AddHostDialog'
 import { useAddHost } from '@/features/hosts/add-host-store'
@@ -200,6 +200,7 @@ export default function RepositoryPage() {
           )
         }
       >
+        {workspace && <WorkspaceMark workspace={workspace} />}
         {repo && workspace && repo.id === workspace.primary_binding && <RepoLine repo={repo} />}
         {catalog && workspace && !failed && <CatalogLine catalog={catalog} />}
       </PageHeader>

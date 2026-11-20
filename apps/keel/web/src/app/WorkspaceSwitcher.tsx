@@ -5,9 +5,12 @@
  * new workspace becomes current once the list holds it.
  *
  * It mounts `useWorkspaceSync`, so the address and the stored choice follow the current workspace
- * on every page.
+ * on every page. On an instance-wide page it is drawn muted: the page does not act on it.
+ *
+ * `WorkspaceSwitchNotice` (the shell's banner) says so when a link moved the person to another
+ * workspace, with the way back, until they leave the page; the switcher is ringed meanwhile.
  */
-import { CaretDownIcon, CheckIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CheckIcon, PlusIcon, StackIcon, XIcon } from '@phosphor-icons/react'
 import {
   Button,
   DropdownMenu,
@@ -17,14 +20,15 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@companion/ui'
-import { Dialog, Field, LoadFailed } from '@companion/ui/kit'
-import { useId, useState } from 'react'
+import { Dialog, Field, LoadFailed, usePath } from '@companion/ui/kit'
+import { useEffect, useId, useState } from 'react'
 
 import { canSeeSettings } from '@/features/settings/tabs'
 import { useGovernance } from '@/features/teams/store'
 
 import { useSession } from './session-store'
 import {
+  isWorkspacePath,
   SLUG_PATTERN,
   slugFromName,
   useCurrentWorkspace,
@@ -128,6 +132,8 @@ export function WorkspaceSwitcher() {
   const choose = useWorkspaceStore((s) => s.choose)
   const current = useCurrentWorkspace()
   const [creating, setCreating] = useState(false)
+  const scoped = isWorkspacePath(usePath())
+  const switched = useWorkspaceStore((s) => s.switched !== null)
   const all = items === null ? null : visibleWorkspaces(items)
   const canCreate = canSeeSettings(role)
 
@@ -140,13 +146,15 @@ export function WorkspaceSwitcher() {
             size="sm"
             data-testid="workspace-switcher"
             data-current-workspace={current?.slug ?? ''}
+            data-page-scope={scoped ? 'workspace' : 'instance'}
+            data-switched={switched || undefined}
             aria-label={current ? `Workspace ${current.name}` : 'Workspace'}
-            className="min-w-0 max-w-56"
+            className={`min-w-0 max-w-56 ${scoped ? '' : 'text-muted-foreground'} ${switched ? 'ring-1 ring-accent-neon' : ''}`}
           >
             <StackIcon aria-hidden />
             {current ? (
               <>
-                <span className="hidden truncate sm:inline">{current.name}</span>
+                <span className={`hidden truncate sm:inline ${scoped ? '' : 'text-muted-foreground'}`}>{current.name}</span>
                 <span className="truncate text-muted-foreground sm:max-w-20">{current.slug}</span>
               </>
             ) : (
@@ -211,5 +219,57 @@ export function WorkspaceSwitcher() {
         }}
       />
     </>
+  )
+}
+
+/**
+ * Shown under the top bar after a link moved the person to another workspace (Settings → System →
+ * Repository, a pasted `?ws=` link): where they are now, and one click back. It goes when they
+ * pick a workspace, dismiss it, or leave the page.
+ */
+export function WorkspaceSwitchNotice() {
+  const switched = useWorkspaceStore((s) => s.switched)
+  const clear = useWorkspaceStore((s) => s.clearSwitched)
+  const choose = useWorkspaceStore((s) => s.choose)
+  const items = useGovernance((s) => s.workspaces)
+  const path = usePath()
+
+  useEffect(() => {
+    if (switched !== null && switched.path !== path) clear()
+  }, [switched, path, clear])
+
+  if (switched === null || switched.path !== path || items === null) return null
+  const visible = visibleWorkspaces(items)
+  const to = visible.find((w) => w.slug === switched.to)
+  const from = visible.find((w) => w.slug === switched.from)
+  if (!to) return null
+  return (
+    <div
+      role="status"
+      data-notice="workspace-switch"
+      data-switched-to={to.slug}
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-accent-neon/40 px-3 py-1.5 text-xs"
+    >
+      <StackIcon aria-hidden className="size-3.5 shrink-0 text-accent-neon" />
+      <span className="min-w-0 flex-1 basis-48">
+        Switched to <span className="font-medium">{to.name}</span>
+        {to.system ? ' (System)' : ''}. Pages now show this workspace.
+      </span>
+      {from && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            choose(from.slug)
+          }}
+        >
+          <ArrowUUpLeftIcon aria-hidden />
+          Back to {from.name}
+        </Button>
+      )}
+      <Button size="sm" variant="ghost" aria-label="Dismiss" onClick={clear}>
+        <XIcon aria-hidden />
+      </Button>
+    </div>
   )
 }

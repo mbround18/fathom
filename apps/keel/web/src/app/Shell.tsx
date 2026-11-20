@@ -33,7 +33,7 @@ import { ChangeDialog } from '@/features/teams/ChangeDialog'
 
 import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, ACCOUNT_TOKENS, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
 import { useSession } from './session-store'
-import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { WorkspaceSwitcher, WorkspaceSwitchNotice } from './WorkspaceSwitcher'
 
 const PasskeyDialogs = lazy(() => import('@/features/passkeys/PasskeyDialogs'))
 
@@ -189,7 +189,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <AccountMenu />
         </>
       }
-      banner={<EnrolBanner />}
+      banner={
+        <>
+          <EnrolBanner />
+          <WorkspaceSwitchNotice />
+        </>
+      }
       overlay={
         <>
           {/* The one governance confirm dialog: the switcher's create, Teams, Users and Settings share it. */}
