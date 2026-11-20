@@ -63,6 +63,7 @@ test('an edit is checked as it is typed, and errors block saving', async ({ page
   await expect(dialog).toContainText('Save revision 3 of "prod" with 2 host(s).')
   expect(backend.inventories.revisions('prod')).toHaveLength(2)
   await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toBeHidden()
 
   await expect(detail.getByRole('heading', { name: 'Revision 3 (newest)' })).toBeVisible()
@@ -99,6 +100,7 @@ test('two revisions diff, and restoring an earlier one makes a new revision', as
   await expect(dialog).toContainText('Restore revision 1 of "prod" as revision 3.')
   expect(backend.inventories.revisions('prod')).toHaveLength(2)
   await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(dialog).toBeHidden()
 
   await expect(detail.getByRole('heading', { name: 'Revision 3 (newest)' })).toBeVisible()

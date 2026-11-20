@@ -67,7 +67,9 @@ test('a new receiver URL and secret each copy exactly', async ({ page, backend }
   const form = page.getByRole('form', { name: 'New receiver' })
   await form.getByLabel('Name').fill('github-main')
   await form.getByRole('button', { name: 'Preview receiver' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  const change = page.getByRole('dialog', { name: 'New receiver' })
+  await change.getByRole('button', { name: 'Confirm' }).click()
+  await change.getByRole('button', { name: 'Done' }).click()
 
   const shown = page.getByRole('region', { name: 'Receiver secret' })
   await expect(shown).toContainText('Keel will not show it again')

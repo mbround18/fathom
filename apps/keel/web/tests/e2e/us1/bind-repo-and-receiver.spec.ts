@@ -60,7 +60,6 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
 
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Bindings' }).click()
   await page.getByRole('table', { name: 'Bindings' }).getByRole('button', { name: URL }).click()
-  const dialog = page.getByRole('dialog')
   const table = page.getByRole('table', { name: 'Bindings' })
   await expect(table.getByRole('button', { name: URL })).toBeVisible()
   await expect(table).toContainText(HEAD.slice(0, 12))
@@ -74,8 +73,10 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
   const create = page.getByRole('form', { name: 'New receiver' })
   await create.getByLabel('Name').fill('github-main')
   await create.getByRole('button', { name: 'Preview receiver' }).click()
-  await expect(dialog).toContainText('asks for your passkey')
-  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  const newReceiver = page.getByRole('dialog', { name: 'New receiver' })
+  await expect(newReceiver).toContainText('Needs your passkey')
+  await newReceiver.getByRole('button', { name: 'Confirm' }).click()
+  await newReceiver.getByRole('button', { name: 'Done' }).click()
 
   const shown = page.getByRole('region', { name: 'Receiver secret' })
   const secret = backend.repos.secrets[0] ?? ''
@@ -92,8 +93,10 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
   const row = page.getByRole('listitem', { name: 'Receiver github-main' })
   await row.getByLabel('Bind to').selectOption({ label: `${URL} @ main` })
   await row.getByRole('button', { name: 'Bind' }).click()
-  await expect(dialog).toContainText('Let github-main sync')
-  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  const bind = page.getByRole('dialog', { name: 'Bind github-main' })
+  await expect(bind).toContainText('Let github-main sync')
+  await bind.getByRole('button', { name: 'Confirm' }).click()
+  await bind.getByRole('button', { name: 'Done' }).click()
   await expect(row.getByRole('list', { name: 'Bound bindings' })).toContainText(URL)
 
   // Deliveries arrive live, with their decisions.
@@ -119,7 +122,12 @@ test('a repository bound twice is refused with the reason', async ({ page, backe
   await form.getByLabel('Project').selectOption(PROJECT)
   await form.getByLabel('Repository URL').fill(URL)
   await form.getByRole('button', { name: 'Preview binding' }).click()
-  await expect(page.getByRole('alert')).toContainText('already bound')
+  // The refusal is shown in the change dialog, verbatim.
+  const change = page.getByRole('dialog', { name: 'New binding' })
+  await expect(change).toHaveAttribute('data-change-dialog', 'refused')
+  await expect(change).toContainText('already bound')
+  await change.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(change).toBeHidden()
 })
 
 test('without a workspace the page says so', async ({ page }) => {

@@ -22,9 +22,11 @@ async function openBinding(page: Page) {
 }
 
 async function confirm(page: Page) {
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'Change required checks' })
   await expect(dialog).toContainText('Require')
   await press(page, dialog.getByRole('button', { name: 'Confirm' }))
+  await expect(dialog).toHaveAttribute('data-change-dialog', 'done')
+  await press(page, dialog.getByRole('button', { name: 'Done' }))
   await expect(dialog).toBeHidden()
 }
 
@@ -81,6 +83,11 @@ for (const size of WIDTHS) {
       const section = await openBinding(page)
       await section.getByLabel('Status context').fill('ci/build')
       await press(page, section.getByRole('button', { name: 'Require' }))
+      // The change dialog shows the refusal first; the section keeps saying why once it closes.
+      const dialog = page.getByRole('dialog', { name: 'Change required checks' })
+      await expect(dialog).toHaveAttribute('data-change-dialog', 'refused')
+      await expect(dialog).toContainText('cannot report commit statuses')
+      await press(page, dialog.getByRole('button', { name: 'Dismiss' }))
       await expect(section.getByRole('alert')).toHaveText('This forge cannot report commit statuses, so runs cannot wait on them.')
       await expect(section.getByLabel('Status context')).toBeDisabled()
       await expect(section.getByRole('button', { name: 'Require' })).toBeDisabled()

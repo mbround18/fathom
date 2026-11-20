@@ -97,8 +97,10 @@ test('a host is enrolled with a one-time token, comes online and is revoked', as
   // Revoke: previewed with step-up (the session just verified), then the host is revoked.
   await row.getByRole('button', { name: 'Revoke web-1' }).click()
   expect((await backend.waitForCmd('PreviewHostRevoke')).data).toEqual({ host: web1.id })
-  await expect(dialog).toContainText('asks for your passkey')
-  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  const revoke = page.getByRole('dialog', { name: 'Revoke web-1' })
+  await expect(revoke).toContainText('Needs your passkey')
+  await revoke.getByRole('button', { name: 'Confirm' }).click()
+  await revoke.getByRole('button', { name: 'Done' }).click()
   await expect(row).toHaveAttribute('data-host-state', 'revoked')
   await expect(row.getByRole('button', { name: 'Revoke web-1' })).toHaveCount(0)
 })
