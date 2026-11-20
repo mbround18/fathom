@@ -238,6 +238,7 @@ const SCREENS: Screen[] = [
   { name: 'audit', path: '/audit', ready: h1('Audit') },
   { name: 'migration', path: '/migration', ready: h1('Migration') },
   { name: 'passkeys', path: '/account/passkeys', ready: h1('Passkeys') },
+  { name: 'api-tokens', path: '/account/tokens', ready: h1('API tokens') },
   { name: 'repository', path: '/repository', ready: h1(/.+/) },
   { name: 'repository-source', path: '/repository?tab=source', ready: async (page) => { await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible() } },
   { name: 'sign-in-methods', path: '/account/sign-in', ready: h1(/.+/) },

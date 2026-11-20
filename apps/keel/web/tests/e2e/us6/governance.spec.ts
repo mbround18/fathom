@@ -135,6 +135,11 @@ test('changes a role, and shows a new token secret once', async ({ page, backend
   await confirmChange(page, 'Change role')
   await expect(page.getByLabel('Role for Grace Hopper')).toHaveValue('admin')
 
+  // Your own tokens are under the account menu, not on Users.
+  await expect(page.locator('[data-pane="tokens"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'API tokens' }).click()
+  await expect(page).toHaveURL(/\/account\/tokens/)
   await page.getByRole('button', { name: 'New token' }).click()
   const form = page.getByRole('form', { name: 'New API token' })
   await form.getByLabel('Token name').fill('ci')

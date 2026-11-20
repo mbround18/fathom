@@ -1,5 +1,6 @@
 import {
   CaretDownIcon,
+  CodeIcon,
   CubeIcon,
   FingerprintIcon,
   KeyIcon,
@@ -30,7 +31,7 @@ import { showsSettings } from '@/features/settings/tabs'
 import { showDot, useUpdates } from '@/features/settings/updates'
 import { ChangeDialog } from '@/features/teams/ChangeDialog'
 
-import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
+import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, ACCOUNT_TOKENS, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
 import { useSession } from './session-store'
 import { useCurrentWorkspace } from './workspace-store'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -104,6 +105,10 @@ function AccountMenu() {
           <span aria-hidden data-identities className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">
             {me.identities}
           </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate(ACCOUNT_TOKENS)}>
+          <CodeIcon aria-hidden className="size-3.5" />
+          API tokens
         </DropdownMenuItem>
         {/* The Keel guides, served in the app (spec 063). */}
         <DropdownMenuItem onSelect={() => navigate(HELP)}>

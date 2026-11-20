@@ -8,9 +8,10 @@
  */
 import { ArrowsClockwiseIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { Badge, Button } from '@companion/ui'
-import { DataTable, H2, LoadState, type Column } from '@companion/ui/kit'
+import { DataTable, H2, LINK, Link, LoadState, type Column } from '@companion/ui/kit'
 import { useEffect, useId } from 'react'
 
+import { ACCOUNT_TOKENS } from '@/app/nav'
 import { useEnroll } from '@/features/hosts/enroll-store'
 import { NativeSelect } from '@/features/teams/parts'
 import type { AdminApiTokenInfo, ApiTokenState, EnrollmentInfo, EnrollmentState } from '@/protocol/wire'
@@ -205,6 +206,13 @@ function ApiTokens() {
       <h2 id="api-tokens-h" className={H2}>
         API tokens
       </h2>
+      <p data-own-tokens className="text-xs text-muted-foreground">
+        Everyone's tokens, to revoke. To create your own, open{' '}
+        <Link to={ACCOUNT_TOKENS} className={LINK}>
+          API tokens
+        </Link>{' '}
+        in the account menu.
+      </p>
       <LoadState loading={value === null && !refusal} failed={refusal}
         what="API tokens"
         onRetry={() => {
@@ -218,7 +226,7 @@ function ApiTokens() {
           rowKey={(t) => t.token.id}
           rowData={(t) => ({ 'data-api-token': t.token.id, 'data-api-token-state': t.state })}
           filter={<Filter label="State" states={API_TOKEN_STATES} value={filter} onChange={load} />}
-          empty={filter ? `No ${filter} API tokens.` : 'No API tokens. People create their own in Users.'}
+          empty={filter ? `No ${filter} API tokens.` : 'No API tokens. People create their own under API tokens in the account menu.'}
           actions={(t) =>
             t.state === 'active' && (
               <Button

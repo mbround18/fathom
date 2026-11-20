@@ -99,6 +99,9 @@ export const ACCOUNT_PASSKEYS = '/account/passkeys'
 /** Account → Sign-in methods (spec 069): the person's linked provider accounts. From the account menu. */
 export const ACCOUNT_SIGN_IN = '/account/sign-in'
 
+/** Account → API tokens: the person's own API tokens. From the account menu. */
+export const ACCOUNT_TOKENS = '/account/tokens'
+
 /** Account → Help: the Keel guides (spec 063, help/HelpPage.tsx). Reached from the account menu. */
 export const HELP = '/help'
 
