@@ -142,7 +142,9 @@ test('trusted signers are added and removed with step-up', async ({ page, backen
   const table = page.getByRole('table', { name: 'Trusted signers' })
   await expect(table).toContainText('No trusted signers')
 
+  await page.getByRole('button', { name: 'Add a signer' }).click()
   const form = page.getByRole('form', { name: 'Add a signer' })
+  await expect(form.getByLabel('Public key')).toBeFocused()
   await form.getByLabel('Public key').fill('not a key')
   await form.getByLabel('Label').fill('ci')
   await form.getByRole('button', { name: 'Add signer' }).click()

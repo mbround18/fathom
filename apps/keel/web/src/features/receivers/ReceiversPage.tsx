@@ -19,7 +19,7 @@ import {
   STATUS,
   TermTip,
 } from '@companion/ui/kit'
-import { useId, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 
 import { useSession } from '@/app/session-store'
 
@@ -62,15 +62,15 @@ function Secret() {
   )
 }
 
-/** `quiet` while the empty list's own button is the page's one primary action. */
+/** Opened from the header's New receiver or the empty list's button, the way Bindings opens its forms. */
 function NewReceiver({
   workspace,
   nameRef,
-  quiet,
+  onCancel,
 }: {
   workspace: string
   nameRef: RefObject<HTMLInputElement | null>
-  quiet: boolean
+  onCancel: () => void
 }) {
   const propose = useRepos((s) => s.propose)
   const [name, setName] = useState('')
@@ -103,8 +103,11 @@ function NewReceiver({
           ))}
         </select>
       </Field>
-      <Button type="submit" size="sm" variant={quiet ? 'outline' : 'default'}>
+      <Button type="submit" size="sm">
         Preview receiver
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        Cancel
       </Button>
     </form>
   )
@@ -275,6 +278,19 @@ export default function ReceiversPage() {
   const nameRef = useRef<HTMLInputElement>(null)
   const variant = emptyVariant({ filtered: false, canAct: workspace !== null && canAdminister(me, workspace) })
   const empty = !failed && loaded && receivers.length === 0
+  const guided = variant === 'guided'
+  const [adding, setAdding] = useState(false)
+  // Focus the name once the form is open.
+  useEffect(() => {
+    if (adding) nameRef.current?.focus()
+  }, [adding])
+  // A new receiver, or another workspace, closes the form (state adjusted during render, not in an effect).
+  const key = `${workspace ?? ''}:${receivers.length}`
+  const [seen, setSeen] = useState(key)
+  if (seen !== key) {
+    setSeen(key)
+    setAdding(false)
+  }
   return (
     <Page name="receivers" labelledBy="receivers-title">
       <PageHeader
@@ -283,6 +299,14 @@ export default function ReceiversPage() {
         tip={<TermTip term="receiver" />}
         description="Webhooks your Git host calls on each push, and what arrived."
         guide={{ guide: 'receivers' }}
+        actions={
+          workspace && guided && !adding && !empty ? (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <PlusIcon aria-hidden />
+              New receiver
+            </Button>
+          ) : undefined
+        }
       >
         <WorkspacePicker />
       </PageHeader>
@@ -290,8 +314,8 @@ export default function ReceiversPage() {
       <Secret />
       {workspace && (
         <>
-          {variant === 'guided' && (
-            <NewReceiver workspace={workspace} nameRef={nameRef} quiet={empty} />
+          {guided && adding && (
+            <NewReceiver workspace={workspace} nameRef={nameRef} onCancel={() => setAdding(false)} />
           )}
           {failed ? (
             <LoadFailed
@@ -302,12 +326,7 @@ export default function ReceiversPage() {
               }}
             />
           ) : empty ? (
-            <NoReceivers
-              canAct={variant === 'guided'}
-              onCreate={() => {
-                nameRef.current?.focus()
-              }}
-            />
+            !adding && <NoReceivers canAct={guided} onCreate={() => setAdding(true)} />
           ) : (
             <ul aria-label="Receivers" className="flex min-w-0 flex-col gap-2">
               {receivers.map((r) => (

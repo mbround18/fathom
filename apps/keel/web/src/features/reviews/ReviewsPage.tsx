@@ -29,7 +29,7 @@ import {
   TermTip,
   useReveal,
 } from '@companion/ui/kit'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { useSession } from '@/app/session-store'
 import { historyName } from '@/features/account/identities'
@@ -521,6 +521,19 @@ function Signers() {
   const keyId = useId()
   const labelId = useId()
   const ok = key.trim().length > 0 && label.trim().length > 0
+  // The form opens on Add a signer, like every other create form, and closes once a signer lands.
+  const [adding, setAdding] = useState(false)
+  const keyRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (adding) keyRef.current?.focus()
+  }, [adding])
+  const [seen, setSeen] = useState(signers.length)
+  if (seen !== signers.length) {
+    setSeen(signers.length)
+    setAdding(false)
+    setKey('')
+    setLabel('')
+  }
   return (
     <section aria-labelledby="signers-title" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -529,6 +542,12 @@ function Signers() {
             Trusted signers
           </h2>
           <TermTip term="trusted-signers" />
+          {canAct && !adding && (
+            <Button variant="outline" size="xs" className="ms-auto" onClick={() => setAdding(true)}>
+              <PlusIcon aria-hidden />
+              Add a signer
+            </Button>
+          )}
         </div>
         <SectionIntro guide={{ guide: 'reviews', anchor: 'trusted-signers' }}>
           Commits signed by these keys pass the early check.
@@ -566,7 +585,7 @@ function Signers() {
           A workspace admin can change trusted signers.
         </p>
       )}
-      {canAct && (
+      {canAct && adding && (
         <form
           aria-label="Add a signer"
           className="flex min-w-0 flex-wrap items-end gap-2 border border-border bg-muted/20 p-3"
@@ -595,6 +614,7 @@ function Signers() {
               Public key
             </label>
             <textarea
+              ref={keyRef}
               id={keyId}
               className={`${FIELD} h-auto min-h-8 py-1.5 font-mono`}
               value={key}
@@ -621,6 +641,16 @@ function Signers() {
           <Button type="submit" size="sm" disabled={!ok}>
             <PlusIcon aria-hidden />
             Add signer
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setAdding(false)
+            }}
+          >
+            Cancel
           </Button>
         </form>
       )}

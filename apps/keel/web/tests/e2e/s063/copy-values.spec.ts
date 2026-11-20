@@ -63,6 +63,7 @@ test('the enrol token and snippet each copy exactly', async ({ page, backend }) 
 test('a new receiver URL and secret each copy exactly', async ({ page, backend }) => {
   admin(backend)
   await page.goto('/receivers')
+  await page.getByRole('button', { name: 'Create a receiver' }).click()
   const form = page.getByRole('form', { name: 'New receiver' })
   await form.getByLabel('Name').fill('github-main')
   await form.getByRole('button', { name: 'Preview receiver' }).click()

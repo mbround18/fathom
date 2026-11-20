@@ -59,6 +59,7 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
   // Create a receiver: step-up is asked for, and the secret is shown once.
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Receivers' }).click()
   await expect(page.getByRole('heading', { name: 'Receivers', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Create a receiver' }).click()
   const create = page.getByRole('form', { name: 'New receiver' })
   await create.getByLabel('Name').fill('github-main')
   await create.getByRole('button', { name: 'Preview receiver' }).click()

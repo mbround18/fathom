@@ -18,6 +18,7 @@ import { governance, people } from '../support/fake-governance'
 import { FakeHosts, FakeJoin } from '../support/fake-hosts'
 import { FakeRelays } from '../support/fake-relays'
 import { workspaceRepo } from '../support/fake-workspace-repo'
+import { identities, methods } from '../support/fake-identities'
 import { HEAD, NOW, PROJECT, WORKSPACE } from '../support/fake-repos'
 import { FakeReviews } from '../support/fake-reviews'
 import { approvalEntry, FakeRuns, hold, runInfo, stats } from '../support/fake-runs'
@@ -42,6 +43,10 @@ function seed(backend: FakeBackend, instance_role: 'owner' | 'admin' = 'owner'):
 
   // Repository → Source: the forge connection loads instead of failing.
   workspaceRepo(backend, gov)
+  // Account → Sign-in methods: two methods, so Remove shows.
+  identities(backend, gov, (f) => {
+    f.items = [methods.github(), methods.discord({ current: false })]
+  })
   const hosts = new FakeHosts(backend)
   hosts.connect('web-frontend-eu-west-1a.internal.example.com')
   hosts.connect('db-1')
@@ -241,7 +246,7 @@ const SCREENS: Screen[] = [
   { name: 'api-tokens', path: '/account/tokens', ready: h1('API tokens') },
   { name: 'repository', path: '/repository', ready: h1(/.+/) },
   { name: 'repository-source', path: '/repository?tab=source', ready: async (page) => { await expect(page.getByRole('heading', { name: 'Forge connection' })).toBeVisible() } },
-  { name: 'sign-in-methods', path: '/account/sign-in', ready: h1(/.+/) },
+  { name: 'sign-in-methods', path: '/account/sign-in', ready: async (page) => { await expect(page.locator('[data-identity]').first()).toBeVisible() } },
   { name: 'settings-workspace', path: '/settings/workspace', ready: h1('Settings') },
   {
     name: 'hosts-enrollment',
