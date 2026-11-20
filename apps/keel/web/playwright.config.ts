@@ -98,6 +98,12 @@ export default defineConfig({
       testDir: './tests/e2e/home',
       use: { ...devices['Desktop Chrome'] },
     },
+    // Cross-page journeys: a person's path through several pages, from an empty instance.
+    {
+      name: 'journey',
+      testDir: './tests/e2e/journey',
+      use: { ...devices['Desktop Chrome'] },
+    },
     // Spec 065: screenshot goldens taken before the shared kit move. Opt in with KEEL_GOLDENS=1:
     // they were made on the dev box, and another machine's rendering would not match them.
     ...(process.env.KEEL_GOLDENS

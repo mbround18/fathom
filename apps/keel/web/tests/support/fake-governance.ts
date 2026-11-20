@@ -189,7 +189,8 @@ export class FakeGovernance {
           summary: `Create workspace ${slug} (${name})`,
           affected: [],
           step_up: false,
-          apply: () => (this.workspace(slug, name), []),
+          // As the server, every new workspace gets a `default` project.
+          apply: () => (this.workspace(slug, name).projects.push({ id: this.id('project'), slug: 'default', name: 'Default' }), []),
         }
       }
       case 'PreviewWorkspaceUpdate': {

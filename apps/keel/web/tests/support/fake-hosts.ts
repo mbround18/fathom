@@ -90,11 +90,15 @@ export class FakeHosts {
     backend.chain('Confirm', (cmd) => this.respond(cmd))
   }
 
-  /** The runner enrolled with the token minted for `name` and connected. */
-  connect(name: string): HostInfo {
+  /**
+   * The runner enrolled with the token minted for `name` and connected. A token minted elsewhere
+   * (Add host, through the catalog fake) names its `workspace`; the default is `WORKSPACE`.
+   */
+  connect(name: string, workspace?: string): HostInfo {
     const minted = this.tokens.find((t) => t.inventory_name === name)
     const host = hostInfo({
       id: `host-${String(++this.seq).padStart(4, '0')}`,
+      ...(workspace === undefined ? {} : { workspace }),
       inventory_name: name,
       profiles: minted?.profiles ?? ['base'],
       allowed_profiles: minted?.profiles ?? ['base'],

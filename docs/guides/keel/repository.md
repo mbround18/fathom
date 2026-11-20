@@ -105,8 +105,9 @@ re-encrypts a file, because that needs a key that can decrypt it.
 ## Jobs
 
 The Jobs tab lists the jobs in `.keel/jobs.yaml`, with their playbook, profiles and trigger paths.
-A job marked **blocked** can't run, and its details say why. Choose **Run** to start one; see
-[Runs and approval](runs.md).
+A job marked **blocked** can't run, and its details say why. Choose **Run** to start one: once you
+confirm, Keel opens the new run's page. See [Runs and approval](runs.md). Starting a run needs the
+operator or workspace admin role; anyone else sees who can.
 
 If the job reads sops files that some of its hosts can't decrypt, the run's preview says so before
 you confirm.
