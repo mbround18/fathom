@@ -26,7 +26,8 @@ for (const size of WIDTHS) {
       const preview = change(page, 'Check upgrade')
       await expect(preview).toContainText('Check (ansible-playbook --check --diff, changes nothing)')
       await press(page, preview.getByRole('button', { name: 'Confirm' }))
-      await expect(preview.getByRole('button', { name: 'Done' })).toBeVisible()
+      // Started: the page moves to the new run.
+      await expect(page).toHaveURL(/\/runs\/run-start-\d+$/)
       expect(r068.started[0]?.check).toBe(true)
     })
 

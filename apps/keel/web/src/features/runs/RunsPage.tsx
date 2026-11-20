@@ -41,17 +41,17 @@ function NoRuns({ canAct }: { canAct: boolean }) {
     <EmptyState
       page="runs"
       title="No runs yet"
-      reason="A run applies a bound branch to its hosts."
-      steps={['Bind a repository.', 'Push to the bound branch.', 'Approve the run if Keel asks.']}
+      reason="A run applies a job from the workspace's repository to its hosts."
+      steps={['Set up the repository.', 'Run a job from Repository → Jobs, or push to the branch.', 'Approve the run if Keel asks.']}
       action={
         canAct ? (
           <Button asChild size="sm">
-            <Link to="/bindings">Go to bindings</Link>
+            <Link to="/repository?tab=jobs">Go to jobs</Link>
           </Button>
         ) : undefined
       }
       whoCan="An operator or workspace admin"
-      verb="bind repositories"
+      verb="run jobs"
       guide={{ guide: 'runs' }}
     />
   )

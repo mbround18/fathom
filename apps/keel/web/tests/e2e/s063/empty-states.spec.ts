@@ -89,10 +89,10 @@ test.describe('an operator', () => {
     await expect(page.getByRole('dialog').getByRole('form', { name: 'Enroll host' })).toBeVisible()
   })
 
-  test('the Runs action goes to Bindings', async ({ page }) => {
+  test('the Runs action goes to the repository\'s jobs', async ({ page }) => {
     await page.goto('/runs')
-    await page.locator('[data-empty-action]').getByRole('link', { name: 'Go to bindings' }).click()
-    await expect(page).toHaveURL(/\/bindings(\?ws=[^#]*)?$/)
+    await page.locator('[data-empty-action]').getByRole('link', { name: 'Go to jobs' }).click()
+    await expect(page).toHaveURL(/\/repository\?tab=jobs/)
   })
 
   test('is offered no change to trusted signers', async ({ page }) => {

@@ -6,7 +6,7 @@
  */
 import { PlayIcon } from '@phosphor-icons/react'
 import { Button, Input, Switch } from '@companion/ui'
-import { Dialog, Field, Select } from '@companion/ui/kit'
+import { Dialog, Field, navigate, Select } from '@companion/ui/kit'
 import { useId, useLayoutEffect, useState } from 'react'
 
 import { useConverge } from '@/features/converge/store'
@@ -120,10 +120,16 @@ function Form({
       return
     }
     onClose()
-    propose(`${check ? 'Check' : 'Run'} ${job.name}`, {
-      type: 'PreviewRunStart',
-      data: { job: job.id, limit: null, params: paramsToSend(job.params, values), check },
-    })
+    propose(
+      `${check ? 'Check' : 'Run'} ${job.name}`,
+      { type: 'PreviewRunStart', data: { job: job.id, limit: null, params: paramsToSend(job.params, values), check } },
+      // Started: go to the run, as a converge does, rather than leave the person on a Done.
+      (event) => {
+        if (event.type !== 'Run') return
+        useGovernance.getState().dismiss()
+        navigate(`/runs/${event.data.run.id}`)
+      },
+    )
   }
 
   return (
@@ -204,7 +210,17 @@ export function StartRunDialog({ job, onClose }: { job: JobInfo | null; onClose:
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="start-run" disabled={job !== null && blocked}>
+          {job !== null && blocked && (
+            <span id="start-run-why" className="mr-auto self-center text-xs text-muted-foreground">
+              Fill in the required parameters.
+            </span>
+          )}
+          <Button
+            type="submit"
+            form="start-run"
+            disabled={job !== null && blocked}
+            aria-describedby={job !== null && blocked ? 'start-run-why' : undefined}
+          >
             <PlayIcon aria-hidden />
             Review run
           </Button>
