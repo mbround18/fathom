@@ -44,7 +44,8 @@ reason: string | null,
  */
 context: Record<string, unknown>, 
 /**
- * The names of what `target` points at, by the same key (`host`, `run`, `binding`, `user`,
- * `team`, `receiver`, `credential`, `inventory`, `zone`, `relay`), for those still there.
+ * The names of what the entry points at, by the same key, for those still there: `target`'s
+ * `host`, `run`, `binding`, `user`, `team`, `receiver`, `credential`, `inventory`, `zone` and
+ * `relay`, and `context.approved_by` (a user).
  */
 names: Record<string, string>, };

@@ -405,32 +405,35 @@ pub(crate) async fn list(
     }]
 }
 
-/// What each target key names, and where: `(key, column of x, table x)`. The entry's `names`
-/// carries the name of each one still there, so a sentence reads "revoked web-1", not an id.
-const TARGET_NAMES: &[(&str, &str, &str)] = &[
-    ("host", "inventory_name", "hosts"),
-    ("run", "job_name", "runs"),
-    ("binding", "url || ' @ ' || x.branch", "repo_bindings"),
-    ("user", "display_name", "users"),
-    ("team", "name", "teams"),
-    ("receiver", "name", "receivers"),
-    ("credential", "name", "credentials"),
-    ("inventory", "name", "inventories"),
-    ("zone", "name", "zones"),
-    ("relay", "name", "relays"),
+/// What each id the entry carries names, and where: `(key, column of x, table x, field)`, the key
+/// read from the entry's `field` (`target` or `context`). The entry's `names` carries the name of
+/// each one still there under the same key, so a sentence reads "revoked web-1", not an id.
+const NAMED: &[(&str, &str, &str, &str)] = &[
+    ("host", "x.inventory_name", "hosts", "target"),
+    ("run", "x.job_name", "runs", "target"),
+    ("binding", "x.url || ' @ ' || x.branch", "repo_bindings", "target"),
+    ("user", "x.display_name", "users", "target"),
+    ("team", "x.name", "teams", "target"),
+    ("receiver", "x.name", "receivers", "target"),
+    ("credential", "x.name", "credentials", "target"),
+    ("inventory", "x.name", "inventories", "target"),
+    ("zone", "x.name", "zones", "target"),
+    ("relay", "x.name", "relays", "target"),
+    // Who issued the pre-approved token a host claimed (spec 070).
+    ("approved_by", "x.display_name", "users", "context"),
 ];
 
 /// `ListAudit`'s query, built only from the constants above, never from input: newest first, the
-/// actor named from the event (a user), the host or the receiver, and the target's ids named from
+/// actor named from the event (a user), the host or the receiver, and the entry's ids named from
 /// their tables (a malformed id names nothing).
 fn list_sql() -> String {
-    let names: Vec<String> = TARGET_NAMES
+    let names: Vec<String> = NAMED
         .iter()
-        .map(|(key, column, table)| {
+        .map(|(key, column, table, field)| {
             format!(
-                "'{key}', (select x.{column} from {table} x where x.id = \
-                 (case when a.target ->> '{key}' ~ '^[0-9a-fA-F-]{{36}}$' \
-                 then (a.target ->> '{key}')::uuid end))"
+                "'{key}', (select {column} from {table} x where x.id = \
+                 (case when a.{field} ->> '{key}' ~ '^[0-9a-fA-F-]{{36}}$' \
+                 then (a.{field} ->> '{key}')::uuid end))"
             )
         })
         .collect();
