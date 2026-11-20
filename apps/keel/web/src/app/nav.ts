@@ -4,9 +4,7 @@
  * everything else reads the flat `SECTIONS`, derived from the groups so the order lives in one place.
  */
 import {
-  ArrowsLeftRightIcon,
   BookOpenIcon,
-  ClipboardTextIcon,
   GearSixIcon,
   HardDrivesIcon,
   ListChecksIcon,
@@ -65,8 +63,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     sections: [
       { path: '/teams', label: 'Teams', icon: UsersThreeIcon },
       { path: '/users', label: 'Users', icon: UserListIcon },
-      { path: '/audit', label: 'Audit', icon: ClipboardTextIcon },
-      { path: '/migration', label: 'Migration', icon: ArrowsLeftRightIcon },
+      // Audit and Migration keep their routes but stay out of the nav until they hold something:
+      // an entry that opens "not here yet" is a choice that costs a click and gives nothing.
     ],
   },
 ]
