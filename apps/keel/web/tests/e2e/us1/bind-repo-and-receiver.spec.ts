@@ -3,20 +3,23 @@
  * (its secret is shown once), bind them, and see deliveries with their decisions. Against the
  * fake backend (tests/support/fake-repos.ts).
  */
+import type { WorkspaceInfo } from '../../../src/protocol/wire'
 import { expect, fixtures, test, type FakeBackend } from '../../support/fake-backend'
 import { governance } from '../../support/fake-governance'
 import { HEAD, NOW, PROJECT, WORKSPACE } from '../../support/fake-repos'
+import { workspaceRepo } from '../../support/fake-workspace-repo'
+import { bindPrimary } from '../s066/repo-setup'
 
 const URL = 'https://git.example.com/ops/infra.git'
 
-function admin(backend: FakeBackend): void {
+function admin(backend: FakeBackend): WorkspaceInfo {
   backend.me = fixtures.me({
     grants: [{ workspace: WORKSPACE, workspace_slug: 'ops', role: 'ws_admin', profiles: [] }],
     verification: fixtures.verification({ verified: true, enrolled: true, at: '2026-10-27T11:59:00Z' }),
   })
   // Two projects, so the New binding form asks which (spec 063 T056).
-  governance(backend, (g) => {
-    g.workspaces.push({
+  const g = governance(backend, (x) => {
+    x.workspaces.push({
       id: WORKSPACE,
       slug: 'ops',
       name: 'Ops',
@@ -30,6 +33,10 @@ function admin(backend: FakeBackend): void {
       primary_binding: null,
     })
   })
+  workspaceRepo(backend, g)
+  const ws = g.workspaces[0]
+  if (!ws) throw new Error('no workspace')
+  return ws
 }
 
 test('bind a repository, create and bind a receiver, see its deliveries', async ({ page, backend }) => {
@@ -38,18 +45,22 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
   await expect(page.getByRole('heading', { name: 'Bindings', level: 1 })).toBeVisible()
   await expect(page.locator('[data-empty-page="bindings"]')).toContainText('Bind a repository')
 
-  // Create a binding: the preview reports the test fetch before anything is stored.
-  await page.getByRole('button', { name: 'Bind a repository' }).click()
-  const form = page.getByRole('form', { name: 'New binding' })
-  await form.getByLabel('Project').selectOption(PROJECT)
+  // Repositories are added on Repository → Source; the first one becomes the primary.
+  await page.getByRole('button', { name: 'Set up the repository' }).click()
+  await expect(page).toHaveURL(/\/repository\?.*tab=source/)
+  const form = page.getByRole('form', { name: 'Set up repository' })
   await form.getByLabel('Repository URL').fill(URL)
-  await form.getByRole('button', { name: 'Preview binding' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText(`fetched ${HEAD.slice(0, 12)}`)
+  await form.getByRole('button', { name: 'Preview repository' }).click()
+  const change = page.getByRole('dialog', { name: 'Set up repository' })
+  await expect(change).toContainText(URL)
   expect(backend.repos.bindings).toHaveLength(0)
-  await dialog.getByRole('button', { name: 'Confirm' }).click()
-  await expect(dialog).toBeHidden()
+  await change.getByRole('button', { name: 'Confirm' }).click()
+  await change.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('[data-repository]')).toContainText(URL)
 
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Bindings' }).click()
+  await page.getByRole('table', { name: 'Bindings' }).getByRole('button', { name: URL }).click()
+  const dialog = page.getByRole('dialog')
   const table = page.getByRole('table', { name: 'Bindings' })
   await expect(table.getByRole('button', { name: URL })).toBeVisible()
   await expect(table).toContainText(HEAD.slice(0, 12))
@@ -101,19 +112,13 @@ test('bind a repository, create and bind a receiver, see its deliveries', async 
 })
 
 test('a repository bound twice is refused with the reason', async ({ page, backend }) => {
-  admin(backend)
-  await page.goto('/bindings')
-  for (const attempt of [1, 2]) {
-    if (attempt === 1) await page.getByRole('button', { name: 'Bind a repository' }).click()
-    const form = page.getByRole('form', { name: 'New binding' })
-    await form.getByLabel('Project').selectOption(PROJECT)
-    await form.getByLabel('Repository URL').fill(URL)
-    await form.getByRole('button', { name: 'Preview binding' }).click()
-    if (attempt === 1) {
-      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
-      await expect(page.getByRole('dialog')).toBeHidden()
-    }
-  }
+  bindPrimary(backend, admin(backend), URL)
+  await page.goto('/repository?tab=source')
+  await page.getByRole('button', { name: 'Bind a branch' }).click()
+  const form = page.getByRole('form', { name: 'New binding' })
+  await form.getByLabel('Project').selectOption(PROJECT)
+  await form.getByLabel('Repository URL').fill(URL)
+  await form.getByRole('button', { name: 'Preview binding' }).click()
   await expect(page.getByRole('alert')).toContainText('already bound')
 })
 

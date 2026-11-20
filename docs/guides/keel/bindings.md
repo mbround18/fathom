@@ -51,8 +51,13 @@ Before you start, you need:
 - a project in the workspace for the binding to belong to. Create one under **Administration →
   Teams** if there is none.
 
-1. Open **Pipelines → Bindings** and choose **New binding**, or **Bind a repository** while
-   there are none yet.
+Repositories are added in one place, **Repository → Source**. The workspace's first one is set up
+there as its *primary* repository, the one jobs, the catalog and host runs come from (see
+[Getting started](getting-started.md#bind-a-repository)). To watch another branch or repository
+as well:
+
+1. Open **Repository → Source** and, under **Other branches**, choose **Bind a branch**. From
+   **Pipelines → Bindings**, **Bind a branch** takes you there.
 2. Pick the **Project**. If the workspace has only one, Keel picks it for you. With none, the form
    links to Teams to create one.
 3. Enter the **Repository URL** and the **Branch**. The branch is `main` unless you change it.
@@ -64,7 +69,10 @@ Before you start, you need:
    Leave it blank to sync only when a webhook arrives.
 8. Choose **Preview binding**. Keel fetches the branch once and shows the head it found and whether
    the manifest is valid.
-9. Choose **Confirm**.
+9. Choose **Confirm**. If the workspace had no primary repository yet, this one becomes it.
+
+If a workspace has bindings but none is primary, nothing in it can run. **Repository** then lists
+them; choose **Use as primary** on the one jobs should come from.
 
 To have pushes sync the binding, bind a receiver to it. See
 [Receivers](receivers.md#create-a-receiver).

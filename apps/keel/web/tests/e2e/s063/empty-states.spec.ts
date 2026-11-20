@@ -115,11 +115,10 @@ test.describe('a workspace admin', () => {
     })
   }
 
-  test('the Bindings action opens the New binding form', async ({ page }) => {
+  test('the Bindings action goes to Repository → Source, the one place to add a repository', async ({ page }) => {
     await page.goto('/bindings')
     await page.locator('[data-empty-page="bindings"] [data-empty-action]').getByRole('button').click()
-    await expect(page.getByRole('form', { name: 'New binding' })).toBeVisible()
-    await expect(page.locator('[data-empty-page="bindings"]')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/repository\?.*tab=source/)
   })
 
   test('the Inventory action opens the New inventory form', async ({ page }) => {

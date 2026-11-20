@@ -29,7 +29,8 @@ role, not to a team.
 
 Then do what you would for any workspace:
 
-- **Bind a repository** from the System tab. It uses the same form as other workspaces.
+- **Set up its repository.** The System tab links to **Repository → Source** in the System
+  workspace, the same place as for other workspaces.
 - **Enrol the Keel host.** Open Enroll, pick the System workspace and run the snippet on the
   Keel server. See [the enrolment snippet](enrollment-template.md).
 - **Run jobs** from the workspace as usual. Runs are reviewed and confirmed like any others.

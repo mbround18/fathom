@@ -269,7 +269,7 @@ export function canConverge(me: Me | null, host: HostInfo): boolean {
 
 /** Why Converge… is off for these hosts, or `null` when it is on. */
 export function convergeBlocked(me: Me | null, hosts: readonly HostInfo[], binding: string | null): string | null {
-  if (binding === null) return 'Bind the workspace’s repository first.'
+  if (binding === null) return 'This workspace has no primary repository yet.'
   if (hosts.length === 0) return 'Select hosts to converge.'
   const out = hosts.filter((h) => !canConverge(me, h))
   if (out.length > 0) {

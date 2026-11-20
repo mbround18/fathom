@@ -1,6 +1,8 @@
 /**
  * Bindings (spec 055 US1, T052): repositories bound to a project, the jobs their
- * `.keel/jobs.yaml` defines at the last synced commit, and the workspace's credentials.
+ * `.keel/jobs.yaml` defines at the last synced commit, and the workspace's credentials. New
+ * repositories are bound on Repository → Source, the one place to add one; `NewBinding` lives here
+ * and is used there.
  * Every change is previewed and confirmed (./parts.tsx); credential values are sent once and
  * never shown back, only their fingerprints.
  */
@@ -18,6 +20,7 @@ import {
   LINK,
   LoadFailed,
   LoadState,
+  navigate,
   Page,
   PageHeader,
   SectionIntro,
@@ -484,13 +487,13 @@ export default function BindingsPage() {
   const failed = useRepos((s) => s.failed.bindings)
   const load = useRepos((s) => s.load)
   const me = useSession((s) => s.me)
-  const [adding, setAdding] = useState(false)
   const variant = emptyVariant({ filtered: false, canAct: workspace !== null && canAdminister(me, workspace) })
   const canAct = variant === 'guided'
   const canSync = workspace !== null && canOperate(me, workspace)
-  // The guided state stands in for the table once the list has answered empty, until the form opens.
-  const empty = !failed && loaded && bindings.length === 0 && !adding
+  const empty = !failed && loaded && bindings.length === 0
   const current = detail ? (bindings.find((b) => b.id === detail.binding.id) ?? detail.binding) : null
+  // Repositories are added in one place, Repository → Source, which also makes one primary.
+  const toSource = () => navigate('/repository?tab=source')
 
   return (
     <Page name="bindings" labelledBy="bindings-title">
@@ -498,16 +501,16 @@ export default function BindingsPage() {
         id="bindings-title"
         title="Bindings"
         tip={<TermTip term="binding" />}
-        description="Branches Keel runs from, their jobs and their credentials."
+        description="Branches Keel watches: their sync, jobs, credentials and required checks."
         guide={{ guide: 'bindings' }}
         actions={
           // While the list is empty its own action is the one way in (one primary at a time).
           workspace &&
           canAct &&
           !empty && (
-            <Button size="sm" variant={adding ? 'ghost' : 'default'} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-              {adding ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
-              {adding ? 'Close the form' : 'New binding'}
+            <Button size="sm" variant="outline" onClick={toSource}>
+              <PlusIcon aria-hidden />
+              Bind a branch
             </Button>
           )
         }
@@ -515,27 +518,21 @@ export default function BindingsPage() {
         <WorkspacePicker />
       </PageHeader>
       <ErrorLine />
-      {adding && <NewBinding />}
       {workspace && empty && (
         <EmptyState
           page="bindings"
           title={canAct ? 'Bind a repository' : 'No repository is bound yet'}
-          reason="A binding says which branch Keel runs, and where."
+          reason="A binding says which branch Keel runs, and where. The workspace's repository is set up on Repository."
           steps={[
             'Add a credential if the repository is private.',
-            'Bind a branch to this workspace.',
+            'Set up the repository on Repository → Source.',
             'Push to the branch.',
           ]}
           action={
             canAct ? (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setAdding(true)
-                }}
-              >
+              <Button size="sm" onClick={toSource}>
                 <PlusIcon aria-hidden />
-                Bind a repository
+                Set up the repository
               </Button>
             ) : undefined
           }

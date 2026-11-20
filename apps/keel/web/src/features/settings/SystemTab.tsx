@@ -10,16 +10,14 @@
  *
  * Not configured: an empty state with Set up, which creates it allowing the `base` profile.
  * Configured: the profiles it allows (saved with the version they were edited from; a conflict
- * shows a banner with Reload), the bindings with the usual new-binding form, its hosts with
- * Enroll, a link to its runs, and Remove, which needs the workspace's name typed first.
+ * shows a banner with Reload), its bindings with a link to Repository → Source (the one place to
+ * add one), its hosts with Enroll, a link to its runs, and Remove, which needs the workspace's name typed first.
  */
-import { HardDrivesIcon, PlayIcon, PlusIcon, ShieldStarIcon, TrashIcon, TreeStructureIcon } from '@phosphor-icons/react'
+import { HardDrivesIcon, PlayIcon, ShieldStarIcon, TrashIcon, TreeStructureIcon } from '@phosphor-icons/react'
 import { Badge, Button, Input } from '@companion/ui'
 import { EmptyState, H2, Link, LoadState } from '@companion/ui/kit'
 import { useEffect, useId, useState } from 'react'
 
-import { NewBinding } from '@/features/bindings/BindingsPage'
-import { ErrorLine, PreviewDialog } from '@/features/bindings/parts'
 import { useRepos } from '@/features/bindings/store'
 import { useSession } from '@/app/session-store'
 import { useEnroll } from '@/features/hosts/enroll-store'
@@ -84,32 +82,15 @@ function Profiles({ system }: { system: SystemInfo }) {
 function Bindings({ workspace }: { workspace: string }) {
   const load = useRepos((s) => s.load)
   const bindings = useRepos((s) => s.bindings)
-  const [adding, setAdding] = useState(false)
   useEffect(() => {
     load(workspace)
   }, [load, workspace])
   return (
     <section aria-label="System bindings" className={SECTION}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 className={H2}>Bindings</h2>
-        <span className="flex-1" />
-        <Button
-          variant="outline"
-          size="xs"
-          aria-expanded={adding}
-          onClick={() => {
-            setAdding((a) => !a)
-          }}
-        >
-          <PlusIcon aria-hidden />
-          {adding ? 'Close form' : 'New binding'}
-        </Button>
-      </div>
-      <ErrorLine />
-      {adding && <NewBinding />}
+      <h2 className={H2}>Repository</h2>
       {bindings.length === 0 ? (
         <p data-pane-state="empty" className="text-xs text-muted-foreground">
-          No repository is bound yet. Bind the repository that holds Keel&apos;s own playbooks.
+          No repository is bound yet. Set up the repository that holds Keel&apos;s own playbooks.
         </p>
       ) : (
         <ul aria-label="Bindings" className="flex min-w-0 flex-col gap-1 text-xs">
@@ -122,11 +103,13 @@ function Bindings({ workspace }: { workspace: string }) {
           ))}
         </ul>
       )}
-      <Link to="/bindings" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <Link
+        to={`/repository?tab=source&ws=${SYSTEM_SLUG}`}
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
         <TreeStructureIcon aria-hidden className="size-3.5" />
-        Jobs, credentials and sync on Bindings
+        {bindings.length === 0 ? 'Set up on Repository' : 'Manage on Repository'}
       </Link>
-      <PreviewDialog />
     </section>
   )
 }

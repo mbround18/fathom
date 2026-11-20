@@ -17,6 +17,7 @@ import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
 import { useSession } from '@/app/session-store'
 import { usePasskeys } from '@/features/passkeys/store'
+import { useGovernance } from '@/features/teams/store'
 import type {
   BindingInfo,
   Cmd,
@@ -219,7 +220,11 @@ onServerEvent(({ reply_to, event }) => {
       if (ours) useRepos.setState({ preview: event.data, error: null })
       break
     case 'Confirmed':
-      if (ours) useRepos.setState({ preview: null })
+      if (ours) {
+        useRepos.setState({ preview: null })
+        // A workspace's first binding becomes its primary repository on the server.
+        useGovernance.getState().load('workspaces')
+      }
       break
     case 'OpError':
       if (ours) useRepos.setState({ error: event.data.message, errorCode: event.data.code, preview: null })

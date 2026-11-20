@@ -35,6 +35,11 @@ export class FakeWorkspaceRepo {
 
   install(): this {
     const b = this.backend
+    // As on the server, a workspace's first binding becomes its primary repository.
+    b.repos.onCreated = (binding) => {
+      const ws = this.g.workspaces.find((w) => w.id === binding.workspace)
+      if (ws && ws.primary_binding === null) ws.primary_binding = binding.id
+    }
     b.on('GetForgeConnection', (cmd) => [{ type: 'ForgeConnection', data: this.forges.get(cmd.data.workspace) ?? null }])
     b.on('ProbeForge', () => [{ type: 'ForgeProbe', data: this.probe }])
     b.on('PreviewWorkspaceRepository', (cmd) => {

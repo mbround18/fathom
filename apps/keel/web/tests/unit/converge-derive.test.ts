@@ -220,7 +220,7 @@ describe('who may converge', () => {
 
   it('gives the reason Converge… is off', () => {
     const op = me({ grants: [grant('operator', ['base'])] })
-    expect(convergeBlocked(op, [host({ profiles: ['base'] })], null)).toBe('Bind the workspace’s repository first.')
+    expect(convergeBlocked(op, [host({ profiles: ['base'] })], null)).toBe('This workspace has no primary repository yet.')
     expect(convergeBlocked(op, [], 'b')).toBe('Select hosts to converge.')
     expect(convergeBlocked(op, [host({})], 'b')).toBe('You can’t operate on every profile of alpha.')
     expect(convergeBlocked(op, [host({ profiles: ['base'], state: 'revoked' })], 'b')).toBe('alpha is revoked.')

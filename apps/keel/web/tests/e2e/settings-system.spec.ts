@@ -7,10 +7,9 @@
 import { expect, fixtures, test, type FakeBackend } from '../support/fake-backend'
 import { governance, type FakeGovernance } from '../support/fake-governance'
 import { FakeHosts } from '../support/fake-hosts'
-import { HEAD, NOW, PROJECT } from '../support/fake-repos'
+import { NOW, PROJECT } from '../support/fake-repos'
 import { FakeSettings, SYSTEM_WORKSPACE } from '../support/fake-settings'
 
-const URL = 'https://git.example.com/keel/self.git'
 
 function signIn(backend: FakeBackend, instance_role: 'owner' | 'admin'): { g: FakeGovernance; settings: FakeSettings } {
   backend.me = fixtures.me({ instance_role, grants: [], verification: fixtures.verification({ verified: true }) })
@@ -51,7 +50,7 @@ test('an owner sets up the System workspace, binds it, enrolls into it and remov
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(profiles.getByLabel('Allowed profiles')).toHaveValue('base, monitoring')
 
-  // Bind the repository holding Keel's own playbooks, with the usual form.
+  // The repository holding Keel's own playbooks is set up on Repository, in the System workspace.
   backend.repos.workspace = SYSTEM_WORKSPACE
   g.workspaces.push({
     id: SYSTEM_WORKSPACE,
@@ -65,15 +64,11 @@ test('an owner sets up the System workspace, binds it, enrolls into it and remov
   })
   const bindings = configured.getByRole('region', { name: 'System bindings' })
   await expect(bindings).toContainText('No repository is bound yet.')
-  await bindings.getByRole('button', { name: 'New binding' }).click()
-  const form = bindings.getByRole('form', { name: 'New binding' })
-  // Its one project is picked already.
-  await expect(form.getByLabel('Project')).toHaveValue(PROJECT)
-  await form.getByLabel('Repository URL').fill(URL)
-  await form.getByRole('button', { name: 'Preview binding' }).click()
-  await expect(dialog).toContainText(`fetched ${HEAD.slice(0, 12)}`)
-  await dialog.getByRole('button', { name: 'Confirm' }).click()
-  await expect(bindings.getByRole('list', { name: 'Bindings' }).locator('[data-binding]')).toContainText(URL)
+  await expect(bindings.getByRole('button')).toHaveCount(0)
+  await expect(bindings.getByRole('link', { name: 'Set up on Repository' })).toHaveAttribute(
+    'href',
+    /\/repository\?tab=source&ws=keel-system$/,
+  )
 
   // Enroll a host into it: the dialog starts on the System workspace.
   const hosts = configured.getByRole('region', { name: 'System hosts' })

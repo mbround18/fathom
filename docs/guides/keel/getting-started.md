@@ -115,8 +115,8 @@ the one **Repository** catalogues.
    **Bind**.
 
 To let Keel open pull requests on this repository, for example when you add a host, also connect
-the forge. See [Workspaces](workspaces.md#connect-a-forge). Further bindings are made from
-**Pipelines → Bindings**; see [Bindings and credentials](bindings.md#bind-a-repository).
+the forge. See [Workspaces](workspaces.md#connect-a-forge). Further branches are bound from
+**Repository → Source**; see [Bindings and credentials](bindings.md#bind-a-repository).
 
 ## Your first run
 

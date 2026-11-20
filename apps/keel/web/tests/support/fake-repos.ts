@@ -28,6 +28,8 @@ type Pending = { step_up: boolean; apply: () => Event[] }
 
 export class FakeRepos {
   bindings: BindingInfo[] = []
+  /** Called once a create is confirmed; ./fake-workspace-repo.ts makes a first binding primary. */
+  onCreated: ((binding: BindingInfo) => void) | null = null
   jobs = new Map<string, JobSummary[]>()
   receivers: ReceiverInfo[] = []
   deliveries: DeliveryInfo[] = []
@@ -118,6 +120,7 @@ export class FakeRepos {
             ...BINDING_068,
           }
           this.bindings.push(binding)
+          this.onCreated?.(binding)
           this.jobs.set(binding.id, [
             { name: 'web', playbook: 'playbooks/web.yaml', profiles: ['debian'], inventory: 'prod', blocked: null, defined_at_commit: HEAD },
           ])

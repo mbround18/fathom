@@ -4,7 +4,7 @@
  * with and without a forge connection. Against the fake backend.
  */
 import { expect, test } from '../../support/fake-backend'
-import { confirmChange, setUp, URL } from './repo-setup'
+import { bindPrimary, confirmChange, setUp, URL } from './repo-setup'
 
 test('Repository is in the nav and opens on Playbooks with the catalog', async ({ page, backend }) => {
   setUp(backend)
@@ -74,6 +74,21 @@ test('with no primary repository an admin sets one up on the page', async ({ pag
   await expect(page.locator('[data-repository-setup]')).toBeVisible()
   await expect(page.getByRole('form', { name: 'Set up repository' })).toBeVisible()
   await expect(page.locator('[data-empty-page="repository"]')).toHaveCount(0)
+})
+
+test('with bindings but no primary, an admin makes one primary in place of a blank form', async ({ page, backend }) => {
+  const { ops } = setUp(backend, { bound: false })
+  const made = bindPrimary(backend, ops)
+  ops.primary_binding = null
+  await page.goto('/repository')
+  const choose = page.locator('[data-choose-primary]')
+  await expect(choose).toContainText('nothing in this workspace can run')
+  await expect(page.getByRole('form', { name: 'Set up repository' })).toHaveCount(0)
+  await choose.getByRole('button', { name: 'Use as primary' }).click()
+  expect((await backend.waitForCmd('PreviewWorkspacePrimary')).data).toEqual({ workspace: ops.id, binding: made.id })
+  await confirmChange(page, 'Choose primary repository')
+  expect(ops.primary_binding).toBe(made.id)
+  await expect(choose).toHaveCount(0)
 })
 
 test('with no primary repository a viewer is told who can set one up', async ({ page, backend }) => {

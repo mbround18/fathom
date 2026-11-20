@@ -57,11 +57,16 @@ export function setUp(backend: FakeBackend, o: Options = {}): Repo {
 }
 
 function bind(backend: FakeBackend, ops: WorkspaceInfo): void {
+  bindPrimary(backend, ops)
+}
+
+/** Binds `url` on `ws` (as `binding-<slug>`) and makes it the workspace's primary repository. */
+export function bindPrimary(backend: FakeBackend, ws: WorkspaceInfo, url = URL): BindingInfo {
   const binding: BindingInfo = {
-    id: 'binding-ops',
-    project: `${ops.id}-default`,
-    workspace: ops.id,
-    url: URL,
+    id: `binding-${ws.slug}`,
+    project: `${ws.id}-default`,
+    workspace: ws.id,
+    url,
     branch: 'main',
     transport: 'https',
     credential: null,
@@ -78,7 +83,8 @@ function bind(backend: FakeBackend, ops: WorkspaceInfo): void {
     ...BINDING_068,
   }
   backend.repos.bindings.push(binding)
-  ops.primary_binding = binding.id
+  ws.primary_binding = binding.id
+  return binding
 }
 
 /** Confirms the open governance change titled `title` and closes it. */

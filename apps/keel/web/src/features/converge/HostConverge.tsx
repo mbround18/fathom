@@ -62,9 +62,22 @@ export function ConvergeSelected({ hosts, binding }: { hosts: readonly HostInfo[
       {blocked !== null && hosts.length > 0 && (
         <span id="converge-blocked" className="text-xs text-muted-foreground">
           {blocked}
+          {binding === null && <NoPrimaryLink />}
         </span>
       )}
     </span>
+  )
+}
+
+/** Where a missing primary repository is fixed: Repository → Source. */
+function NoPrimaryLink() {
+  return (
+    <>
+      {' '}
+      <Link to="/repository?tab=source" className={LINK}>
+        Set it up on Repository
+      </Link>
+    </>
   )
 }
 
@@ -101,6 +114,12 @@ export function HostConverge({ host, binding }: { host: HostInfo; binding: strin
           </Button>
         )}
       </div>
+      {binding === null && (
+        <p data-no-primary className="text-muted-foreground">
+          Nothing runs on this host until its workspace has a primary repository.
+          <NoPrimaryLink />
+        </p>
+      )}
       {host.converge === null ? (
         <p className="text-muted-foreground">Not converged yet.</p>
       ) : (

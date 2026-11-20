@@ -2,16 +2,21 @@
  * Repository → Source (moved from Settings → Workspace; spec 066 T034, contracts/ui.md
  * "Settings → Workspace"): the current workspace's primary repository and its forge connection.
  *
- * With no primary repository the guided form binds one (`PreviewWorkspaceRepository`, onto the
- * workspace's `default` project); with one, a summary says where it stands and offers Sync now,
- * Open binding and a choice of another primary. The forge connection is saved, tested and removed
- * here. Every change previews and confirms through the shell's `ChangeDialog`, and the tab loads
+ * With no primary repository but bindings already made, the tab offers to make one of them
+ * primary (nothing runs until one is); with none at all the guided form binds one
+ * (`PreviewWorkspaceRepository`, onto the workspace's `default` project). With a primary, a summary
+ * says where it stands and offers Sync now, Open binding and a choice of another primary. Other
+ * branches are bound here too (the one place to add a repository). The forge connection is saved,
+ * tested and removed here. Every change previews and confirms through the shell's `ChangeDialog`, and the tab loads
  * again once one is confirmed.
  */
-import { Button, Input } from '@companion/ui'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
+import { Badge, Button, Input } from '@companion/ui'
 import { Field, FIELD, H2, LoadFailed, LoadState, navigate } from '@companion/ui/kit'
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react'
 
+import { NewBinding } from '@/features/bindings/BindingsPage'
+import { ErrorLine, PreviewDialog } from '@/features/bindings/parts'
 import { short, useRepos } from '@/features/bindings/store'
 import { useGovernance } from '@/features/teams/store'
 import type { BindingInfo, CredentialKind, Event, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
@@ -288,7 +293,10 @@ function Repository({ workspace }: { workspace: WorkspaceInfo }) {
   const load = useRepos((s) => s.load)
   const primary = bindings.find((b) => b.id === workspace.primary_binding)
 
-  if (workspace.primary_binding === null) return <RepositoryForm workspace={workspace} />
+  if (workspace.primary_binding === null) {
+    if (!loaded && !failed) return <LoadState loading label="Loading repository…" />
+    return bindings.length > 0 ? <ChoosePrimary workspace={workspace} bindings={bindings} /> : <RepositoryForm workspace={workspace} />
+  }
   return (
     <LoadState loading={!loaded && !primary} failed={failed} what="bindings" onRetry={() => load(workspace.id)} label="Loading repository…">
       {primary ? (
@@ -297,6 +305,101 @@ function Repository({ workspace }: { workspace: WorkspaceInfo }) {
         <RepositoryForm workspace={workspace} />
       )}
     </LoadState>
+  )
+}
+
+/**
+ * Bindings exist but none is primary: nothing in the workspace can run yet. One of them becomes
+ * primary here, or the guided form binds a new one.
+ */
+function ChoosePrimary({ workspace, bindings }: { workspace: WorkspaceInfo; bindings: BindingInfo[] }) {
+  const propose = useGovernance((s) => s.propose)
+  const [binding, setBinding] = useState(false)
+  return (
+    <div data-choose-primary className="flex min-w-0 flex-col gap-3">
+      <p className="text-xs text-muted-foreground">
+        No repository is primary yet, so nothing in this workspace can run. Jobs, the catalog and host runs all come from
+        the primary repository.
+      </p>
+      <ul aria-label="Bound repositories" className="flex min-w-0 flex-col divide-y divide-border border border-border">
+        {bindings.map((b) => (
+          <li key={b.id} data-binding={b.id} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
+            <span className="min-w-0 font-mono break-all">{b.url}</span>
+            <span className="font-mono text-muted-foreground">{b.branch}</span>
+            {b.last_sync_error && <Badge variant="destructive">sync failing</Badge>}
+            <Button
+              size="sm"
+              variant={bindings.length === 1 ? 'default' : 'outline'}
+              className="ml-auto"
+              onClick={() =>
+                propose(
+                  'Choose primary repository',
+                  { type: 'PreviewWorkspacePrimary', data: { workspace: workspace.id, binding: b.id } },
+                  reloadOnConfirm(workspace.id),
+                )
+              }
+            >
+              Use as primary
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div>
+        <Button size="sm" variant="ghost" aria-expanded={binding} onClick={() => setBinding((x) => !x)}>
+          {binding ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
+          {binding ? 'Close the form' : 'Bind a different repository'}
+        </Button>
+      </div>
+      {binding && <RepositoryForm workspace={workspace} />}
+    </div>
+  )
+}
+
+/** The workspace's other bindings (another branch, a second repository), and the form to add one. */
+function OtherBindings({ workspace }: { workspace: WorkspaceInfo }) {
+  const bindings = useRepos((s) => s.bindings)
+  const open = useRepos((s) => s.open)
+  const [adding, setAdding] = useState(false)
+  const others = bindings.filter((b) => b.id !== workspace.primary_binding)
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+          {others.length === 0
+            ? 'Bind another branch or repository to watch it too. Only the primary repository runs jobs.'
+            : 'Watched alongside the primary repository. Only the primary runs jobs.'}
+        </p>
+        <Button size="sm" variant="outline" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+          {adding ? <XIcon aria-hidden /> : <PlusIcon aria-hidden />}
+          {adding ? 'Close the form' : 'Bind a branch'}
+        </Button>
+      </div>
+      <ErrorLine />
+      {adding && <NewBinding />}
+      {others.length > 0 && (
+        <ul aria-label="Other bindings" className="flex min-w-0 flex-col divide-y divide-border border border-border">
+          {others.map((b) => (
+            <li key={b.id} data-binding={b.id} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
+              <span className="min-w-0 font-mono break-all">{b.url}</span>
+              <span className="font-mono text-muted-foreground">{b.branch}</span>
+              {b.last_sync_error && <span className="text-status-err">{b.last_sync_error}</span>}
+              <Button
+                size="xs"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => {
+                  open(b.id)
+                  navigate('/bindings')
+                }}
+              >
+                Open binding
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PreviewDialog />
+    </div>
   )
 }
 
@@ -409,6 +512,11 @@ export default function SourceTab({ workspace }: { workspace: WorkspaceInfo }) {
       <Section id="workspace-repository" title="Primary repository">
         <Repository workspace={workspace} />
       </Section>
+      {workspace.primary_binding !== null && (
+        <Section id="workspace-bindings" title="Other branches">
+          <OtherBindings workspace={workspace} />
+        </Section>
+      )}
       <Section id="workspace-forge" title="Forge connection">
         <Forge key={workspace.id} workspace={workspace} />
       </Section>
