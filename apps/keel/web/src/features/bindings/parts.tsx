@@ -1,9 +1,9 @@
 /**
- * Pieces the bindings and receivers pages share (spec 055 T052): the current workspace's loader, the
- * confirm dialog for a `Preview`, and the error line, on the app's shared primitives.
+ * Pieces the bindings and receivers pages share (spec 055 T052): the current workspace's loader and
+ * the error line, on the app's shared primitives. Changes confirm in the shell's change dialog.
  */
 import type { ReactNode } from 'react'
-import { ConfirmDialog, ErrorLine as Alert, Field as FormField } from '@companion/ui/kit'
+import { ErrorLine as Alert, Field as FormField } from '@companion/ui/kit'
 
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
 
@@ -28,12 +28,4 @@ export function ErrorLine() {
   const error = useRepos((s) => s.error)
   const clear = useRepos((s) => s.clearError)
   return <Alert message={error} onDismiss={clear} />
-}
-
-/** The confirm dialog for the pending preview. */
-export function PreviewDialog() {
-  const preview = useRepos((s) => s.preview)
-  const confirm = useRepos((s) => s.confirm)
-  const cancel = useRepos((s) => s.cancel)
-  return <ConfirmDialog preview={preview} onCancel={cancel} onConfirm={() => void confirm()} />
 }

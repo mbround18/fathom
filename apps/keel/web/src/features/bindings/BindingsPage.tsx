@@ -37,7 +37,7 @@ import { useSession } from '@/app/session-store'
 import { canAdminister, canOperate, useWorkspaces } from '@/features/hosts/workspaces'
 import type { BindingInfo, CredentialInfo, CredentialKind, JobSummary, Transport } from '@/protocol/wire'
 
-import { ErrorLine, Field, PreviewDialog, WorkspacePicker } from './parts'
+import { ErrorLine, Field, WorkspacePicker } from './parts'
 import { RequiredChecks } from './RequiredChecks'
 import { short, useRepos } from './store'
 
@@ -117,7 +117,7 @@ export function NewBinding() {
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
     const secs = poll.trim() === '' ? null : Number(poll)
-    propose({
+    propose('New binding', {
       type: 'PreviewBindingCreate',
       data: {
         project,
@@ -234,7 +234,7 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
                 size="xs"
                 variant="outline"
                 onClick={() =>
-                  propose({
+                  propose(binding.status === 'active' ? 'Disable binding' : 'Enable binding', {
                     type: binding.status === 'active' ? 'PreviewBindingDisable' : 'PreviewBindingEnable',
                     data: { binding: binding.id },
                   })
@@ -246,7 +246,7 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
                 size="xs"
                 variant="ghost"
                 className="text-status-err"
-                onClick={() => propose({ type: 'PreviewBindingRemove', data: { binding: binding.id } })}
+                onClick={() => propose('Remove binding', { type: 'PreviewBindingRemove', data: { binding: binding.id } }, { tone: 'destructive' })}
               >
                 Remove
               </Button>
@@ -323,7 +323,7 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
               disabled={!grant}
               aria-describedby={grant ? undefined : `${id}-grant-why`}
               onClick={() =>
-                propose({ type: 'PreviewCredentialGrant', data: { credential: grant, binding: binding.id, profiles: [] } })
+                propose('Grant credential', { type: 'PreviewCredentialGrant', data: { credential: grant, binding: binding.id, profiles: [] } })
               }
             >
               Grant
@@ -340,7 +340,9 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
                 key={c.id}
                 size="xs"
                 variant="ghost"
-                onClick={() => propose({ type: 'PreviewCredentialRevoke', data: { credential: c.id, binding: binding.id } })}
+                onClick={() =>
+                  propose(`Revoke ${c.name}`, { type: 'PreviewCredentialRevoke', data: { credential: c.id, binding: binding.id } }, { tone: 'destructive' })
+                }
               >
                 Revoke {c.name}
               </Button>
@@ -398,7 +400,7 @@ function Credentials({ canAct }: { canAct: boolean }) {
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
     if (!workspace) return
-    propose({ type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value } })
+    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value } })
     // The value leaves the form as soon as it is sent.
     setValue('')
   }
@@ -597,7 +599,6 @@ export default function BindingsPage() {
       )}
       {current && <Detail binding={current} canSync={canSync} canAct={canAct} />}
       {workspace && <Credentials canAct={canAct} />}
-      <PreviewDialog />
     </Page>
   )
 }

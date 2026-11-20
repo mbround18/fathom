@@ -3,21 +3,19 @@
  * the receivers page binds receivers to the bindings listed here.
  *
  * Lists follow whatever the server sends (replies and pushes alike): `Bindings`, `Binding`,
- * `Receivers`, `Deliveries`, `DeliveryReceived`, `Credentials`. Every change is two-step: a
- * `Preview*` command answers a `Preview`, shown in a confirm dialog, then `Confirm` (with a
- * passkey assertion when the preview asks for step-up and the session has not just verified).
- * `Preview`, `OpError` and `Denied` count only when they answer a command sent from here.
+ * `Receivers`, `Deliveries`, `DeliveryReceived`, `Credentials`. Every change goes through the
+ * shared preview → confirm dialog (`@/app/change/store`); once any change is confirmed the
+ * workspace's lists load again. `OpError` and `Denied` count only when they answer a command sent
+ * from here.
  *
- * A receiver's secret arrives once, in `ReceiverSecret`; it is held until dismissed and never
- * stored anywhere else.
+ * A receiver's secret arrives once, in `ReceiverSecret` answering the confirm; it is held until
+ * dismissed and never stored anywhere else.
  */
 import { create } from 'zustand'
 
+import { onChangeConfirmed, useChange, type ProposeOptions } from '@/app/change/store'
 import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { loadList, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
-import { usePasskeys } from '@/features/passkeys/store'
-import { useGovernance } from '@/features/teams/store'
 import type {
   BindingInfo,
   Cmd,
@@ -25,7 +23,6 @@ import type {
   DeliveryInfo,
   Event,
   JobSummary,
-  Preview,
   ReceiverInfo,
   RequestId,
 } from '@/protocol/wire'
@@ -49,19 +46,14 @@ export interface ReposState {
   loaded: { bindings: boolean; receivers: boolean; credentials: boolean }
   /** Why each list failed to load, until it loads. */
   failed: Record<ListName, Refusal | null>
-  preview: Preview | null
   /** A receiver's secret, shown once. */
   secret: { url: string; secret: string } | null
   error: string | null
-  /** The `OpError` code behind `error`, when it was one (spec 068: `checks_unsupported`). */
-  errorCode: string | null
   /** Picks the workspace and loads its lists. */
   load: (workspace: string) => void
   open: (binding: string | null) => void
-  /** Sends a `Preview*` command; its `Preview` opens the confirm dialog. */
-  propose: (cmd: Cmd) => void
-  confirm: () => Promise<void>
-  cancel: () => void
+  /** Opens the shared change dialog for a `Preview*` command titled `title`. */
+  propose: (title: string, cmd: Cmd, options?: ProposeOptions) => void
   sync: (binding: string) => void
   dismissSecret: () => void
   clearError: () => void
@@ -114,10 +106,8 @@ export const useRepos = create<ReposState>()((set, get) => ({
   credentials: [],
   loaded: NOT_LOADED,
   failed: NOT_FAILED,
-  preview: null,
   secret: null,
   error: null,
-  errorCode: null,
 
   load: (workspace) => {
     if (get().workspace !== workspace) {
@@ -144,24 +134,18 @@ export const useRepos = create<ReposState>()((set, get) => ({
     if (binding === null) set({ detail: null })
     else send({ type: 'GetBinding', data: { binding } })
   },
-  propose: (cmd) => {
-    set({ error: null, errorCode: null, preview: null })
-    send(cmd)
-  },
-  confirm: async () => {
-    const p = get().preview
-    if (!p) return
-    const verified = useSession.getState().me?.verification.verified ?? false
-    if (p.step_up && !verified) {
-      const assertion = await usePasskeys.getState().requestStepUp(p.summary)
-      if (!assertion) return
-      send({ type: 'Confirm', data: { preview_id: p.preview_id, step_up: assertion } })
-    } else {
-      send({ type: 'Confirm', data: { preview_id: p.preview_id } })
-    }
-  },
-  cancel: () => {
-    set({ preview: null })
+  propose: (title, cmd, options) => {
+    set({ error: null })
+    // What the confirm answers belongs here: the binding it made or changed, a receiver's secret.
+    useChange.getState().propose(
+      title,
+      cmd,
+      (event) => {
+        if (event.type === 'Binding') set({ detail: event.data })
+        else if (event.type === 'ReceiverSecret') set({ secret: event.data })
+      },
+      options,
+    )
   },
   sync: (binding) => {
     set({ error: null })
@@ -171,7 +155,7 @@ export const useRepos = create<ReposState>()((set, get) => ({
     set({ secret: null })
   },
   clearError: () => {
-    set({ error: null, errorCode: null })
+    set({ error: null })
   },
 }))
 
@@ -202,9 +186,6 @@ onServerEvent(({ reply_to, event }) => {
     case 'Receivers':
       useRepos.setState((s) => ({ receivers: event.data.items, loaded: { ...s.loaded, receivers: true } }))
       break
-    case 'ReceiverSecret':
-      if (ours) useRepos.setState({ secret: event.data })
-      break
     case 'Deliveries':
       useRepos.setState({ deliveries: event.data.items })
       break
@@ -216,28 +197,21 @@ onServerEvent(({ reply_to, event }) => {
     case 'Credentials':
       useRepos.setState((s) => ({ credentials: event.data.items, loaded: { ...s.loaded, credentials: true } }))
       break
-    case 'Preview':
-      if (ours) useRepos.setState({ preview: event.data, error: null })
-      break
-    case 'Confirmed':
-      if (ours) {
-        useRepos.setState({ preview: null })
-        // A workspace's first binding becomes its primary repository on the server.
-        useGovernance.getState().load('workspaces')
-      }
-      break
     case 'OpError':
-      if (ours) useRepos.setState({ error: event.data.message, errorCode: event.data.code, preview: null })
+      if (ours) useRepos.setState({ error: event.data.message })
       break
     case 'Denied':
-      if (ours) useRepos.setState({ error: `Not allowed: ${event.data.reason}`, errorCode: null, preview: null })
+      if (ours) useRepos.setState({ error: `Not allowed: ${event.data.reason}` })
       break
     default:
       break
   }
 })
 
-onReconnected(() => {
+function reload(): void {
   const ws = useRepos.getState().workspace
   if (ws) useRepos.getState().load(ws)
-})
+}
+
+onReconnected(reload)
+onChangeConfirmed(reload)

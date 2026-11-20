@@ -17,9 +17,9 @@ import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 
 
 import { useChange } from '@/app/change/store'
 import { NewBinding } from '@/features/bindings/BindingsPage'
-import { ErrorLine, PreviewDialog } from '@/features/bindings/parts'
+import { ErrorLine } from '@/features/bindings/parts'
 import { short, useRepos } from '@/features/bindings/store'
-import type { BindingInfo, CredentialKind, Event, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
+import type { BindingInfo, CredentialKind, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
 
 import { defaultApiBase, useForge } from '@/features/settings/forge-store'
 
@@ -34,15 +34,6 @@ function Section({ id, title, children }: { id: string; title: string; children:
       {children}
     </section>
   )
-}
-
-/** Reloads the workspace's lists once a change is confirmed. */
-function reloadOnConfirm(workspace: string) {
-  return (event: Event) => {
-    if (event.type !== 'Confirmed') return
-    useRepos.getState().load(workspace)
-    useForge.getState().load(workspace)
-  }
 }
 
 /** A credential of `kind`, or "New credential…", which opens the form to add one. */
@@ -69,7 +60,7 @@ function CredentialSelect({
 
   const add = () => {
     if (name.trim() === '' || secret === '') return
-    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value: secret } }, reloadOnConfirm(workspace))
+    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value: secret } })
     // The value leaves the form as soon as it is sent.
     setSecret('')
     setName('')
@@ -153,7 +144,6 @@ function RepositoryForm({ workspace }: { workspace: WorkspaceInfo }) {
           },
         },
       },
-      reloadOnConfirm(workspace.id),
     )
   }
 
@@ -269,7 +259,6 @@ function RepositorySummary({ workspace, primary }: { workspace: WorkspaceInfo; p
               propose(
                 'Change primary repository',
                 { type: 'PreviewWorkspacePrimary', data: { workspace: workspace.id, binding: e.target.value || null } },
-                reloadOnConfirm(workspace.id),
               )
             }
           >
@@ -335,7 +324,6 @@ function ChoosePrimary({ workspace, bindings }: { workspace: WorkspaceInfo; bind
                 propose(
                   'Choose primary repository',
                   { type: 'PreviewWorkspacePrimary', data: { workspace: workspace.id, binding: b.id } },
-                  reloadOnConfirm(workspace.id),
                 )
               }
             >
@@ -398,7 +386,6 @@ function OtherBindings({ workspace }: { workspace: WorkspaceInfo }) {
           ))}
         </ul>
       )}
-      <PreviewDialog />
     </div>
   )
 }
@@ -432,7 +419,6 @@ function Forge({ workspace }: { workspace: WorkspaceInfo }) {
     propose(
       connection ? 'Change forge connection' : 'Connect forge',
       { type: 'PreviewForgeConnection', data: { workspace: workspace.id, provider: p, api_base: base.trim() || null, credential: cred } },
-      reloadOnConfirm(workspace.id),
     )
   }
 
@@ -473,7 +459,7 @@ function Forge({ workspace }: { workspace: WorkspaceInfo }) {
               variant="ghost"
               className="text-status-err"
               onClick={() =>
-                propose('Remove forge connection', { type: 'PreviewForgeRemove', data: { workspace: workspace.id } }, reloadOnConfirm(workspace.id))
+                propose('Remove forge connection', { type: 'PreviewForgeRemove', data: { workspace: workspace.id } })
               }
             >
               Remove

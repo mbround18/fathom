@@ -25,7 +25,7 @@ import { useEffect, useId, useRef, useState, type RefObject, type SyntheticEvent
 
 import { useSession } from '@/app/session-store'
 
-import { ErrorLine, Field, PreviewDialog, WorkspacePicker } from '@/features/bindings/parts'
+import { ErrorLine, Field, WorkspacePicker } from '@/features/bindings/parts'
 import { short, useRepos } from '@/features/bindings/store'
 import { canAdminister } from '@/features/hosts/workspaces'
 import type { DeliveryInfo, ReceiverInfo, ReceiverProvider } from '@/protocol/wire'
@@ -80,7 +80,7 @@ function NewReceiver({
   const id = useId()
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
-    propose({ type: 'PreviewReceiverCreate', data: { workspace, name: name.trim(), provider } })
+    propose('New receiver', { type: 'PreviewReceiverCreate', data: { workspace, name: name.trim(), provider } })
   }
   return (
     <form
@@ -141,16 +141,18 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
             <Button
               size="xs"
               variant="outline"
-              onClick={() => propose({ type: 'PreviewReceiverRotate', data: { receiver: r, previous_valid_for: null } })}
+              onClick={() =>
+                propose(`Rotate the secret of ${receiver.name}`, { type: 'PreviewReceiverRotate', data: { receiver: r, previous_valid_for: null } })
+              }
             >
               Rotate secret
             </Button>
             {receiver.status === 'active' && (
-              <Button size="xs" variant="outline" onClick={() => propose({ type: 'PreviewReceiverDisable', data: { receiver: r } })}>
+              <Button size="xs" variant="outline" onClick={() => propose(`Disable ${receiver.name}`, { type: 'PreviewReceiverDisable', data: { receiver: r } })}>
                 Disable
               </Button>
             )}
-            <Button size="xs" variant="ghost" className="text-status-err" onClick={() => propose({ type: 'PreviewReceiverRemove', data: { receiver: r } })}>
+            <Button size="xs" variant="ghost" className="text-status-err" onClick={() => propose(`Remove ${receiver.name}`, { type: 'PreviewReceiverRemove', data: { receiver: r } }, { tone: 'destructive' })}>
               Remove
             </Button>
           </div>
@@ -184,7 +186,7 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
                   <Button
                     size="xs"
                     variant="ghost"
-                    onClick={() => propose({ type: 'PreviewReceiverUnbind', data: { receiver: r, binding: b } })}
+                    onClick={() => propose(`Unbind ${receiver.name}`, { type: 'PreviewReceiverUnbind', data: { receiver: r, binding: b } })}
                   >
                     <LinkBreakIcon aria-hidden />
                     Unbind
@@ -211,7 +213,7 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
               variant="outline"
               disabled={!binding}
               aria-describedby={binding ? undefined : `${id}-bind-why`}
-              onClick={() => propose({ type: 'PreviewReceiverBind', data: { receiver: r, binding } })}
+              onClick={() => propose(`Bind ${receiver.name}`, { type: 'PreviewReceiverBind', data: { receiver: r, binding } })}
             >
               Bind
             </Button>
@@ -360,7 +362,6 @@ export default function ReceiversPage() {
           </section>
         </>
       )}
-      <PreviewDialog />
     </Page>
   )
 }

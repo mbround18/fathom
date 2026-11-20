@@ -2,8 +2,9 @@
  * Required checks on a binding (spec 068 US7 T060, contracts/ui.md "Binding page"): the forge
  * commit-status contexts a run from this binding waits for, and how long it waits. Admins add and
  * remove contexts and change the timeout; each change is a `PreviewRequiredChecks` confirmed with a
- * passkey (step-up) in the shared preview dialog. A forge that can't report statuses refuses with
- * `checks_unsupported`, and the section then says so and stops offering to add.
+ * passkey (step-up) in the shared change dialog. A forge that can't report statuses refuses with
+ * `checks_unsupported`: the dialog shows the refusal, and the section then says so too and stops
+ * offering to add.
  */
 import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import { Button, Input } from '@companion/ui'
@@ -11,36 +12,43 @@ import { H3, LABEL } from '@companion/ui/kit'
 import { useId, useState, type SyntheticEvent } from 'react'
 
 import { contextProblem, MAX_TIMEOUT_MIN, MIN_TIMEOUT_MIN, timeoutText } from '@/features/runs/run-068'
+import type { Refusal } from '@/app/load'
 import type { BindingInfo } from '@/protocol/wire'
 
 import { useRepos } from './store'
 
-/** Refusals this section answers inline rather than only in the page's error line. */
+/** Refusals this section answers inline as well as in the change dialog. */
 const OURS = new Set(['checks_unsupported', 'invalid_context', 'too_many_contexts', 'invalid_timeout', 'binding_not_synced', 'no_change'])
 
 export function RequiredChecks({ binding, canAct }: { binding: BindingInfo; canAct: boolean }) {
   const propose = useRepos((s) => s.propose)
-  const error = useRepos((s) => s.error)
-  const code = useRepos((s) => s.errorCode)
-  const [asked, setAsked] = useState(false)
+  const [refused, setRefused] = useState<{ code: string; message: string } | null>(null)
   const [context, setContext] = useState('')
   const [tried, setTried] = useState(false)
   const [minutes, setMinutes] = useState(String(Math.round(binding.checks_timeout_secs / 60)))
   const id = useId()
   const contexts = binding.required_checks.map((c) => c.context)
   const problem = contextProblem(context, contexts)
-  const refusal = asked && code !== null && OURS.has(code) ? error : null
-  const unsupported = asked && code === 'checks_unsupported'
+  const code = refused?.code ?? null
+  const refusal = refused?.message ?? null
+  const unsupported = code === 'checks_unsupported'
   const mins = Number(minutes)
   const minutesOk = Number.isInteger(mins) && mins >= MIN_TIMEOUT_MIN && mins <= MAX_TIMEOUT_MIN
   const timeoutChanged = minutesOk && mins * 60 !== binding.checks_timeout_secs
 
   const ask = (next: string[], timeout: number | null) => {
-    setAsked(true)
-    propose({
-      type: 'PreviewRequiredChecks',
-      data: { binding_id: binding.id, contexts: next, ...(timeout === null ? {} : { timeout_secs: timeout }) },
-    })
+    setRefused(null)
+    const keep = (r: Refusal) => {
+      if (r.kind === 'error' && OURS.has(r.code)) setRefused({ code: r.code, message: r.message })
+    }
+    propose(
+      'Change required checks',
+      {
+        type: 'PreviewRequiredChecks',
+        data: { binding_id: binding.id, contexts: next, ...(timeout === null ? {} : { timeout_secs: timeout }) },
+      },
+      { onRefusal: keep },
+    )
   }
 
   const add = (e: SyntheticEvent) => {
