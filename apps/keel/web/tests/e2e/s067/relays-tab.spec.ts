@@ -1,7 +1,8 @@
 /**
  * Spec 067 US3 (T036): Hosts → Relays. Register with the fingerprint in the preview, revoke
  * naming the hosts it cuts off, a quarantined relay's reason and Release, zones, and Keel's
- * relay-link key: copy, rotate, activate. Against the fake backend (tests/support/fake-relays.ts).
+ * relay-link key: copied on Hosts → Relays, rotated and activated on Settings → Enrollment (it is
+ * instance-wide). Against the fake backend (tests/support/fake-relays.ts).
  */
 import { expect, test } from '../../support/fake-backend'
 import { fingerprintOf, LINK_KEY_LINE, RELAY_KEY } from '../../support/fake-relays'
@@ -91,15 +92,21 @@ test('zones: create one, and a zone in use lists its blockers', async ({ page, b
   await expect(remove).toContainText('in use')
 })
 
-test("Keel's relay-link key is copied, rotated and activated by an instance admin", async ({ page, context, backend }) => {
+test("Keel's relay-link key is copied on Relays, and rotated and activated in Settings", async ({ page, context, backend }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   scene(backend)
   await page.goto('/hosts?tab=relays')
-  const section = page.getByRole('region', { name: 'Relay-link key' })
-  await expect(section).toContainText('Add this to keel_relay_hub_keys')
-  await section.getByRole('button', { name: 'Copy relay-link key' }).click()
+  const line = page.getByRole('region', { name: 'Relay-link key' })
+  await expect(line).toContainText('Add this to keel_relay_hub_keys')
+  await line.getByRole('button', { name: 'Copy relay-link key' }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK_KEY_LINE)
+  // Managing the key is instance-wide: Relays links to Settings, and offers no Rotate itself.
+  await expect(line.getByRole('button', { name: 'Rotate' })).toHaveCount(0)
+  await line.getByRole('link', { name: 'Rotate it in Settings → Enrollment' }).click()
+  await expect(page).toHaveURL(/\/settings\/enrollment$/)
+  await expect(page.getByRole('tab', { name: 'Enrollment', selected: true })).toBeVisible()
 
+  const section = page.getByRole('region', { name: 'Relay-link key' })
   await section.getByRole('button', { name: 'Rotate' }).click()
   await confirmChange(page, 'Rotate relay-link key')
   await expect(section.locator('[data-link-key="pending"]')).toBeVisible()

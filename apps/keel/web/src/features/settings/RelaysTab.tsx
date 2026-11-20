@@ -1,10 +1,10 @@
 /**
  * Hosts → Relays (moved from Settings → Relays; spec 067 US3, T035; contracts/ui.md "Settings → Relays"): the workspace's zones
- * and relays, and Keel's relay-link key.
+ * and relays, and Keel's relay-link key to copy.
  *
- * - The relay-link key: the line every relay lists in `keel_relay_hub_keys`, with Copy. Instance
- *   admins also rotate, activate and retire it here. A workspace admin cannot read it, but the
- *   Register preview carries the line.
+ * - The relay-link key: the line every relay lists in `keel_relay_hub_keys`, with Copy, for
+ *   instance admins. Rotating it is instance-wide, on Settings → Enrollment. A workspace admin
+ *   cannot read it, but the Register preview carries the line.
  * - Zones: create, rename, remove. Removing a zone still in use previews its blockers.
  * - Relays: register and edit (name, zone, dial address, the relay's pasted host key, and the host
  *   it runs on); the preview shows the fingerprint Keel pins. Revoke is one click to a preview with
@@ -14,13 +14,10 @@
  */
 import {
   ArrowCounterClockwiseIcon,
-  ArrowsClockwiseIcon,
-  CheckIcon,
   PencilSimpleIcon,
   PlusIcon,
   ProhibitIcon,
   TrashIcon,
-  XIcon,
 } from '@phosphor-icons/react'
 import { Button, Input } from '@companion/ui'
 import {
@@ -31,6 +28,8 @@ import {
   FIELD_AREA,
   Fingerprint,
   H2,
+  Link,
+  LINK,
   LoadFailed,
   LoadState,
   SectionIntro,
@@ -46,10 +45,10 @@ import { relayTone, TONE, zoneName } from '@/features/hosts/reach'
 import { useHosts } from '@/features/hosts/store'
 import { canAdminister } from '@/features/hosts/workspaces'
 import { useGovernance } from '@/features/teams/store'
-import type { RelayInfo, RelayLinkKey, ZoneInfo } from '@/protocol/wire'
+import type { RelayInfo, ZoneInfo } from '@/protocol/wire'
 
 import { useRelays, validDialAddress, validHostKey, validName } from './relays-store'
-import { canSeeSettings } from './tabs'
+import { canSeeSettings, settingsPath } from './tabs'
 
 const SECTION = 'flex min-w-0 flex-col gap-3'
 const KEY_GUIDE = { guide: 'relays', anchor: 'paste-the-keys' }
@@ -57,20 +56,20 @@ const ZONES_GUIDE = { guide: 'relays', anchor: 'zones' }
 const RELAYS_GUIDE = { guide: 'relays', anchor: 'register-a-relay' }
 const HINT_ERR = 'text-xs text-status-err'
 
-/** Keel's relay-link key: the active line to copy, and, for instance admins, rotation. */
-function LinkKey() {
+/**
+ * Keel's relay-link key, as Relays needs it: the active line to copy into each relay. Managing the
+ * key (rotate, activate, retire) is instance-wide, on Settings → Enrollment (`RelayLinkKey.tsx`).
+ */
+function LinkKeyLine() {
   const me = useSession((s) => s.me)
   const keys = useRelays((s) => s.keys)
   const loadKeys = useRelays((s) => s.loadKeys)
-  const rotate = useRelays((s) => s.rotateKey)
-  const activate = useRelays((s) => s.activateKey)
-  const retire = useRelays((s) => s.retireKey)
   const admin = canSeeSettings(me?.instance_role)
   useEffect(() => {
     if (admin) loadKeys()
   }, [admin, loadKeys])
   const active = keys.value?.find((k) => k.state === 'active')
-  const pending = keys.value?.find((k) => k.state === 'pending')
+  const pending = keys.value?.some((k) => k.state === 'pending') ?? false
   return (
     <section aria-labelledby="relay-link-key" className={SECTION}>
       <h2 id="relay-link-key" className={H2}>
@@ -90,68 +89,15 @@ function LinkKey() {
       ) : (
         <>
           {active && <CopyBlock label="Relay-link key" value={active.public_line} data="relay-link-key" />}
-          {pending && <PendingKey pending={pending} onActivate={activate} onRetire={retire} />}
-          <KeyList keys={keys.value} />
-          {!pending && (
-            <div>
-              <Button size="sm" variant="outline" onClick={rotate}>
-                <ArrowsClockwiseIcon aria-hidden />
-                Rotate
-              </Button>
-            </div>
-          )}
+          <p data-link-key={pending ? 'pending' : 'active'} className="text-xs text-muted-foreground">
+            {pending ? 'A new key is pending: add its line too before it is activated. ' : 'The same key serves every workspace. '}
+            <Link to={settingsPath('enrollment')} className={LINK}>
+              {pending ? 'See it in Settings → Enrollment' : 'Rotate it in Settings → Enrollment'}
+            </Link>
+          </p>
         </>
       )}
     </section>
-  )
-}
-
-function PendingKey({ pending, onActivate, onRetire }: { pending: RelayLinkKey; onActivate: (k: RelayLinkKey) => void; onRetire: (k: RelayLinkKey) => void }) {
-  return (
-    <div data-link-key="pending" className="flex min-w-0 flex-col gap-2 border border-status-warn/50 p-3">
-      <p className="text-xs">
-        A new key is pending. Add its line to every relay&apos;s <code className="font-mono">keel_relay_hub_keys</code>, then activate it.
-        Keel keeps using the active key until then.
-      </p>
-      <CopyBlock label="Pending relay-link key" value={pending.public_line} data="relay-link-key-pending" />
-      <div className="flex min-w-0 flex-wrap gap-2">
-        <Button
-          size="sm"
-          onClick={() => {
-            onActivate(pending)
-          }}
-        >
-          <CheckIcon aria-hidden />
-          Activate
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onRetire(pending)
-          }}
-        >
-          <XIcon aria-hidden />
-          Retire
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function KeyList({ keys }: { keys: RelayLinkKey[] }) {
-  if (keys.length < 2) return null
-  return (
-    <ul aria-label="Relay-link keys" className="flex min-w-0 flex-col gap-1 text-xs">
-      {keys.map((k) => (
-        <li key={k.fingerprint} className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className={`${STATUS} w-16 ${k.state === 'active' ? 'text-status-ok' : k.state === 'pending' ? 'text-status-warn' : 'text-muted-foreground'}`}>
-            {k.state}
-          </span>
-          <Fingerprint value={k.fingerprint} label={`${k.state} key fingerprint`} />
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -658,7 +604,7 @@ export default function RelaysTab() {
   const canEdit = canAdminister(me, workspace)
   return (
     <div data-settings-relays className="flex min-w-0 flex-col gap-6">
-      <LinkKey />
+      <LinkKeyLine />
       <Zones canEdit={canEdit} />
       <Relays canEdit={canEdit} />
     </div>

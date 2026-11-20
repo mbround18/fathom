@@ -1,5 +1,6 @@
 /**
- * Spec 060 US2 (T028): Hosts → Enrollment (moved from Settings). The snippet template is checked as it is
+ * Spec 060 US2 (T028): Settings → Enrollment. The snippet is instance-wide, so it is a Settings tab
+ * again; Hosts → Enrollment keeps the workspace's own join and pre-approved tokens. The snippet template is checked as it is
  * typed and previewed live; the instructions are Markdown with raw HTML shown as text; Save goes
  * through step-up; a save by someone else in between shows the conflict banner and overwrites
  * nothing. Against the fake backend (tests/support/fake-settings.ts).
@@ -11,7 +12,7 @@ import { DEFAULT_TEMPLATE, FakeSettings } from '../support/fake-settings'
 
 function owner(backend: FakeBackend): FakeSettings {
   backend.me = fixtures.me({ instance_role: 'owner', grants: [], verification: fixtures.verification({ verified: true }) })
-  // The template lives on the Hosts page, which needs a workspace to show its tabs.
+  // A workspace, so the Hosts page shows its tabs.
   governance(backend, (g) => {
     g.workspaces.push({ id: WORKSPACE, slug: 'ops', name: 'Operations', created: NOW, archived: false, projects: [], system: false, primary_binding: null })
   })
@@ -20,9 +21,9 @@ function owner(backend: FakeBackend): FakeSettings {
 
 test('the template is checked inline, previewed live and saved with step-up', async ({ page, backend }) => {
   const settings = owner(backend)
-  await page.goto('/hosts')
+  await page.goto('/settings')
   await page.getByRole('tab', { name: 'Enrollment' }).click()
-  await expect(page).toHaveURL(/\/hosts\?tab=enrollment/)
+  await expect(page).toHaveURL(/\/settings\/enrollment$/)
 
   const form = page.getByRole('form', { name: 'Enrollment settings' })
   const template = form.getByRole('textbox', { name: 'Snippet template' })
@@ -77,7 +78,7 @@ test('the template is checked inline, previewed live and saved with step-up', as
 
 test('a save after someone else saved shows the conflict banner and overwrites nothing', async ({ page, backend }) => {
   const settings = owner(backend)
-  await page.goto('/hosts?tab=enrollment')
+  await page.goto('/settings/enrollment')
   const form = page.getByRole('form', { name: 'Enrollment settings' })
   const template = form.getByRole('textbox', { name: 'Snippet template' })
   await expect(template).toHaveValue(DEFAULT_TEMPLATE)
@@ -99,10 +100,9 @@ test('a save after someone else saved shows the conflict banner and overwrites n
   await expect(template).toHaveValue('echo theirs %t')
 })
 
-test('the old Settings addresses land on the Hosts page tabs they moved to', async ({ page, backend }) => {
+test('the old Settings addresses of workspace tabs land on the Hosts page tabs they moved to', async ({ page, backend }) => {
   owner(backend)
   for (const [from, to] of [
-    ['/settings/enrollment', /\/hosts\?tab=enrollment/],
     ['/settings/hosts', /\/hosts\?tab=enrollment/],
     ['/settings/relays', /\/hosts\?tab=relays/],
   ] as const) {
@@ -110,4 +110,21 @@ test('the old Settings addresses land on the Hosts page tabs they moved to', asy
     await expect(page).toHaveURL(to)
   }
   await expect(page.getByRole('tab', { name: 'Relays', selected: true })).toBeVisible()
+})
+
+test('Hosts → Enrollment holds only the workspace’s own tokens; the snippet and Keel’s keys are in Settings', async ({ page, backend }) => {
+  owner(backend)
+  await page.goto('/hosts?tab=enrollment')
+  await expect(page.locator('[data-pane="join-token"]')).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Enrollment settings' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rotate signing key' })).toHaveCount(0)
+
+  await page.goto('/settings/enrollment')
+  const tab = page.locator('[data-settings-enrollment]')
+  await expect(tab.getByRole('form', { name: 'Enrollment settings' })).toBeVisible()
+  await expect(tab.getByRole('button', { name: 'Rotate signing key' })).toBeVisible()
+  await expect(tab.getByRole('heading', { name: 'Relay-link key' })).toBeVisible()
+  // Instance-wide: no workspace in the address or the header.
+  await expect(page).toHaveURL(/\/settings\/enrollment$/)
+  await expect(page.locator('[data-workspace-mark]')).toHaveCount(0)
 })

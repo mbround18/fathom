@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { canSeeSettings, resolveTab, showsSettings, visibleTabs } from '@/features/settings/tabs'
 
-const ALL = ['tokens', 'identity', 'system']
+const ALL = ['tokens', 'identity', 'enrollment', 'system']
 
 describe('settings tabs', () => {
   it('owners see every tab, Tokens first and System last', () => {

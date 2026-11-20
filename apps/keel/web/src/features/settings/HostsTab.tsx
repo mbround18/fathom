@@ -6,10 +6,10 @@
  * (they ask for a passkey). The token itself comes back once, in the confirm's `JoinTokenSecret`,
  * and is kept in this component's state only until Done: Keel stores its hash and never shows it
  * again. Beside it, the claims decoded from it say what a host will be told, so the person copying
- * it can check the server and host CA before it goes into Ansible. Rotating the signing key (owners
- * and admins) retires every workspace's token.
+ * it can check the server and host CA before it goes into Ansible. Rotating Keel's join signing
+ * key (Settings → Enrollment, `JoinSigningKey.tsx`) retires every workspace's token.
  */
-import { ArrowsClockwiseIcon, KeyIcon, PlusIcon, ProhibitIcon, WarningIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, PlusIcon, ProhibitIcon, WarningIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
 import {
   CopyBlock,
@@ -27,7 +27,6 @@ import {
 import { useCallback, useEffect, useId, useState } from 'react'
 
 import { loadList, type Refusal } from '@/app/load'
-import { useSession } from '@/app/session-store'
 import { useCurrentWorkspace } from '@/app/workspace-store'
 import { HOST_NAME, MAX_PROFILES } from '@/features/hosts/enroll-store'
 import { DEFAULT_EXPIRY_DAYS, decodeJoinClaims, epochToRfc3339, EXPIRY_DAYS } from '@/features/hosts/join'
@@ -35,7 +34,6 @@ import { parseProfiles } from '@/features/hosts/store'
 import { useGovernance } from '@/features/teams/store'
 import type { Event, JoinTokenInfo } from '@/protocol/wire'
 
-import { canSeeSettings } from './tabs'
 
 const SECTION = 'flex min-w-0 flex-col gap-3'
 
@@ -252,45 +250,6 @@ function Active({ info, onSecret, onChanged }: { info: JoinTokenInfo; onSecret: 
   )
 }
 
-/** Owners and admins: a new signing key retires every workspace's join token. */
-function SigningKey({ onRotated }: { onRotated: () => void }) {
-  const propose = useGovernance((s) => s.propose)
-  const [rotated, setRotated] = useState<{ kid: string; retired: number } | null>(null)
-  return (
-    <section aria-labelledby="join-signing-key-h" className={SECTION}>
-      <h2 id="join-signing-key-h" className={H2}>
-        Join signing key
-      </h2>
-      <p className="max-w-prose text-xs text-muted-foreground">
-        Keel signs join tokens with its own key. Rotate it if a token or the key may have leaked: every workspace&apos;s
-        join token stops working, and their admins issue new ones.
-      </p>
-      {rotated && (
-        <p role="status" data-join-signing-key className="text-xs">
-          New key <span className="font-mono">{rotated.kid}</span>. {rotated.retired === 1 ? '1 join token' : `${rotated.retired} join tokens`} retired.
-        </p>
-      )}
-      <div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            propose('Rotate join signing key', { type: 'PreviewJoinSigningKeyRotate' }, (event) => {
-              if (event.type === 'JoinSigningKey') {
-                setRotated({ kid: event.data.kid, retired: event.data.retired_tokens })
-                onRotated()
-              }
-            })
-          }}
-        >
-          <KeyIcon aria-hidden />
-          Rotate signing key
-        </Button>
-      </div>
-    </section>
-  )
-}
-
 /** One workspace's join token; keyed by workspace, so switching starts afresh. */
 function JoinTokenPane({ id }: { id: string }) {
   const [info, setInfo] = useState<JoinTokenInfo | null>(null)
@@ -365,9 +324,6 @@ function JoinTokenPane({ id }: { id: string }) {
 
 export default function HostsTab() {
   const workspace = useCurrentWorkspace()
-  const role = useSession((s) => s.me?.instance_role)
-  // A new signing key retires the token: remount the pane so it reads the token again.
-  const [round, setRound] = useState(0)
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <section aria-labelledby="join-token-h" data-pane="join-token" className={SECTION}>
@@ -379,18 +335,11 @@ export default function HostsTab() {
           operator accepts it under Join requests.
         </SectionIntro>
         {workspace ? (
-          <JoinTokenPane key={`${workspace.id}:${round}`} id={workspace.id} />
+          <JoinTokenPane key={workspace.id} id={workspace.id} />
         ) : (
           <p className="text-xs text-muted-foreground">Pick a workspace first.</p>
         )}
       </section>
-      {canSeeSettings(role) && (
-        <SigningKey
-          onRotated={() => {
-            setRound((n) => n + 1)
-          }}
-        />
-      )}
     </div>
   )
 }

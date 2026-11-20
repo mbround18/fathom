@@ -76,7 +76,7 @@ const RelaysTab = lazy(() => import('@/features/settings/RelaysTab'))
 
 /**
  * The Hosts page's tabs: the list, hosts asking to join (`?tab=join`), how hosts get in
- * (`?tab=enrollment`: join token, pre-approved tokens, the enrolment snippet) and zones and relays
+ * (`?tab=enrollment`: join token and pre-approved tokens) and zones and relays
  * (`?tab=relays`). Enrollment is for anyone who may operate the workspace, Relays for its admins;
  * a tab this person can't see falls back to the list.
  */

@@ -69,9 +69,9 @@ async function confirmChange(page: Page, title: string): Promise<void> {
 test('Settings opens on Tokens for an owner, and the old Workspace tab lands on Teams', async ({ page, backend }) => {
   setUp(backend)
   await page.goto('/settings')
-  await expect(page).toHaveURL(/\/settings\/tokens\?ws=ops$/)
+  await expect(page).toHaveURL(/\/settings\/tokens$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
-  await expect(page.getByRole('tab')).toHaveText(['Tokens', 'Identity', 'System'])
+  await expect(page.getByRole('tab')).toHaveText(['Tokens', 'Identity', 'Enrollment', 'System'])
   // Archiving moved to Teams → Workspaces; the repository and forge to Repository → Source.
   await page.goto('/settings/workspace')
   await expect(page).toHaveURL(/\/teams(\?ws=ops)?$/)

@@ -1,6 +1,7 @@
 /**
- * Hosts → Enrollment, template part (moved from Settings → Enrollment; spec 060 US2): the snippet template and the instructions every enrolment
- * shows.
+ * Settings → Enrollment (spec 060 US2): what is instance-wide about how hosts get in. The snippet
+ * template and the instructions every Enroll dialog shows, Keel's join signing key, and its
+ * relay-link key. A workspace's own join token and pre-approved tokens are on Hosts → Enrollment.
  *
  * The template is checked as it is typed, with the server's codes and order (`template.ts`, the
  * twin of keel_core), and rendered live with a dummy token. The instructions are Markdown, written
@@ -12,6 +13,8 @@ import { Badge, Button } from '@companion/ui'
 import { H2, LoadState, Tabs } from '@companion/ui/kit'
 import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react'
 
+import { JoinSigningKey } from './JoinSigningKey'
+import { RelayLinkKey } from './RelayLinkKey'
 import { useSettings, type SettingsInfo } from './store'
 import {
   byteLength,
@@ -247,6 +250,17 @@ export function EnrollmentTemplate() {
         {/* A new version (saved here, or reloaded) starts the editor over from it. */}
         {value && <Editor key={value.version} settings={value} />}
       </LoadState>
+    </div>
+  )
+}
+
+/** The tab: the snippet, then the two keys every workspace shares. */
+export function EnrollmentTab() {
+  return (
+    <div data-settings-enrollment className="flex min-w-0 flex-col gap-8">
+      <EnrollmentTemplate />
+      <JoinSigningKey />
+      <RelayLinkKey />
     </div>
   )
 }

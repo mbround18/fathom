@@ -1,20 +1,17 @@
 /**
- * Hosts → Enrollment: everything that decides how a host gets into this workspace, in one place.
- * Each part keeps the audience it had in Settings:
+ * Hosts → Enrollment: what decides how a host gets into this workspace.
  *
  * - the workspace's join token, for its admins;
- * - pre-approved tokens, for anyone who may operate it (creating one is for its admins);
- * - the snippet and instructions every Enroll dialog shows, and the join signing key, for
- *   instance owners and admins.
+ * - pre-approved tokens, for anyone who may operate it (creating one is for its admins).
  *
- * The server decides again on every command; this only decides what to draw.
+ * The snippet every Enroll dialog shows and Keel's join signing key are instance-wide, so they
+ * are on Settings → Enrollment. The server decides again on every command; this only decides
+ * what to draw.
  */
 import { lazy, Suspense } from 'react'
 import { LoadState } from '@companion/ui/kit'
 
 import { useSession } from '@/app/session-store'
-import { EnrollmentTemplate } from '@/features/settings/EnrollmentTab'
-import { canSeeSettings } from '@/features/settings/tabs'
 
 import { canAdminister, canOperate } from './workspaces'
 
@@ -30,7 +27,6 @@ export default function EnrollmentTab({ workspace }: { workspace: string }) {
         {admin && <JoinToken />}
         {canOperate(me, workspace) && <PreapprovedTokens workspace={workspace} canAdmin={admin} />}
       </Suspense>
-      {canSeeSettings(me?.instance_role) && <EnrollmentTemplate />}
     </div>
   )
 }
