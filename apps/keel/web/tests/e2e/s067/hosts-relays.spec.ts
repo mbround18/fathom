@@ -124,3 +124,12 @@ test('a run that includes the only relay of a zone warns before it starts', asyn
   await expect(warnings).toContainText('This run includes gate-1, which runs relay gw-lab, the only relay for lab-1, lab-2.')
   await expect(warnings).toContainText('Consider running gate-1 separately.')
 })
+
+test('on a phone, a deep link to the last tab scrolls the tab strip to it', async ({ page, backend }) => {
+  scene(backend)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/hosts?tab=relays')
+  const tab = page.getByRole('tab', { name: 'Relays' })
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(tab).toBeInViewport({ ratio: 1 })
+})
