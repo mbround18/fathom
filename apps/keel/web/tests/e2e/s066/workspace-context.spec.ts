@@ -105,3 +105,22 @@ test('with no workspace a page asks for one and names none', async ({ page, back
   await expect(mark(page)).toHaveCount(0)
   await expect(switcher(page)).toContainText('No workspace')
 })
+
+test.describe('at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('the switch notice and the header mark fit a phone', async ({ page, backend }) => {
+    owner(backend, [['payments', 'Payments and settlements'], ['ops', 'Operations']])
+    await page.goto('/hosts?ws=ops')
+    await expect(mark(page)).toHaveAttribute('data-workspace-mark', 'ops')
+    await page.goto('/bindings?ws=payments')
+    await expect(notice(page).getByRole('button', { name: 'Back to Operations' })).toBeVisible()
+    await expect(mark(page)).toBeVisible()
+    const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
+    expect(scroll).toBeLessThanOrEqual(client)
+    for (const el of [notice(page), mark(page)]) {
+      const box = await el.boundingBox()
+      expect(box && box.x >= 0 && box.x + box.width <= 360).toBe(true)
+    }
+  })
+})
