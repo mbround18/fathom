@@ -15,7 +15,7 @@ jobs:
       matrix:
         job: [shared, fathom-full, depths, keel]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # `paws run` (and paws-up's `git-ref` input) are on mbround18/paws branch
       # feat/fathom-local-ci, not in a release yet. Once a release has them, switch to the
