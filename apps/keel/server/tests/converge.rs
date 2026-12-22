@@ -1248,3 +1248,36 @@ mod signed {
         f.h.finish().await;
     }
 }
+
+/// A host that requires signed commits has no step on a binding that is not in signed mode, and
+/// the plan says why; with only such hosts, the refusal itself does.
+#[tokio::test]
+async fn a_strict_host_on_an_unsigned_binding_is_refused_in_the_plan() {
+    use keel_protocol::StepRefusalReason::SignedModeRequired;
+    let Some(f) = Fixture::new("converge_strict_unsigned", false).await else {
+        return;
+    };
+    let strict = |id: Uuid| {
+        sqlx::query("update hosts set require_signed = true where id = $1")
+            .bind(id)
+            .execute(&f.h.db.owner)
+    };
+    strict(f.node).await.expect("strict");
+    let (_, plan) = f.plan(Cmd::PreviewConverge(f.target())).await;
+    for h in &plan.hosts {
+        let refused = h.refusals.iter().any(|r| r.reason == SignedModeRequired);
+        assert_eq!(refused, h.host == "node-1", "{h:?}");
+    }
+
+    strict(f.master).await.expect("strict");
+    let out = f.h.cmd(Cmd::PreviewConverge(f.target())).await;
+    let [Event::OpError { code, message }] = out.as_slice() else {
+        panic!("{out:?}");
+    };
+    assert_eq!(code, "signed_mode_required");
+    assert!(
+        message.contains("node-1") && message.contains("master-1"),
+        "{message}"
+    );
+    f.h.finish().await;
+}

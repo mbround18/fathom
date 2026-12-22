@@ -1033,3 +1033,86 @@ async fn a_manual_run_previews_its_targets_and_secrets_never_reach_the_record() 
     assert_eq!(trigger, "manual");
     f.finish().await;
 }
+
+/// The home fleet's outage: hosts that require signed commits, on a binding not in signed mode.
+/// The host waits for `Approvals` that only a signed-mode run sends, so every run died unseen.
+/// Keel refuses at preview, and at assign for runs nobody previewed; the strict host is sent
+/// nothing, and a host without the rule still runs.
+#[tokio::test]
+async fn a_strict_host_on_an_unsigned_binding_is_refused_before_it_is_sent_anything() {
+    let Some(f) = Fixture::new("run_strict_unsigned", settings()).await else {
+        return;
+    };
+    sqlx::query("update hosts set require_signed = true where id = $1")
+        .bind(f.hosts[0].1)
+        .execute(&f.h.db.owner)
+        .await
+        .expect("strict");
+    let mut runners = f
+        .attach(|name, id| {
+            FakeRunner::new(id.to_string())
+                .default_script(Script::finish(0).stats(name, ok_stats()))
+        })
+        .await;
+    let (job,): (Uuid,) = sqlx::query_as("select id from jobs where binding_id = $1")
+        .bind(f.binding)
+        .fetch_one(&f.h.db.owner)
+        .await
+        .expect("job");
+    let start = |limit: Option<&str>| Cmd::PreviewRunStart {
+        job,
+        limit: limit.map(|l| keel_protocol::Pattern::new(l).expect("limit")),
+        params: Default::default(),
+        check: false,
+    };
+
+    // Preview: refused, naming the strict host only.
+    let out = f.h.cmd(start(None)).await;
+    let [Event::OpError { code, message }] = out.as_slice() else {
+        panic!("{out:?}");
+    };
+    assert_eq!(code, "signed_mode_required");
+    assert!(message.contains("web-1"), "{message}");
+    assert!(!message.contains("web-2"), "{message}");
+    // Leaving the strict host out is one of the two ways on.
+    repos::preview(&f.h.cmd(start(Some("web-2"))).await);
+
+    // Assign: a push makes a run nobody previewed.
+    f.push("playbooks/web.yaml", "- hosts: web\n").await;
+    let run = f.runs().await[0].0;
+    f.ended(run, SC_003).await;
+    let hosts: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "select host_name, state, refusal from run_hosts where run_id = $1 order by host_name",
+    )
+    .bind(run)
+    .fetch_all(&f.h.db.owner)
+    .await
+    .expect("run hosts");
+    assert_eq!(
+        hosts,
+        [
+            ("web-1".into(), "refused".into(), Some("unsigned".into())),
+            ("web-2".into(), "succeeded".into(), None),
+        ]
+    );
+    let events: Vec<(Option<String>,)> = sqlx::query_as(
+        "select host from run_events where run_id = $1 and kind = 'signed_mode_required'",
+    )
+    .bind(run)
+    .fetch_all(&f.h.db.owner)
+    .await
+    .expect("events");
+    assert_eq!(events, [(Some("web-1".to_owned()),)]);
+    while let Ok(frame) = runners[0].received.try_recv() {
+        assert!(!matches!(frame, Frame::Assign { .. }), "{frame:?}");
+    }
+
+    // Signed mode on: the pair is no longer a mismatch.
+    sqlx::query("update repo_bindings set signed_mode = true where id = $1")
+        .bind(f.binding)
+        .execute(&f.h.db.owner)
+        .await
+        .expect("signed");
+    repos::preview(&f.h.cmd(start(None)).await);
+    f.finish().await;
+}

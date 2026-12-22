@@ -120,6 +120,10 @@ fn converge_plan_and_target_round_trip() {
     let v = round_trip(&plan);
     assert_eq!(v["hosts"][0]["refusals"][0]["reason"], "outside_ceiling");
     assert_eq!(v["hosts"][0]["skipped"][0]["reason"], "needs_value");
+    assert_eq!(
+        serde_json::to_value(StepRefusalReason::SignedModeRequired).unwrap(),
+        "signed_mode_required"
+    );
     // A target without `check` reads as a real run.
     let t: ConvergeTarget =
         serde_json::from_value(json!({ "binding_id": id(3), "hosts": { "kind": "all" } })).unwrap();

@@ -180,7 +180,30 @@ type Refused = (&'static str, String);
 /// A host: its id and inventory name.
 type Named = (Uuid, String);
 
-type HostRow = (Uuid, String, String, Vec<String>, Vec<String>);
+type HostRow = (Uuid, String, String, Vec<String>, Vec<String>, bool);
+
+/// Why a plan runs nothing. Hosts left out only for want of signed mode are named, because that
+/// has a fix on the binding.
+fn nothing_to_run(hosts: &[HostPlan]) -> Refused {
+    let strict: Vec<String> = hosts
+        .iter()
+        .filter(|h| {
+            !h.steps.is_empty()
+                && h.refusals
+                    .iter()
+                    .any(|r| r.reason == StepRefusalReason::SignedModeRequired)
+        })
+        .map(|h| h.host.clone())
+        .collect();
+    if strict.is_empty() {
+        ("no_steps", "No selected host has a step to run.".to_owned())
+    } else {
+        (
+            crate::runs::SIGNED_MODE_REQUIRED,
+            crate::runs::signed_mode_required(&strict),
+        )
+    }
+}
 
 /// Plans a converge of `target` at `commit` (the binding's newest when `None`).
 async fn plan(
@@ -237,7 +260,7 @@ async fn plan(
         let rows: Vec<HostRow> = sqlx::query_as(
             "select h.id, h.inventory_name, h.state, h.allowed_profiles, \
                array(select p.name from host_profiles hp join profiles p on p.id = hp.profile_id \
-                     where hp.host_id = h.id order by p.name) \
+                     where hp.host_id = h.id order by p.name), h.require_signed \
              from hosts h where h.workspace_id = $1 \
                and (($2::uuid[] is null and h.state <> 'revoked') or h.id = any($2)) \
              order by h.inventory_name",
@@ -258,7 +281,7 @@ async fn plan(
             BTreeSet::new()
         };
         let mut hosts = Vec::new();
-        for (id, name, state, allowed, assigned) in rows {
+        for (id, name, state, allowed, assigned, strict) in rows {
             match host_plan(
                 &m,
                 &cov,
@@ -268,6 +291,7 @@ async fn plan(
                 &allowed,
                 assigned,
                 too_old.contains(&id),
+                strict && !signed_mode,
             ) {
                 Ok(h) => hosts.push(h),
                 Err(e) => return Ok(Err(("manifest_invalid", e))),
@@ -282,10 +306,7 @@ async fn plan(
             .collect();
         let inventory = match inventories.len() {
             0 => {
-                return Ok(Err((
-                    "no_steps",
-                    "No selected host has a step to run.".to_owned(),
-                )));
+                return Ok(Err(nothing_to_run(&hosts)));
             }
             1 => inventories
                 .into_iter()
@@ -319,10 +340,7 @@ async fn plan(
             .map(|s| s.job.as_str())
             .collect();
         if jobs.is_empty() {
-            return Ok(Err((
-                "no_steps",
-                "No selected host has a step to run.".to_owned(),
-            )));
+            return Ok(Err(nothing_to_run(&hosts)));
         }
         let policies = crate::runs::load_policies(&mut *conn, workspace).await?;
         let winners: Vec<Policy> = jobs
@@ -450,6 +468,7 @@ pub(crate) async fn steps_with(
             allowed,
             profiles.to_vec(),
             false,
+            false,
         ) && !h.steps.is_empty()
         {
             return Ok(h.steps);
@@ -469,6 +488,7 @@ fn host_plan(
     allowed: &[String],
     assigned: Vec<String>,
     too_old: bool,
+    needs_signed_mode: bool,
 ) -> Result<HostPlan, String> {
     // Profiles this manifest does not declare (another binding's) are not this converge's.
     let profiles: Vec<String> = assigned
@@ -499,6 +519,12 @@ fn host_plan(
         refusals.push(StepRefusal {
             job: String::new(),
             reason: StepRefusalReason::RunnerTooOld,
+        });
+    }
+    if needs_signed_mode {
+        refusals.push(StepRefusal {
+            job: String::new(),
+            reason: StepRefusalReason::SignedModeRequired,
         });
     }
     for (i, step) in planned.into_iter().enumerate() {

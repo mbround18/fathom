@@ -53,6 +53,8 @@ pub enum StepRefusalReason {
     /// The host's runner does not advertise `manifest-v068` and the step needs it.
     RunnerTooOld,
     HostRevoked,
+    /// The host only runs signed commits and the binding is not in signed mode.
+    SignedModeRequired,
     /// The host's profiles expand to no steps.
     NoSteps,
 }

@@ -1980,6 +1980,8 @@ enum AssignError {
     CredentialUnavailable,
     NotConnected,
     RunnerTooOld,
+    /// The host requires signed commits and the run is not in signed mode.
+    SignedModeRequired,
     Internal,
 }
 
@@ -1990,7 +1992,18 @@ impl AssignError {
             Self::CredentialUnavailable => "credential_unavailable",
             Self::NotConnected => "runner_lost",
             Self::RunnerTooOld => "runner_too_old",
+            Self::SignedModeRequired => crate::runs::SIGNED_MODE_REQUIRED,
             Self::Internal => "internal",
+        }
+    }
+
+    /// The `run_hosts.refusal` this is, when Keel refused on the host's behalf. The column's
+    /// check has no value of its own for signed mode; the run's event carries [`Self::code`].
+    const fn refusal(self) -> Option<&'static str> {
+        match self {
+            Self::RunnerTooOld => Some("runner_too_old"),
+            Self::SignedModeRequired => Some("unsigned"),
+            _ => None,
         }
     }
 }
@@ -2009,6 +2022,7 @@ async fn assign(app: &AppState, run: Uuid, host: Uuid) -> Result<(), AssignError
         Value,
         bool,
         bool,
+        bool,
     );
     let row: Option<Row> = sqlx::query_as(
         "select r.binding_id, r.job_name, r.commit, j.definition, r.workspace_id, r.signed_mode, \
@@ -2018,7 +2032,7 @@ async fn assign(app: &AppState, run: Uuid, host: Uuid) -> Result<(), AssignError
                   order by hr.applied_at desc, hr.id desc limit 1), \
                 rh.host_name, \
                 greatest(b.override_quorum, h.override_quorum, 1), r.params, \
-                coalesce(b.manifest_v068, false), r.check_mode \
+                coalesce(b.manifest_v068, false), r.check_mode, h.require_signed \
          from runs r \
          join run_hosts rh on rh.run_id = r.id and rh.host_id = $2 \
          join hosts h on h.id = rh.host_id \
@@ -2044,10 +2058,16 @@ async fn assign(app: &AppState, run: Uuid, host: Uuid) -> Result<(), AssignError
         params,
         v068,
         check,
+        strict,
     )) = row
     else {
         return Err(AssignError::ArtifactMissing);
     };
+    // A strict host waits for `Approvals`, which only a signed-mode run sends: refuse here rather
+    // than let it time out. The host's own check stays as it is.
+    if strict && !signed {
+        return Err(AssignError::SignedModeRequired);
+    }
     // Spec 068 runner floor: a runner that cannot read this manifest's keys is not sent it.
     if v068 && !app.runs.has_capability(host, CAP_MANIFEST_V068) {
         return Err(AssignError::RunnerTooOld);
@@ -2237,10 +2257,10 @@ async fn fail_host(app: &AppState, run: Uuid, host: Uuid, why: AssignError) {
     .bind(host)
     .bind(match why {
         AssignError::NotConnected => "lost",
-        AssignError::RunnerTooOld => "refused",
+        _ if why.refusal().is_some() => "refused",
         _ => "failed",
     })
-    .bind(matches!(why, AssignError::RunnerTooOld).then_some("runner_too_old"))
+    .bind(why.refusal())
     .fetch_optional(&app.db)
     .await
     .ok()

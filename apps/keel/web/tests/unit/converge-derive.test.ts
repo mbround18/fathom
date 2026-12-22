@@ -138,6 +138,7 @@ describe('the plan', () => {
     expect(refusalText('k3s', 'outside_ceiling')).toBe('k3s: outside the host’s ceiling')
     expect(refusalText('k3s', 'host_revoked')).toBe('the host is revoked')
     expect(refusalText('k3s', 'no_steps')).toBe('its profiles have no steps')
+    expect(refusalText('', 'signed_mode_required')).toBe('requires signed commits, and the binding isn’t in signed mode')
   })
 })
 

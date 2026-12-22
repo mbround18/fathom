@@ -1229,6 +1229,40 @@ pub(crate) fn credentials_note(def: &JobDefinition) -> String {
     }
 }
 
+/// A host that requires signed commits was asked to run a binding that is not in signed mode.
+/// The host would wait for approvals that are never sent, so Keel refuses first.
+pub(crate) const SIGNED_MODE_REQUIRED: &str = "signed_mode_required";
+
+/// The names of those of `hosts` that refuse unsigned commits themselves (`require_signed` in
+/// the host's own policy, as it reported when it enrolled).
+async fn strict_hosts(db: &sqlx::PgPool, hosts: &[Uuid]) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "select inventory_name from hosts where id = any($1) and require_signed \
+         order by inventory_name",
+    )
+    .bind(hosts)
+    .fetch_all(db)
+    .await
+}
+
+/// What to do about [`SIGNED_MODE_REQUIRED`], naming the hosts.
+pub(crate) fn signed_mode_required(hosts: &[String]) -> String {
+    const SHOWN: usize = 5;
+    let mut names = hosts
+        .iter()
+        .take(SHOWN)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if hosts.len() > SHOWN {
+        names.push_str(&format!(" and {} more", hosts.len() - SHOWN));
+    }
+    format!(
+        "These hosts only run signed commits, and the binding is not in signed mode: {names}. \
+         Turn signed mode on for the binding, or leave those hosts out."
+    )
+}
+
 async fn preview_run_start(
     app: &AppState,
     req: &Request<'_>,
@@ -1302,6 +1336,14 @@ async fn preview_run_start(
     }
     if p.hosts.is_empty() {
         return op_error("no_hosts", "No enrolled host matches the job and limit.");
+    }
+    if !signed_mode {
+        let ids: Vec<Uuid> = p.hosts.iter().map(|h| h.0).collect();
+        match strict_hosts(&app.db, &ids).await {
+            Ok(strict) if strict.is_empty() => {}
+            Ok(strict) => return op_error(SIGNED_MODE_REQUIRED, &signed_mode_required(&strict)),
+            Err(e) => return db_failed(&e),
+        }
     }
     let affected: Vec<String> = p.hosts.iter().map(|h| h.1.clone()).collect();
     let summary = format!(

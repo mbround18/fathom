@@ -126,12 +126,13 @@ const REFUSAL: Record<StepRefusalReason, string> = {
   outside_ceiling: 'outside the host’s ceiling',
   runner_too_old: 'its runner is too old (before 068)',
   host_revoked: 'the host is revoked',
+  signed_mode_required: 'requires signed commits, and the binding isn’t in signed mode',
   no_steps: 'its profiles have no steps',
 }
 
-/** "k3s-agent: outside the host's ceiling". */
+/** "k3s-agent: outside the host's ceiling"; a reason about the whole host names no job. */
 export function refusalText(job: string, reason: StepRefusalReason): string {
-  return reason === 'no_steps' || reason === 'host_revoked' ? REFUSAL[reason] : `${job}: ${REFUSAL[reason]}`
+  return job === '' || reason === 'no_steps' || reason === 'host_revoked' ? REFUSAL[reason] : `${job}: ${REFUSAL[reason]}`
 }
 
 const SKIPPED: Record<StepSkipReason, string> = {
