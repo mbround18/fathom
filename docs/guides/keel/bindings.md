@@ -41,6 +41,9 @@ grant back.
 
 Keel refuses to remove a credential a binding still fetches with.
 
+Keel keeps credential values out of its database, logs and audit entries, but it stores a run's output
+as the playbook printed it. Put `no_log: true` on any task that could print a secret.
+
 ### Replace a credential's value
 
 When a token expires or a key is rotated, replace the value and keep the credential. Its name, its

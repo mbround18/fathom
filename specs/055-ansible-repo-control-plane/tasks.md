@@ -580,7 +580,7 @@ that each host verifies against keys pinned on the host; a hash-chained ledger o
   `needs_review` at sync time with failing commits listed; hosts grouped by base into
   `review_groups`; turning signed mode off needs step-up and is audited; a binding in signed mode
   refuses a `managed` inventory.
-- [ ] T093 [P] [US8] Hostile-server test in apps/keel/runner/tests/hostile.rs: a test server
+- [X] T093 [P] [US8] Hostile-server test in apps/keel/runner/tests/hostile.rs: a test server
   with the right CA sends an unsigned pack with passkey-less approvals, a wrong `base`, an older
   target, approvals for another host and a replayed run id; the executor refuses each with
   `unsigned`, `base_mismatch`, `downgrade`, `bad_override` and `replay` (SC-009).
@@ -602,7 +602,7 @@ that each host verifies against keys pinned on the host; a hash-chained ledger o
   `max(policy.override_quorum, quorum from Assign)`, `now < expires_at <= now +
   max_override_age`, host's `inventory_name` in `hosts`) and the ledger in
   crates/keel-trust/src/. Pass T090, T091 and the remaining vectors.
-- [ ] T098 [US8] Executor enforcement in apps/keel/runner/src/executor/: read the base from its
+- [X] T098 [US8] Executor enforcement in apps/keel/runner/src/executor/: read the base from its
   own ledger, never from `Assign`; `base_mismatch` reporting the host's base; run the check;
   verify overrides; append `start` before and `end` after the run; verify the whole chain at start;
   return `ledger_line` in `Finished`; `keel-executor ledger verify`. Pass T093.
@@ -763,9 +763,10 @@ schema with a conflict renamed; a tampered bundle is refused before anything is 
   from the README; developer setup and architecture go in CONTRIBUTING.md.
 - [ ] T131 Idle check: with nothing bound or open, the server sets no timers and stays under 1% of
   a core (a test in apps/keel/server/tests/idle.rs counting scheduled wake-ups).
-- [ ] T132 Secret-leak sweep test in apps/keel/server/tests/leaks.rs: after the US1–US9 scenarios,
+- [X] T132 Secret-leak sweep test in apps/keel/server/tests/leaks.rs: after the US1–US9 scenarios,
   no credential value, receiver secret or enrollment token appears in `audit_event`, `run_events`,
-  `run_log_chunks`, logs or an export.
+  `run_log_chunks`, logs or an export. Everything but the export, which is
+  not built (T111).
 - [ ] T133 (main session, opt-in) `KEEL_IT_HOST=1 cargo test -p keel-runner --test host`, per
   quickstart.md §3, in a systemd Debian container named `keel-it-host-<pid>` that the test removes.
 - [ ] T134 (main session) quickstart.md §4 end to end on the dev compose with a throwaway VM.
