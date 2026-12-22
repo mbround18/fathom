@@ -11,8 +11,9 @@
 //! column of any table, no log line at any level (server, runner or executor), no reply to a
 //! read command, no file left on the host, no argument of `ansible-playbook`.
 //!
-//! What a playbook itself prints is stored as it was printed: Keel cannot know it is a secret
-//! (`no_log` is the playbook's job). There is no audit export to sweep yet (T111).
+//! That includes secrets a task's result holds in a field that is never printed. What a playbook
+//! itself prints, or gives as the reason a task failed, is stored as it was: Keel cannot know it
+//! is a secret (`no_log` is the playbook's job). There is no audit export to sweep yet (T111).
 //!
 //! `ansible-playbook` is a script. Needs the test cluster (`KEEL_TEST_DATABASE_URL`); skips
 //! without it.
@@ -67,6 +68,28 @@ impl std::io::Write for Logs {
     }
 }
 
+/// What base64 shows of `v` wherever it sits in the encoded text: the whole 3-byte groups at each
+/// of the three alignments, in both alphabets.
+fn b64_forms(v: &str) -> Vec<String> {
+    (0..3)
+        .flat_map(|skip| {
+            let groups = &v.as_bytes()[skip..];
+            let url = b64::encode(&groups[..groups.len() / 3 * 3]);
+            [url.replace('-', "+").replace('_', "/"), url]
+        })
+        .collect()
+}
+
+/// Results as `keel_events` sends them, each holding a secret in a field that is never printed: a
+/// file read by `slurp`, a unit's `ExecStart`, the message of a task that did not fail, and an
+/// item of a loop. `HOST` is replaced by the host's name.
+const RESULTS: &str = r#"
+file=$(printf 'user=app\npassword=%s\n' "$LEAK_ONE" | base64 | tr -d '\n')
+printf '{"v":1,"event":"ok","host":"HOST","task":"Read a file","task_id":"1","action":"slurp","result":{"changed":false,"content":"%s"}}\n' "$file" >&3
+printf '{"v":1,"event":"changed","host":"HOST","task":"Restart","task_id":"2","action":"systemd_service","result":{"changed":true,"msg":"%s","status":{"ExecStart":"app %s"}}}\n' "$LEAK_ONE" "$LEAK_LINE" >&3
+printf '{"v":1,"event":"failed","host":"HOST","task":"Loop","task_id":"3","action":"command","ignore_errors":true,"result":{"rc":1,"msg":"One or more items failed","results":[{"stdout":"%s"}]}}\n' "$LEAK_ONE" >&3
+"#;
+
 /// The secrets handed out so far, by what they are.
 #[derive(Default)]
 struct Secrets(Vec<(&'static str, String)>);
@@ -86,12 +109,9 @@ impl Secrets {
             .iter()
             .filter(|(_, v)| {
                 let hex: String = v.bytes().map(|b| format!("{b:02x}")).collect();
-                let url = b64::encode(v.as_bytes());
-                let std = url.replace('-', "+").replace('_', "/");
                 text.contains(v.as_str())
                     || lower.contains(&hex)
-                    || text.contains(&std)
-                    || text.contains(&url)
+                    || b64_forms(v).iter().any(|f| text.contains(f))
             })
             .map(|(what, _)| *what)
             .collect()
@@ -353,11 +373,12 @@ async fn no_secret_is_kept_or_said() {
             "#!/bin/sh\necho \"$@\" >> '{args}'\n\
              {{ env; find '{state}' -type f \\( -name 'vault-*' -o -name secret_vars.yaml \\) \
              -exec cat {{}} +; }} >> '{got}'\n\
-             printf '%s\\n' '{stats}' >&3\necho ran\n\
+             {results}printf '%s\\n' '{stats}' >&3\necho ran\n\
              if grep -rqs FAIL '{state}' --include=web.yaml; then echo broke >&2; exit 2; fi\n",
             args = args.display(),
             got = got.display(),
             state = exec_state.path().display(),
+            results = RESULTS.replace("HOST", INVENTORY_NAME),
         ),
     )
     .expect("playbook");
@@ -512,7 +533,8 @@ async fn no_secret_is_kept_or_said() {
     for (what, v) in &secrets.0 {
         let hex: String = v.bytes().map(|b| format!("{b:02X}")).collect();
         let b64 = b64::encode(v.as_bytes());
-        for text in [v.clone(), hex, b64] {
+        let in_a_file = ["", "x", "xy"].map(|pad| b64::encode(format!("{pad}{v}\n").as_bytes()));
+        for text in [v.clone(), hex, b64].into_iter().chain(in_a_file) {
             assert!(secrets.found_in(&format!("a {text} b")).contains(what));
         }
     }
@@ -527,6 +549,17 @@ async fn no_secret_is_kept_or_said() {
     ] {
         assert!(rows.iter().any(|(t, _)| t == table), "{table} is empty");
     }
+    // The results did arrive, with what a reader needs.
+    let (failed,): (serde_json::Value,) = sqlx::query_as(
+        "select data->'result' from run_events where kind = 'failed' and task = 'Loop' limit 1",
+    )
+    .fetch_one(&h.db.owner)
+    .await
+    .expect("a failed result");
+    assert_eq!(
+        failed,
+        json!({ "rc": 1, "msg": "One or more items failed" })
+    );
     for (table, row) in &rows {
         secrets.assert_absent(&format!("table {table}"), row);
     }

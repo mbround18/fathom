@@ -1104,7 +1104,24 @@ impl Session {
     }
 }
 
-/// What `run_events.data` keeps of a parsed event (results already censored by the parser).
+/// The fields of a task's result that Keel keeps. A runner sends the whole result, and any other
+/// field can hold a secret Ansible never prints: a file `slurp` read, a unit's `ExecStart`, the
+/// items of a loop. The reason is kept only for a task that failed, where Ansible prints it too.
+fn kept_result(r: &events::HostResult) -> Value {
+    let failed = matches!(r.status, HostStatus::Failed | HostStatus::Unreachable);
+    let fields: &[&str] = if failed {
+        &["censored", "changed", "rc", "msg", "stderr"]
+    } else {
+        &["censored", "changed", "rc", "skip_reason"]
+    };
+    fields
+        .iter()
+        .filter_map(|f| Some(((*f).to_owned(), r.result.get(f)?.clone())))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
+/// What `run_events.data` keeps of a parsed event.
 fn event_data(ev: &KeelEvent) -> Value {
     let v = match ev {
         KeelEvent::PlaybookStart { playbook } => json!({ "playbook": playbook }),
@@ -1119,7 +1136,7 @@ fn event_data(ev: &KeelEvent) -> Value {
             "task_id": r.task_id,
             "action": r.action,
             "ignore_errors": r.ignore_errors,
-            "result": r.result,
+            "result": kept_result(r),
         }),
         KeelEvent::Stats { stats } => json!({ "stats": stats }),
     };

@@ -42,7 +42,9 @@ grant back.
 Keel refuses to remove a credential a binding still fetches with.
 
 Keel keeps credential values out of its database, logs and audit entries, but it stores a run's output
-as the playbook printed it. Put `no_log: true` on any task that could print a secret.
+as the playbook printed it, and the message of a task that failed. Put `no_log: true` on any task
+that could show a secret in either. Of a task's other result fields, Keel keeps only whether it
+changed something, its return code and why it was skipped.
 
 ### Replace a credential's value
 

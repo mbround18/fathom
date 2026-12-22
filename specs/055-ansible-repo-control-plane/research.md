@@ -113,6 +113,9 @@
     separately as log chunks.
   - `no_log` results are recorded only as `censored`, which Ansible already enforces in the
     result passed to callbacks.
+  - The server stores only `changed`, `rc` and `skip_reason` of any other result, plus `msg` and
+    `stderr` when the task failed. The rest (a slurped file, a unit's `ExecStart`, loop items) can
+    hold secrets that Ansible never prints. The server trims, so older runners are covered.
 - **Why:** it is the narrowest interface that gives the per-host outcome table (FR-010) and the
   run summary from Ansible's own `stats`. Parsing human-readable output would be fragile.
 - **Version:** the current stable `ansible-core`, installed by the base profile into
