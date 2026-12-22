@@ -2,7 +2,7 @@
   "name": "companion-suite",
   "private": true,
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.10.0",
   "scripts": {
     "lint:packages": "eslint packages && node scripts/check-kit-copies.mjs",
     "typecheck:packages": "pnpm --filter './packages/*' run typecheck"
