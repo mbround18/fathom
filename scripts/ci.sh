@@ -68,6 +68,9 @@ N="nice -n ${CI_NICE}"
 # ui/dist is embedded by the Tauri crate at compile time; the Rust jobs only need it to exist.
 STUB_UI_DIST="mkdir -p ui/dist && { [ -f ui/dist/index.html ] || echo '<!doctype html><title>Fathom</title>' > ui/dist/index.html; }"
 
+# The target cache is shared by every worktree, so file times must follow content (see the script).
+SOURCE_TIMES="perl scripts/lib/source-times.pl target/.source-times"
+
 # timed_steps --step <cmd> ...: wraps each step so it prints "ci-time: <secs>s <label>" from inside
 # the container. run_job collects those lines into the slice's timing report and history.
 timed_steps() {
@@ -86,7 +89,7 @@ timed_steps() {
 }
 
 rust_run() {
-  timed_steps --step "$STUB_UI_DIST" "$@"
+  timed_steps --step "$STUB_UI_DIST" --step "$SOURCE_TIMES" "$@"
   nice -n "$CI_NICE" paws run \
     --toolchain rust \
     --apt "$RUST_APT" \
