@@ -11,7 +11,7 @@ import { convergePlan, hostPlan } from '../../support/fake-converge'
 import { converging, press, WIDTHS } from './setup'
 
 function preview(page: Page) {
-  return page.getByRole('dialog', { name: 'Converge' })
+  return page.getByRole('dialog', { name: 'Run profiles' })
 }
 
 /** The plan's host row (desktop) or card (phone), whichever shows. */
@@ -23,7 +23,7 @@ for (const size of WIDTHS) {
   test.describe(size.name, () => {
     test.use({ viewport: { width: size.width, height: size.height } })
 
-    test('Converge… on a selection previews the plan and Confirm by keyboard opens the converge', async ({ page, backend }) => {
+    test('Run profiles… on a selection previews the plan and Confirm by keyboard opens the converge', async ({ page, backend }) => {
       const { converge } = converging(backend)
       converge.steps = [
         { job: 'debian', via: ['keel-node', 'debian'], params: { timezone: 'UTC' } },
@@ -49,7 +49,7 @@ for (const size of WIDTHS) {
       expect(converge.previewed).toHaveLength(1)
 
       const confirm = dialog.locator('[data-converge-confirm]')
-      await expect(confirm).toHaveText('Converge 2 hosts (4 steps)')
+      await expect(confirm).toHaveText('Run profiles on 2 hosts (4 steps)')
       await press(page, confirm)
       await expect(dialog).toBeHidden()
       await expect(page).toHaveURL(/\/runs\/conv-2(\?|$)/)
@@ -81,7 +81,7 @@ for (const size of WIDTHS) {
       // A manual-only job (T074) is a quiet line, not a refusal: alpha still converges.
       await expect(planHost(page, 'alpha')).toHaveAttribute('data-included', 'true')
       await expect(planHost(page, 'alpha')).toContainText('provision: needs a value, start it by hand')
-      await expect(dialog.locator('[data-converge-confirm]')).toHaveText('Converge 1 host (2 steps)')
+      await expect(dialog.locator('[data-converge-confirm]')).toHaveText('Run profiles on 1 host (2 steps)')
     })
 
     test('Check only asks for the plan again in check mode', async ({ page, backend }) => {
@@ -118,20 +118,20 @@ for (const size of WIDTHS) {
       await expect(review.getByRole('link', { name: 'Open the review page' })).toHaveAttribute('href', '/reviews')
     })
 
-    test('a host’s panel converges that host', async ({ page, backend }) => {
+    test('a host’s panel runs that host’s profiles', async ({ page, backend }) => {
       converging(backend)
       await page.goto('/hosts')
       await page.getByRole('button', { name: 'Show alpha' }).click()
       const panel = page.getByRole('region', { name: 'Host alpha' })
-      await expect(panel.getByRole('region', { name: 'Converge' })).toContainText('Not converged yet.')
+      await expect(panel.getByRole('region', { name: 'Profile runs' })).toContainText('Its profiles have not been run yet.')
       await press(page, panel.locator('[data-converge-host]'))
       expect((await backend.waitForCmd('PreviewConverge' as never)) as unknown).toMatchObject({
         data: { hosts: { kind: 'hosts', ids: ['host-alpha'] } },
       })
-      await expect(preview(page).locator('[data-converge-confirm]')).toHaveText('Converge 1 host (2 steps)')
+      await expect(preview(page).locator('[data-converge-confirm]')).toHaveText('Run profiles on 1 host (2 steps)')
     })
 
-    test('a viewer cannot select hosts to converge', async ({ page, backend }) => {
+    test('a viewer cannot select hosts to run on', async ({ page, backend }) => {
       converging(backend, { role: 'viewer' })
       await page.goto('/hosts')
       await expect(page.getByRole('button', { name: 'Show alpha' })).toBeVisible()
@@ -139,7 +139,7 @@ for (const size of WIDTHS) {
       await expect(page.locator('[data-converge-selected]')).toHaveCount(0)
     })
 
-    test('Converge… is off, with the reason, when a selected host has a profile the operator lacks', async ({ page, backend }) => {
+    test('Run profiles… is off, with the reason, when a selected host has a profile the operator lacks', async ({ page, backend }) => {
       const { ops } = converging(backend)
       backend.me = {
         ...(backend.me ?? fixtures.me()),

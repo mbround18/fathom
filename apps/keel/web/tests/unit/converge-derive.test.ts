@@ -105,8 +105,9 @@ describe('the plan', () => {
   })
 
   it('counts only included hosts for Confirm', () => {
-    expect(confirmLabel(p)).toBe('Converge 2 hosts (3 steps)')
-    expect(confirmLabel(plan([hostPlan('a', [step(1, 'x')])]))).toBe('Converge 1 host (1 step)')
+    expect(confirmLabel(p)).toBe('Run profiles on 2 hosts (3 steps)')
+    expect(confirmLabel(p, true)).toBe('Retry 2 hosts (3 steps)')
+    expect(confirmLabel(plan([hostPlan('a', [step(1, 'x')])]))).toBe('Run profiles on 1 host (1 step)')
   })
 
   it('lists each job once with sorted params and credential names', () => {
@@ -138,6 +139,7 @@ describe('the plan', () => {
     expect(refusalText('k3s', 'outside_ceiling')).toBe('k3s: outside the host’s ceiling')
     expect(refusalText('k3s', 'host_revoked')).toBe('the host is revoked')
     expect(refusalText('k3s', 'no_steps')).toBe('its profiles have no steps')
+    expect(refusalText('k3s', 'no_steps', true)).toBe('nothing to run from the chosen profiles')
     expect(refusalText('', 'signed_mode_required')).toBe('requires signed commits, and the binding isn’t in signed mode')
   })
 })
@@ -222,7 +224,7 @@ describe('who may converge', () => {
   it('gives the reason Converge… is off', () => {
     const op = me({ grants: [grant('operator', ['base'])] })
     expect(convergeBlocked(op, [host({ profiles: ['base'] })], null)).toBe('This workspace has no primary repository yet.')
-    expect(convergeBlocked(op, [], 'b')).toBe('Select hosts to converge.')
+    expect(convergeBlocked(op, [], 'b')).toBe('Select hosts first.')
     expect(convergeBlocked(op, [host({})], 'b')).toBe('You can’t operate on every profile of alpha.')
     expect(convergeBlocked(op, [host({ profiles: ['base'], state: 'revoked' })], 'b')).toBe('alpha is revoked.')
     expect(convergeBlocked(op, [host({ profiles: ['base'] })], 'b')).toBeNull()

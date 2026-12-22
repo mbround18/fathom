@@ -18,7 +18,7 @@ import { onReconnected, onServerEvent, sendCmd } from '@/app/connection'
 import { navigate } from '@companion/ui/kit'
 import type { ConvergePlan, ConvergeTarget, ConvergeView, RequestId } from '@/protocol/wire'
 
-import { runIds } from './derive'
+import { profilesOf, runIds } from './derive'
 import { asCmd, CMD, convergeEvent, EVENT, type ConvergeCmd } from './wire'
 
 const OFFLINE = 'Keel is not connected. Wait for it to reconnect, then try again.'
@@ -32,8 +32,12 @@ export type Asked = { kind: 'target'; target: ConvergeTarget } | { kind: 'retry'
 export interface ConvergeState {
   /** The preview open, or `null`. */
   asked: Asked | null
+  /** The newest plan; kept while the next one is worked out, when `token` is `null`. */
   plan: ConvergePlan | null
+  /** Confirms `plan`; `null` until the plan for the current choice is in. */
   token: string | null
+  /** The profiles the chosen hosts have, to pick from (spec 072); `null` until the first plan. */
+  options: readonly string[] | null
   /** A Confirm is on its way. */
   confirming: boolean
   error: string | null
@@ -49,6 +53,8 @@ export interface ConvergeState {
   retry: (run_id: string, replan: boolean) => void
   /** Turns check mode on or off and asks for the plan again. */
   setCheck: (check: boolean) => void
+  /** Runs only `profiles` and asks for the plan again. None is ignored: one always stays. */
+  setProfiles: (profiles: readonly string[]) => void
   confirm: () => void
   close: () => void
   /** Reads `run_id`'s view (for the host panel's Last converge). */
@@ -59,27 +65,30 @@ export interface ConvergeState {
 }
 
 const mine = new Set<RequestId>()
+/** The newest preview asked for: an earlier one's plan is for a choice that has since changed. */
+let latest: RequestId | null = null
 
-function send(cmd: ConvergeCmd): boolean {
+function send(cmd: ConvergeCmd): RequestId | null {
   const id = sendCmd(asCmd(cmd))
   if (id === null) {
     useConverge.setState({ error: OFFLINE, confirming: false })
-    return false
+    return null
   }
   mine.add(id)
-  return true
+  return id
 }
 
 function ask(asked: Asked): void {
-  useConverge.setState({ asked, plan: null, token: null, error: null, confirming: false })
-  if (asked.kind === 'target') send({ type: CMD.preview, data: asked.target })
-  else send({ type: CMD.previewRetry, data: { run_id: asked.run_id, replan: asked.replan } })
+  useConverge.setState({ asked, token: null, error: null, confirming: false })
+  if (asked.kind === 'target') latest = send({ type: CMD.preview, data: asked.target })
+  else latest = send({ type: CMD.previewRetry, data: { run_id: asked.run_id, replan: asked.replan } })
 }
 
 export const useConverge = create<ConvergeState>()((set, get) => ({
   asked: null,
   plan: null,
   token: null,
+  options: null,
   confirming: false,
   error: null,
   disabled: false,
@@ -87,15 +96,23 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
   watching: null,
 
   preview: (target) => {
+    set({ plan: null, options: null })
     ask({ kind: 'target', target })
   },
   retry: (run_id, replan) => {
+    set({ plan: null, options: null })
     ask({ kind: 'retry', run_id, replan })
   },
   setCheck: (check) => {
     const asked = get().asked
     if (asked?.kind !== 'target' || asked.target.check === check) return
     ask({ kind: 'target', target: { ...asked.target, check } })
+  },
+  setProfiles: (profiles) => {
+    const { asked, options } = get()
+    if (asked?.kind !== 'target' || options === null || profiles.length === 0) return
+    const chosen = options.filter((p) => profiles.includes(p))
+    ask({ kind: 'target', target: { ...asked.target, profiles: chosen.length === options.length ? null : chosen } })
   },
   confirm: () => {
     const { token, asked, confirming } = get()
@@ -104,7 +121,8 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
     send({ type: asked.kind === 'retry' ? CMD.confirmRetry : CMD.confirm, data: { preview_token: token } })
   },
   close: () => {
-    set({ asked: null, plan: null, token: null, confirming: false, error: null })
+    latest = null
+    set({ asked: null, plan: null, token: null, options: null, confirming: false, error: null })
   },
   fetch: (run_id) => {
     send({ type: CMD.get, data: { run_id } })
@@ -121,6 +139,11 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
     set({ error: null })
   },
 }))
+
+/** Says why. With no token the plan shown is for an earlier choice, so it goes. */
+function failed(error: string): void {
+  useConverge.setState((s) => ({ error, confirming: false, plan: s.token === null ? null : s.plan }))
+}
 
 /** The open view names `run` (the parent or one of its steps). */
 function touches(run: string): boolean {
@@ -141,8 +164,15 @@ onServerEvent(({ reply_to, event }) => {
   if (c) {
     switch (c.type) {
       case EVENT.plan:
-        if (ours && useConverge.getState().asked)
-          useConverge.setState({ plan: c.data.plan, token: c.data.preview_token, error: null, disabled: false })
+        if (reply_to !== undefined && reply_to === latest)
+          useConverge.setState((s) => ({
+            plan: c.data.plan,
+            token: c.data.preview_token,
+            // The first plan is for every profile, so it names all there are to choose from.
+            options: s.options ?? profilesOf(c.data.plan),
+            error: null,
+            disabled: false,
+          }))
         break
       case EVENT.started:
         if (ours) {
@@ -168,11 +198,11 @@ onServerEvent(({ reply_to, event }) => {
     case 'OpError':
       if (ours) {
         if (event.data.code === FEATURE_DISABLED) useConverge.setState({ disabled: true, asked: null, plan: null })
-        useConverge.setState({ error: event.data.message, confirming: false })
+        failed(event.data.message)
       }
       break
     case 'Denied':
-      if (ours) useConverge.setState({ error: `Not allowed: ${event.data.reason}`, confirming: false })
+      if (ours) failed(`Not allowed: ${event.data.reason}`)
       break
     default:
       break

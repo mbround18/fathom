@@ -15,7 +15,7 @@ New to Keel? Start with [Getting started](getting-started.md).
 | [Relays](relays.md) | Reaching hosts in networks that can't reach Keel: zones, registering a relay, and what a relay can't do |
 | [Receivers](receivers.md) | Creating a receiver, adding its webhook at your Git host, and reading deliveries |
 | [Bindings and credentials](bindings.md) | Repository credentials and binding a branch |
-| [Runs and approval](runs.md) | Run states, approval policies, approving or denying a run, four-eyes and expiry |
+| [Runs and approval](runs.md) | Running profiles, an upgrade or a job on chosen hosts, run states, approval policies, approving or denying a run, four-eyes and expiry |
 | [Reviews and trusted signers](reviews.md) | The early check, trusted signers, and approving or denying a change |
 | [Inventory](inventory.md) | Managed and repository inventory |
 | [The enrolment snippet](enrollment-template.md) | The command shown when a host is enrolled: placeholders, the default and examples |

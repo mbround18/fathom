@@ -98,10 +98,15 @@ export function planCounts(plan: ConvergePlan): { hosts: number; steps: number }
   return { hosts: hosts.length, steps: hosts.reduce((n, h) => n + h.steps.length, 0) }
 }
 
-/** "Converge 3 hosts (7 steps)". */
-export function confirmLabel(plan: ConvergePlan): string {
+/** "Run profiles on 3 hosts (7 steps)"; "Retry 1 host (2 steps)" for a retry. */
+export function confirmLabel(plan: ConvergePlan, retry = false): string {
   const { hosts, steps } = planCounts(plan)
-  return `Converge ${plural(hosts, 'host')} (${plural(steps, 'step')})`
+  return `${retry ? 'Retry' : 'Run profiles on'} ${plural(hosts, 'host')} (${plural(steps, 'step')})`
+}
+
+/** Every profile the plan's hosts run, by name: the choice the preview offers (spec 072). */
+export function profilesOf(plan: ConvergePlan): string[] {
+  return [...new Set(plan.hosts.flatMap((h) => h.profiles))].sort((a, b) => a.localeCompare(b))
 }
 
 /** "4 h", "30 min", "2 d". */
@@ -131,7 +136,9 @@ const REFUSAL: Record<StepRefusalReason, string> = {
 }
 
 /** "k3s-agent: outside the host's ceiling"; a reason about the whole host names no job. */
-export function refusalText(job: string, reason: StepRefusalReason): string {
+export function refusalText(job: string, reason: StepRefusalReason, narrowed = false): string {
+  // The operator left out every profile this host has (spec 072).
+  if (narrowed && reason === 'no_steps') return 'nothing to run from the chosen profiles'
   return job === '' || reason === 'no_steps' || reason === 'host_revoked' ? REFUSAL[reason] : `${job}: ${REFUSAL[reason]}`
 }
 
@@ -271,7 +278,7 @@ export function canConverge(me: Me | null, host: HostInfo): boolean {
 /** Why Converge… is off for these hosts, or `null` when it is on. */
 export function convergeBlocked(me: Me | null, hosts: readonly HostInfo[], binding: string | null): string | null {
   if (binding === null) return 'This workspace has no primary repository yet.'
-  if (hosts.length === 0) return 'Select hosts to converge.'
+  if (hosts.length === 0) return 'Select hosts first.'
   const out = hosts.filter((h) => !canConverge(me, h))
   if (out.length > 0) {
     const names = out.map((h) => h.inventory_name).join(', ')

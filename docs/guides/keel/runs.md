@@ -1,12 +1,63 @@
 # Runs and approval
 
 A run applies one job from a bound branch to its hosts. Before a run reaches any host, the
-workspace's approval policy decides whether someone has to approve it first. This guide covers a
-run's states, how a policy holds a run, approving and denying it, four-eyes, the approval window,
+workspace's approval policy decides whether someone has to approve it first. This guide covers
+starting a run on the hosts you choose, a run's states, how a policy holds a run, approving and denying it, four-eyes, the approval window,
 and the count of runs waiting for you.
 
 Approval is separate from the review of unsigned commits on a signed-mode binding. That has its own
 queue and its own steps: see [Reviews and trusted signers](reviews.md).
+
+## Run something on a host
+
+You need the operator or workspace admin role, and the workspace needs a primary repository.
+
+| You want to | Do this |
+|---|---|
+| Apply what a host should have | **Run profiles…** |
+| Upgrade a host's packages | **Upgrade…** |
+| Run one particular job | **Repository → Jobs**, open the job, **Run** |
+
+Each one shows you what will happen before anything is sent, and the workspace's approval policy
+still applies.
+
+### Get the latest commit first
+
+A run uses the last commit Keel synced, not the last one you pushed. **Hosts** and
+**Repository → Jobs** show when the repository was last synced, and at which commit. Choose **Sync
+now** if you have just pushed.
+
+### Run a host's profiles
+
+1. On **Hosts**, select one or more hosts and choose **Run profiles…**. Or open a host and choose it
+   there.
+2. Under **Profiles**, clear the ones you don't want to run. At least one stays on. The plan is
+   worked out again each time, and a host with none of the chosen profiles is left out.
+3. Turn on **Check only** to see what would change without changing it.
+4. Read the steps, then confirm.
+
+Keel runs the jobs for those profiles on each host, one after another. The Runs page lists this as a
+**converge**. If a step fails, open it and choose **Retry failed steps**: the retry keeps your choice
+of profiles.
+
+### Upgrade a host
+
+**Upgrade…** starts the job named `upgrade` from `.keel/jobs.yaml` on the hosts you selected, or on
+the host you have open. Hosts the job doesn't cover are left out, and the dialog names them. The
+button shows only when the repository declares an `upgrade` job that isn't blocked and covers at
+least one of the hosts.
+
+### Choose the hosts for a job
+
+The dialog that starts a job has a **Hosts** choice:
+
+- **All hosts the job covers** is the default for a job started from the Jobs tab.
+- **Chosen hosts** lists the enrolled hosts that have one of the job's profiles. Tick the ones to
+  run on. The names together can be at most 256 characters; for more hosts than that, start several
+  runs or use all hosts.
+
+Naming hosts doesn't step around a policy. Keel looks up the policy for the whole list, for each host
+in it and for the job's own `limit`, and the run follows the strictest of them.
 
 ## Run states
 

@@ -7,7 +7,7 @@
  * In signed mode each step's commit is reviewed on the review page: one passkey assertion per step,
  * all of them listed there together. Confirm here carries no step-up.
  */
-import { Badge, Button, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@companion/ui'
+import { Badge, Button, Checkbox, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@companion/ui'
 import { Dialog, H3, LABEL, Link, LINK, LoadState } from '@companion/ui/kit'
 import { useId } from 'react'
 
@@ -37,11 +37,12 @@ function Step({ step }: { step: PlannedStep }) {
 }
 
 function Refusals({ host }: { host: HostPlan }) {
+  const narrowed = useConverge((s) => s.asked?.kind === 'target' && (s.asked.target.profiles ?? null) !== null)
   if (host.refusals.length === 0) return null
   return (
     <ul aria-label={`Why ${host.host} is left out`} className="text-xs text-status-err">
       {host.refusals.map((r) => (
-        <li key={`${r.job}-${r.reason}`}>{refusalText(r.job, r.reason)}</li>
+        <li key={`${r.job}-${r.reason}`}>{refusalText(r.job, r.reason, narrowed)}</li>
       ))}
     </ul>
   )
@@ -243,9 +244,52 @@ function Header({ plan }: { plan: ConvergePlan }) {
   )
 }
 
+/** Which of the hosts' profiles to run (spec 072): all at first, and always at least one. */
+function ProfileChoice() {
+  const options = useConverge((s) => s.options)
+  const chosen = useConverge((s) => (s.asked?.kind === 'target' ? (s.asked.target.profiles ?? s.options) : null))
+  const setProfiles = useConverge((s) => s.setProfiles)
+  const id = useId()
+  if (options === null || chosen === null || options.length < 2) return null
+  return (
+    <fieldset data-profile-choice className="flex min-w-0 flex-col gap-1.5 text-xs">
+      <legend className={`${H3} mb-1.5`}>Profiles</legend>
+      <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2">
+        {options.map((p) => {
+          const on = chosen.includes(p)
+          const last = on && chosen.length === 1
+          return (
+            <span key={p} className="flex min-w-0 items-center gap-1.5">
+              <Checkbox
+                id={`${id}-${p}`}
+                checked={on}
+                disabled={last}
+                aria-describedby={last ? `${id}-last` : undefined}
+                onCheckedChange={() => {
+                  setProfiles(on ? chosen.filter((c) => c !== p) : [...chosen, p])
+                }}
+              />
+              <label htmlFor={`${id}-${p}`} className="min-w-0 font-mono break-all">
+                {p}
+              </label>
+            </span>
+          )
+        })}
+      </div>
+      {chosen.length === 1 && (
+        <p id={`${id}-last`} className="text-muted-foreground">
+          At least one profile runs.
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
 export function ConvergePreview() {
   const asked = useConverge((s) => s.asked)
   const plan = useConverge((s) => s.plan)
+  // The plan shown may be for the choice before this one: only a token makes it confirmable.
+  const ready = useConverge((s) => s.token !== null)
   const error = useConverge((s) => s.error)
   const confirming = useConverge((s) => s.confirming)
   const confirm = useConverge((s) => s.confirm)
@@ -261,11 +305,11 @@ export function ConvergePreview() {
       open={asked !== null}
       onClose={close}
       size="lg"
-      title={retry ? 'Retry failed steps' : 'Converge'}
+      title={retry ? 'Retry failed steps' : 'Run profiles'}
       description={
-        plan ? policyText(plan.policy, new Set(plan.hosts.flatMap((h) => h.steps.map((s) => s.job))).size) : 'Planning…'
+        plan && ready ? policyText(plan.policy, new Set(plan.hosts.flatMap((h) => h.steps.map((s) => s.job))).size) : error ? 'No plan.' : 'Planning…'
       }
-      data-converge-preview={plan ? 'plan' : 'loading'}
+      data-converge-preview={plan && ready ? 'plan' : 'loading'}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
@@ -273,15 +317,19 @@ export function ConvergePreview() {
           </Button>
           <Button
             data-converge-confirm
-            disabled={!plan || confirming || (counts?.hosts ?? 0) === 0}
+            disabled={!plan || !ready || confirming || (counts?.hosts ?? 0) === 0}
             onClick={confirm}
           >
-            {plan ? confirmLabel(plan) : 'Converge'}
+            {plan && ready ? confirmLabel(plan, retry) : retry ? 'Retry' : 'Run profiles'}
           </Button>
         </>
       }
     >
       <TooltipProvider>
+        {asked?.kind === 'target' && (
+          <p className="text-xs text-muted-foreground">Listed in Runs as “converge”.</p>
+        )}
+        <ProfileChoice />
         {asked?.kind === 'target' && (
           <div className="flex items-center gap-2 text-xs">
             <Switch
@@ -299,9 +347,9 @@ export function ConvergePreview() {
             {error}
           </p>
         )}
-        {!plan && !error && <LoadState loading label="Planning the converge…" />}
+        {!plan && !error && <LoadState loading label="Working out the plan…" />}
         {plan && (
-          <>
+          <div aria-busy={!ready} className={`flex min-w-0 flex-col gap-4 ${ready ? '' : 'opacity-60'}`}>
             <div className="flex flex-wrap items-center gap-2">
               <Header plan={plan} />
               {plan.check && (
@@ -315,7 +363,7 @@ export function ConvergePreview() {
             <Cards plan={plan} />
             <Jobs plan={plan} />
             <Review plan={plan} />
-          </>
+          </div>
         )}
       </TooltipProvider>
     </Dialog>

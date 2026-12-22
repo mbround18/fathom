@@ -1,13 +1,13 @@
 /**
- * Converge on the Hosts page (spec 068 contracts/ui.md "Hosts", "Host page", T028): the Converge
- * column, the bulk "Converge…" action on a selection, and in a host's panel a Converge button and
- * its last converge's steps. Each opens the converge preview (./ConvergePreview.tsx), which the
+ * Converge on the Hosts page (spec 068 contracts/ui.md "Hosts", "Host page", T028; spec 072): the
+ * Converge column, the bulk "Run profiles…" action on a selection, and in a host's panel the same
+ * action and its last converge's steps. "Converge" stays the record's name, as listed in Runs. Each opens the converge preview (./ConvergePreview.tsx), which the
  * page mounts once.
  */
-import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
+import { PlayIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
 import { H3, Link, LINK } from '@companion/ui/kit'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 import { useSession } from '@/app/session-store'
 import type { HostInfo } from '@/protocol/wire'
@@ -36,7 +36,7 @@ export function ConvergeCell({ host }: { host: HostInfo }) {
   )
 }
 
-/** "Converge…" on the selected hosts; off, with the reason, when the caller can't. */
+/** "Run profiles…" on the selected hosts; off, with the reason, when the caller can't. */
 export function ConvergeSelected({ hosts, binding }: { hosts: readonly HostInfo[]; binding: string | null }) {
   const me = useSession((s) => s.me)
   const disabled = useConverge((s) => s.disabled)
@@ -56,8 +56,8 @@ export function ConvergeSelected({ hosts, binding }: { hosts: readonly HostInfo[
           preview({ binding_id: binding, hosts: { kind: 'hosts', ids: hosts.map((h) => h.id) }, check: false })
         }}
       >
-        <ArrowsClockwiseIcon aria-hidden />
-        Converge…
+        <PlayIcon aria-hidden />
+        Run profiles…
       </Button>
       {blocked !== null && (
         <span id="converge-blocked" className="text-xs text-muted-foreground">
@@ -81,8 +81,8 @@ function NoPrimaryLink() {
   )
 }
 
-/** In the host's panel: Converge and the last converge's steps. */
-export function HostConverge({ host, binding }: { host: HostInfo; binding: string | null }) {
+/** In the host's panel: Run profiles, `actions` beside it, and the last converge's steps. */
+export function HostConverge({ host, binding, actions }: { host: HostInfo; binding: string | null; actions?: ReactNode }) {
   const me = useSession((s) => s.me)
   const disabled = useConverge((s) => s.disabled)
   const preview = useConverge((s) => s.preview)
@@ -96,23 +96,25 @@ export function HostConverge({ host, binding }: { host: HostInfo; binding: strin
   const may = binding !== null && host.state !== 'revoked' && canConverge(me, host)
 
   return (
-    <section aria-label="Converge" className="flex min-w-0 flex-col gap-1.5">
+    <section aria-label="Profile runs" className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className={H3}>Last converge</h3>
+        <h3 className={H3}>Profile runs</h3>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
         {may && (
           <Button
             size="xs"
             variant="outline"
-            className="ml-auto"
             data-converge-host
             onClick={() => {
               preview({ binding_id: binding, hosts: { kind: 'hosts', ids: [host.id] }, check: false })
             }}
           >
-            <ArrowsClockwiseIcon aria-hidden />
-            Converge
+            <PlayIcon aria-hidden />
+            Run profiles…
           </Button>
         )}
+        {actions}
+        </span>
       </div>
       {binding === null ? (
         <p data-no-primary className="text-muted-foreground">
@@ -120,19 +122,20 @@ export function HostConverge({ host, binding }: { host: HostInfo; binding: strin
           <NoPrimaryLink />
         </p>
       ) : host.state === 'revoked' ? (
-        <p className="text-muted-foreground">A revoked host can’t be converged.</p>
+        <p className="text-muted-foreground">Nothing can run on a revoked host.</p>
       ) : (
         !may && (
           <p data-who-can className="text-muted-foreground">
-            An operator or workspace admin for every profile of this host can converge it.
+            An operator or workspace admin for every profile of this host can run them.
           </p>
         )
       )}
       {host.converge === null ? (
-        <p className="text-muted-foreground">Not converged yet.</p>
+        <p className="text-muted-foreground">Its profiles have not been run yet.</p>
       ) : (
         <>
           <p>
+            <span className="text-muted-foreground">Last converge: </span>
             <Link to={`/runs/${host.converge.run_id}`} className={`${LINK} ${TONE[host.converge.state]}`}>
               {hostConvergeText(host.converge, steps)}
             </Link>

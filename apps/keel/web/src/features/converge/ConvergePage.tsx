@@ -204,6 +204,12 @@ export default function ConvergePage({ run }: { run: RunInfo }) {
           .
         </p>
       )}
+      {view?.profiles && (
+        <p data-only-profiles className="text-xs text-muted-foreground">
+          Only {view.profiles.length === 1 ? 'profile' : 'profiles'}{' '}
+          <span className="font-mono break-words text-foreground">{view.profiles.join(', ')}</span>.
+        </p>
+      )}
       <RunChecks run={run} />
       <ApprovalPanel run={run} />
       {error && (

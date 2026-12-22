@@ -12,6 +12,7 @@
  * inspector shows the host's zone and path, with Change zone for a workspace admin.
  * Spec 068 T028: a Converge column, "Converge…" on a selection of hosts, and in a host's panel a
  * Converge button and its last converge (features/converge/HostConverge.tsx).
+ * Spec 072: "Run profiles…" and "Upgrade…" on a selection and in the panel, and the sync line.
  * Spec 067 US5 (T043): the host's panel asks it typed questions (./QueriesPanel.tsx).
  */
 import { CertificateIcon, DesktopTowerIcon, DoorOpenIcon, KeyIcon, ShareNetworkIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
@@ -53,6 +54,8 @@ import { useCurrentWorkspace } from '@/app/workspace-store'
 import { keyInRules } from '@/features/repository/catalog'
 import { ChangeOutcomeView } from '@/features/repository/ChangeOutcomeView'
 import { useCatalog } from '@/features/repository/store'
+import { SyncLine } from '@/features/repository/SyncLine'
+import { UpgradeHosts } from '@/features/runs/UpgradeHosts'
 import { useRelays } from '@/features/settings/relays-store'
 import { ConvergePreview } from '@/features/converge/ConvergePreview'
 import { ConvergeCell, ConvergeSelected, HostConverge } from '@/features/converge/HostConverge'
@@ -257,7 +260,11 @@ function HostDetailPanel() {
           <HostZone host={detail.host} />
           <ProfilesCard host={detail.host} />
           <AgeKey host={detail.host} />
-          <HostConverge host={detail.host} binding={binding} />
+          <HostConverge
+            host={detail.host}
+            binding={binding}
+            actions={binding !== null && <UpgradeHosts hosts={[detail.host]} workspace={detail.host.workspace} size="xs" />}
+          />
           <QueriesPanel host={detail.host} />
           <section aria-label="Runs outside Keel" className="flex min-w-0 flex-col gap-1.5">
           <h3 className={H3}>Runs outside Keel</h3>
@@ -477,9 +484,9 @@ export default function HostsPage() {
         ),
       },
       { key: 'state', header: 'State', className: 'w-24', cell: (h) => <StateBadge state={h.state} /> },
-      { key: 'path', header: 'Path', className: 'w-[14%]', cell: (h) => <PathCell host={h} relays={relays ?? []} /> },
-      { key: 'converge', header: 'Converge', className: 'w-[13%]', cell: (h) => <ConvergeCell host={h} /> },
-      { key: 'profiles', header: 'Profiles', tip: <TermTip term="profile" />, cell: (h) => (
+      { key: 'path', header: 'Path', className: 'w-[12%]', cell: (h) => <PathCell host={h} relays={relays ?? []} /> },
+      { key: 'converge', header: 'Converge', className: 'w-[11%]', cell: (h) => <ConvergeCell host={h} /> },
+      { key: 'profiles', header: 'Profiles', className: 'w-[14%]', tip: <TermTip term="profile" />, cell: (h) => (
           <span className="flex min-w-0 items-start gap-1">
             {/* Wraps between profiles, never inside one (a name broken at its hyphen reads as two). */}
             <span className="min-w-0 font-mono">
@@ -514,7 +521,7 @@ export default function HostsPage() {
   const guided = !failed && loaded && hosts.length === 0 && variant !== 'no-match'
   // Revoking a host needs Administer (keel-server hosts.rs), more than enrolling one.
   const canRevoke = workspace !== null && canAdminister(me, workspace)
-  // Selecting hosts is for converging them: offered to whoever can operate here.
+  // Selecting hosts is for running something on them: offered to whoever can operate here.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const canPick = workspace !== null && primary !== null && canOperate(me, workspace)
   const selected = useMemo(() => hosts.filter((h) => picked.has(h.id)), [hosts, picked])
@@ -535,7 +542,12 @@ export default function HostsPage() {
   const toolbar = (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <ChangedFilter />
-      {canPick && <ConvergeSelected hosts={selected} binding={primary} />}
+      {canPick && (
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+          <ConvergeSelected hosts={selected} binding={primary} />
+          <UpgradeHosts hosts={selected} workspace={workspace} />
+        </span>
+      )}
     </div>
   )
 
@@ -553,6 +565,7 @@ export default function HostsPage() {
       {guided && <NoHosts canAct={variant === 'guided'} />}
       {!failed && !guided && (
         <>
+          {primary !== null && <SyncLine workspace={workspace} />}
           {grouped ? (
             <>
               {toolbar}

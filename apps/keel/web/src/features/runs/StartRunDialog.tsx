@@ -1,7 +1,7 @@
 /**
  * Start a job by hand (spec 068 T051, T056, T066; contracts/ui.md "Start dialog"): the job's
  * params (an image digest, or a `choice` listed at the binding's current commit), a Check toggle
- * for a dry run, and the credentials the run will be sent. Start hands `PreviewRunStart` to
+ * for a dry run, the hosts it reaches (spec 072), and the credentials the run will be sent. Start hands `PreviewRunStart` to
  * governance, whose change dialog shows the server's preview and confirms it.
  */
 import { PlayIcon } from '@phosphor-icons/react'
@@ -13,6 +13,9 @@ import { useChange } from '@/app/change/store'
 import { useConverge } from '@/features/converge/store'
 import type { JobInfo, ParamView } from '@/protocol/wire'
 
+import { useCoveredHosts } from './covered-hosts'
+import { HostPicker, type Reach } from './HostPicker'
+import { chosenLimit } from './run-hosts'
 import { initialParams, paramNames, paramProblem, paramRequired, paramsReady, paramsToSend, requiredMissing } from './run-068'
 
 function ParamField({
@@ -92,14 +95,25 @@ function ParamField({
   )
 }
 
+/** Hosts chosen before the dialog opened, and those the job left out of that choice. */
+export interface HostChoice {
+  chosen: readonly string[]
+  leftOut: readonly string[]
+}
+
 function Form({
   job,
+  workspace,
+  hosts,
   onClose,
   onBlocked,
 }: {
   job: JobInfo
+  workspace: string
+  hosts: HostChoice | null
   onClose: () => void
-  onBlocked: (blocked: boolean) => void
+  /** Why Start is off, or `null`. */
+  onBlocked: (why: string | null) => void
 }) {
   const propose = useChange((s) => s.propose)
   const convergeOff = useConverge((s) => s.disabled)
@@ -108,13 +122,28 @@ function Form({
   const [tried, setTried] = useState(false)
   const checkId = useId()
   const names = paramNames(job.params)
+  const [reach, setReach] = useState<Reach>(hosts === null ? 'all' : 'chosen')
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(hosts?.chosen))
+  const covered = useCoveredHosts(job, workspace)
+  // Only hosts still in the list: one revoked since it was picked is not sent.
+  const chosen = chosenLimit((covered.hosts ?? []).map((h) => h.inventory_name).filter((n) => picked.has(n)))
+  const problem = reach === 'chosen' && 'problem' in chosen ? chosen.problem : null
+  const limit = reach === 'chosen' && 'limit' in chosen ? chosen.limit : null
   const blocked = requiredMissing(job.params, values)
+    ? 'Fill in the required parameters.'
+    : problem === null
+      ? null
+      : covered.hosts === null
+        ? 'The hosts are not loaded.'
+        : problem
   // Layout effect: the footer's Start is disabled before the dialog first paints.
   useLayoutEffect(() => {
     onBlocked(blocked)
   }, [blocked, onBlocked])
 
   const start = () => {
+    // Enter submits a form past a disabled button: a missing choice must never become "all hosts".
+    if (problem !== null) return
     if (!paramsReady(job.params, values)) {
       setTried(true)
       return
@@ -122,7 +151,7 @@ function Form({
     onClose()
     propose(
       `${check ? 'Check' : 'Run'} ${job.name}`,
-      { type: 'PreviewRunStart', data: { job: job.id, limit: null, params: paramsToSend(job.params, values), check } },
+      { type: 'PreviewRunStart', data: { job: job.id, limit, params: paramsToSend(job.params, values), check } },
       // Started: go to the run, as a converge does, rather than leave the person on a Done.
       (event) => {
         if (event.type !== 'Run') return
@@ -162,6 +191,16 @@ function Form({
           })}
         </fieldset>
       )}
+      <HostPicker
+        hosts={covered.hosts}
+        failed={covered.failed}
+        reach={reach}
+        picked={picked}
+        leftOut={hosts?.leftOut ?? []}
+        problem={problem}
+        onReach={setReach}
+        onPicked={setPicked}
+      />
       {!convergeOff && (
         <div className="flex items-start gap-2 text-xs">
           <Switch
@@ -195,9 +234,20 @@ function Form({
 }
 
 /** The Start dialog for `job`; `null` closes it. */
-export function StartRunDialog({ job, onClose }: { job: JobInfo | null; onClose: () => void }) {
-  // A required choice still empty (T074) keeps Start disabled; the form reports it.
-  const [blocked, setBlocked] = useState(false)
+export function StartRunDialog({
+  job,
+  workspace,
+  hosts = null,
+  onClose,
+}: {
+  job: JobInfo | null
+  workspace: string
+  /** Hosts to start with, chosen on the Hosts page; `null` starts with all the job covers. */
+  hosts?: HostChoice | null
+  onClose: () => void
+}) {
+  // A required choice still empty (T074), or no host chosen, keeps Start disabled; the form says why.
+  const [blocked, setBlocked] = useState<string | null>(null)
   return (
     <Dialog
       open={job !== null}
@@ -210,16 +260,16 @@ export function StartRunDialog({ job, onClose }: { job: JobInfo | null; onClose:
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          {job !== null && blocked && (
+          {job !== null && blocked !== null && (
             <span id="start-run-why" className="mr-auto self-center text-xs text-muted-foreground">
-              Fill in the required parameters.
+              {blocked}
             </span>
           )}
           <Button
             type="submit"
             form="start-run"
-            disabled={job !== null && blocked}
-            aria-describedby={job !== null && blocked ? 'start-run-why' : undefined}
+            disabled={job !== null && blocked !== null}
+            aria-describedby={job !== null && blocked !== null ? 'start-run-why' : undefined}
           >
             <PlayIcon aria-hidden />
             Review run
@@ -227,7 +277,7 @@ export function StartRunDialog({ job, onClose }: { job: JobInfo | null; onClose:
         </>
       }
     >
-      {job && <Form key={job.id} job={job} onClose={onClose} onBlocked={setBlocked} />}
+      {job && <Form key={job.id} job={job} workspace={workspace} hosts={hosts} onClose={onClose} onBlocked={setBlocked} />}
     </Dialog>
   )
 }

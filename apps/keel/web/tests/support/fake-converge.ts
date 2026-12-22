@@ -92,7 +92,7 @@ export class FakeConverge {
   /** Every target previewed, in order. */
   readonly previewed: ConvergeTarget[] = []
   readonly views = new Map<string, ConvergeView>()
-  private readonly tokens = new Map<string, { plan: ConvergePlan; retry_of: string | null }>()
+  private readonly tokens = new Map<string, { plan: ConvergePlan; retry_of: string | null; profiles: string[] | null }>()
   private seq = 0
 
   private readonly backend: FakeBackend
@@ -108,7 +108,13 @@ export class FakeConverge {
       return convergePlan({
         binding_id: target.binding_id,
         check: target.check,
-        hosts: picked.map((h) => hostPlan(h.id, h.inventory_name, this.steps, { profiles: h.profiles })),
+        hosts: picked.map((h) => {
+          const only = target.profiles ?? null
+          const profiles = only === null ? h.profiles : h.profiles.filter((p) => only.includes(p))
+          return profiles.length === 0
+            ? hostPlan(h.id, h.inventory_name, [], { profiles, refusals: [{ job: '', reason: 'no_steps' }] })
+            : hostPlan(h.id, h.inventory_name, this.steps, { profiles })
+        }),
       })
     }
     const on = backend.on.bind(backend) as unknown as RawOn
@@ -134,14 +140,14 @@ export class FakeConverge {
     return events
   }
 
-  private issue(plan: ConvergePlan, retry_of: string | null): Event[] {
+  private issue(plan: ConvergePlan, retry_of: string | null, profiles: string[] | null = null): Event[] {
     const preview_token = `ptok-${String(++this.seq)}`
-    this.tokens.set(preview_token, { plan, retry_of })
+    this.tokens.set(preview_token, { plan, retry_of, profiles })
     return this.reply({ type: EVENT.plan, data: { preview_token, plan } })
   }
 
   /** Starts a converge of `plan` as Confirm would; returns the parent run id. */
-  begin(plan: ConvergePlan, retry_of: string | null = null): string {
+  begin(plan: ConvergePlan, retry_of: string | null = null, profiles: string[] | null = null): string {
     const id = `conv-${String(++this.seq)}`
     const held = plan.policy.requires_approval
     const hosts = plan.hosts.filter((h) => h.steps.length > 0 && h.refusals.length === 0)
@@ -163,6 +169,7 @@ export class FakeConverge {
     const view: ConvergeView = {
       run: runInfo({ id, workspace: this.workspace, kind: 'converge', check: plan.check }),
       retry_of,
+      profiles,
       hosts: hosts.map((h) => {
         const steps: ConvergeStepView[] = h.steps.map((s) => {
           const child = `${id}-${h.host}-${String(s.position)}`
@@ -190,13 +197,13 @@ export class FakeConverge {
     switch (cmd.type) {
       case CMD.preview:
         this.previewed.push(cmd.data)
-        return this.issue(this.planFor(cmd.data), null)
+        return this.issue(this.planFor(cmd.data), null, cmd.data.profiles ?? null)
       case CMD.confirm:
       case CMD.confirmRetry: {
         const issued = this.tokens.get(cmd.data.preview_token)
         if (!issued) return [{ type: 'OpError', data: { code: 'preview_stale', message: 'The plan changed. Preview again.' } }]
         this.tokens.delete(cmd.data.preview_token)
-        return this.reply({ type: EVENT.started, data: { run_id: this.begin(issued.plan, issued.retry_of) } })
+        return this.reply({ type: EVENT.started, data: { run_id: this.begin(issued.plan, issued.retry_of, issued.profiles) } })
       }
       case CMD.get: {
         const view = this.views.get(cmd.data.run_id)

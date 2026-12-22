@@ -84,7 +84,7 @@ for (const size of WIDTHS) {
       await expect(dialog.locator('[data-plan-host="bravo"]:visible')).toBeVisible()
       await expect(dialog.locator('[data-plan-host="alpha"]:visible')).toHaveCount(0)
       const confirm = dialog.locator('[data-converge-confirm]')
-      await expect(confirm).toHaveText('Converge 1 host (2 steps)')
+      await expect(confirm).toHaveText('Retry 1 host (2 steps)')
       await press(page, confirm)
       await expect(dialog).toBeHidden()
       await expect(page.locator('[data-retry-of]')).toContainText(`converge ${id.slice(0, 7)}`)

@@ -15,12 +15,13 @@ import type { JobInfo } from '@/protocol/wire'
 import { useSelected } from './address'
 import { DetailPane, Flag, ItemButton, ItemLink, Lines, NothingFound, Part, Split } from './parts'
 import { useCatalog } from './store'
+import { SyncLine } from './SyncLine'
 
 function Trigger({ job }: { job: JobInfo }) {
   return job.paths === null ? <span className="text-muted-foreground">manual</span> : <span className="font-mono break-all">{job.paths.join(', ')}</span>
 }
 
-function Detail({ job, canRun }: { job: JobInfo; canRun: boolean }) {
+function Detail({ job, workspace, canRun }: { job: JobInfo; workspace: string; canRun: boolean }) {
   const [starting, setStarting] = useState<JobInfo | null>(null)
   return (
     <>
@@ -88,6 +89,7 @@ function Detail({ job, canRun }: { job: JobInfo; canRun: boolean }) {
       </DetailPane>
       <StartRunDialog
         job={starting}
+        workspace={workspace}
         onClose={() => {
           setStarting(null)
         }}
@@ -137,6 +139,8 @@ export default function JobsTab({ workspace }: { workspace: string }) {
   if (jobs.length === 0) return <NothingFound what="jobs" reason="Jobs are declared in .keel/jobs.yaml. Draft one from a playbook." />
   const open = jobs.find((j) => j.name === selected)
   return (
+    <div className="flex min-w-0 flex-col gap-3">
+    <SyncLine workspace={workspace} />
     <Split>
       <DataTable
         label="Jobs"
@@ -147,7 +151,8 @@ export default function JobsTab({ workspace }: { workspace: string }) {
         selected={(j) => j.name === selected}
         empty={null}
       />
-      {open && <Detail job={open} canRun={canOperate(me, workspace)} />}
+      {open && <Detail job={open} workspace={workspace} canRun={canOperate(me, workspace)} />}
     </Split>
+    </div>
   )
 }
