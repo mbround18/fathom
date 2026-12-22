@@ -397,3 +397,26 @@ fn ssh_command_pins_the_host_key() {
     assert!(cmd.contains("BatchMode=yes"), "{cmd}");
     assert!(keel_git::mirror::ssh_command(Path::new("/k/it's"), Path::new("/k/h")).is_none());
 }
+
+/// The token is only sent once the remote asks for it, so a public repository would fetch fine.
+/// GitHub answers an absent repository as it does a private one: 401, then 401 to a bad token.
+#[test]
+#[ignore = "reaches github.com"]
+fn github_refusing_a_token_is_a_rejected_credential() {
+    let data = tempfile::tempdir().unwrap();
+    let mirror = Mirror::open(data.path(), Uuid::now_v7()).expect("mirror");
+    let out = mirror.fetch(&FetchRequest {
+        url: "https://github.com/octocat/keel-no-such-repository.git",
+        branch: "main",
+        auth: Auth::HttpsToken {
+            username: None,
+            token: "not-a-token",
+        },
+        scratch: data.path(),
+        allow_local: false,
+    });
+    assert!(
+        matches!(out, Err(MirrorError::CredentialRejected(_))),
+        "{out:?}"
+    );
+}

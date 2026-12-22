@@ -105,6 +105,9 @@ pub enum MirrorError {
     Scratch(String),
     #[error("fetch failed: {0}")]
     Fetch(String),
+    /// The remote answered, and refused the credential or asked for one we do not have.
+    #[error("the remote refused access: {0}")]
+    CredentialRejected(String),
     #[error("mirror: {0}")]
     Repo(String),
     #[error("object not found: {0}")]
@@ -283,7 +286,7 @@ impl Mirror {
         });
         let outcome = conn
             .prepare_fetch(gix::progress::Discard, Default::default())
-            .map_err(|e| fetch_error(&e.to_string(), req.branch))?
+            .map_err(|e| handshake_error(&e, req.branch))?
             .receive(gix::progress::Discard, &AtomicBool::new(false))
             .map_err(|e| fetch_error(&e.to_string(), req.branch))?;
         let wanted = format!("refs/heads/{}", req.branch);
@@ -526,6 +529,16 @@ impl GitSource for Mirror {
     }
 }
 
+/// Whether the remote refused who we are: HTTP 401 or 403, or ssh's "Permission denied". Only for
+/// the handshake: while objects are received, a permission error can be the mirror's own disk.
+fn handshake_error(e: &gix::Error, branch: &str) -> MirrorError {
+    if e.classify().is_unauthenticated() || e.classify().is_permission_denied() {
+        MirrorError::CredentialRejected(e.to_string())
+    } else {
+        fetch_error(&e.to_string(), branch)
+    }
+}
+
 /// gix reports an unmatched refspec as a message, not a typed error.
 fn fetch_error(msg: &str, branch: &str) -> MirrorError {
     if msg.contains("None of the refspec") {
@@ -714,6 +727,31 @@ mod tests {
         assert!(check_url("ext::sh -c touch% /tmp/x", false).is_err());
         assert!(check_url("-oProxyCommand=x:y", false).is_err());
         assert!(check_url("ssh://-oProxyCommand=x/y", false).is_err());
+    }
+
+    #[test]
+    fn a_refused_credential_is_not_just_a_failed_fetch() {
+        use std::io::{Error, ErrorKind};
+        let seen = |e: Error| handshake_error(&gix::Error::from_error(e), "main");
+        // How gix reports HTTP 401, and ssh's "Permission denied (publickey)".
+        assert!(matches!(
+            seen(Error::new(ErrorKind::PermissionDenied, "refused")),
+            MirrorError::CredentialRejected(_)
+        ));
+        for kind in [
+            ErrorKind::ConnectionRefused,
+            ErrorKind::TimedOut,
+            ErrorKind::NotFound,
+        ] {
+            assert!(matches!(
+                seen(Error::new(kind, "down")),
+                MirrorError::Fetch(_)
+            ));
+        }
+        assert!(matches!(
+            seen(Error::other("None of the refspecs matched")),
+            MirrorError::BranchNotFound(_)
+        ));
     }
 
     #[test]

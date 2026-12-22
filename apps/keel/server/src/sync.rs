@@ -85,6 +85,8 @@ pub enum SyncError {
     Disabled,
     /// The binding's credential is missing, the wrong kind, or cannot be opened.
     CredentialUnavailable,
+    /// The remote refused the binding's credential, or wants one and the binding has none.
+    CredentialRejected,
     /// The URL is not allowed (scheme, local path) or malformed.
     UrlRefused,
     BranchNotFound,
@@ -100,6 +102,7 @@ impl SyncError {
             SyncError::NotFound => "not_found",
             SyncError::Disabled => "binding_disabled",
             SyncError::CredentialUnavailable => "credential_unavailable",
+            SyncError::CredentialRejected => "credential_rejected",
             SyncError::UrlRefused => "url_refused",
             SyncError::BranchNotFound => "branch_not_found",
             SyncError::KnownHostRequired => "known_host_required",
@@ -115,6 +118,11 @@ impl SyncError {
             SyncError::Disabled => "That binding is disabled.",
             SyncError::CredentialUnavailable => {
                 "The binding's credential is missing or cannot be used for this transport."
+            }
+            SyncError::CredentialRejected => {
+                "The repository refused access. The credential may have expired, been revoked or \
+                 lack access to it: replace its value. If the binding has no credential, the \
+                 repository needs one."
             }
             SyncError::UrlRefused => "Keel does not fetch from that URL.",
             SyncError::BranchNotFound => "That branch does not exist on the remote.",
@@ -136,6 +144,7 @@ impl From<MirrorError> for SyncError {
             MirrorError::BranchNotFound(_) => SyncError::BranchNotFound,
             MirrorError::KnownHostRequired => SyncError::KnownHostRequired,
             MirrorError::Fetch(_) => SyncError::FetchFailed,
+            MirrorError::CredentialRejected(_) => SyncError::CredentialRejected,
             MirrorError::Scratch(_) | MirrorError::Repo(_) | MirrorError::NotFound(_) => {
                 SyncError::Internal
             }
@@ -151,6 +160,7 @@ const fn mirror_kind(e: &MirrorError) -> &'static str {
         MirrorError::KnownHostRequired => "known_host_required",
         MirrorError::Scratch(_) => "scratch",
         MirrorError::Fetch(_) => "fetch",
+        MirrorError::CredentialRejected(_) => "credential_rejected",
         MirrorError::Repo(_) => "repo",
         MirrorError::NotFound(_) => "not_found",
     }
@@ -457,6 +467,7 @@ struct BindingRow {
     signed_mode: bool,
     status: String,
     last_commit: Option<String>,
+    last_sync_error: Option<String>,
 }
 
 async fn load(app: &AppState, binding: Uuid) -> Result<Option<BindingRow>, sqlx::Error> {
@@ -471,10 +482,11 @@ async fn load(app: &AppState, binding: Uuid) -> Result<Option<BindingRow>, sqlx:
         bool,
         String,
         Option<String>,
+        Option<String>,
     );
     let row: Option<Row> = sqlx::query_as(
         "select p.workspace_id, b.url, b.branch, b.transport, b.credential_id, b.known_host, \
-         b.allow_force_push, b.signed_mode, b.status, b.last_commit \
+         b.allow_force_push, b.signed_mode, b.status, b.last_commit, b.last_sync_error \
          from repo_bindings b join projects p on p.id = b.project_id where b.id = $1",
     )
     .bind(binding)
@@ -491,6 +503,7 @@ async fn load(app: &AppState, binding: Uuid) -> Result<Option<BindingRow>, sqlx:
         signed_mode: r.7,
         status: r.8,
         last_commit: r.9,
+        last_sync_error: r.10,
     }))
 }
 
@@ -530,11 +543,14 @@ pub async fn sync_binding(
         return Err(SyncError::Disabled);
     }
     let credential = match row.credential {
-        Some(id) => Some(
-            crate::credentials::open(app, id)
-                .await
-                .map_err(|_| SyncError::CredentialUnavailable)?,
-        ),
+        Some(id) => match crate::credentials::open(app, id).await {
+            Ok(v) => Some(v),
+            Err(_) => {
+                let e = SyncError::CredentialUnavailable;
+                record_failure(app, binding, &row, &trigger, e).await;
+                return Err(e);
+            }
+        },
         None => None,
     };
     let ctx = Context {
@@ -561,7 +577,7 @@ pub async fn sync_binding(
     let fetched = match fetched {
         Ok(f) => f,
         Err(e) => {
-            record_failure(app, binding, row.workspace, &trigger, e).await;
+            record_failure(app, binding, &row, &trigger, e).await;
             return Err(e);
         }
     };
@@ -608,6 +624,18 @@ pub async fn sync_binding(
             ),
             Ok(_) => {}
             Err(e) => tracing::warn!(%binding, error = %e, "refreshing profile suggestions failed"),
+        }
+    }
+    // A move pushes `BindingSynced` below; without one, tell open pages only when the error changed.
+    if !moved {
+        let error: Option<(Option<String>,)> =
+            sqlx::query_as("select last_sync_error from repo_bindings where id = $1")
+                .bind(binding)
+                .fetch_optional(&app.db)
+                .await
+                .map_err(|e| db_error(&e))?;
+        if error.is_some_and(|(now,)| now != row.last_sync_error) {
+            push_changed(app, row.workspace, "binding_synced");
         }
     }
     if moved {
@@ -760,7 +788,7 @@ fn db_error(e: &sqlx::Error) -> SyncError {
 async fn record_failure(
     app: &AppState,
     binding: Uuid,
-    workspace: Uuid,
+    row: &BindingRow,
     trigger: &Trigger,
     e: SyncError,
 ) {
@@ -776,7 +804,7 @@ async fn record_failure(
             Entry {
                 actor: &trigger.actor(),
                 action: "binding_sync_failed",
-                workspace: Some(WorkspaceId(workspace)),
+                workspace: Some(WorkspaceId(row.workspace)),
                 target: json!({ "binding": binding }),
                 decision: Decision::Allowed,
                 reason: Some(e.code()),
@@ -789,7 +817,23 @@ async fn record_failure(
     .await;
     if let Err(e) = result {
         tracing::error!(error = %e, "sync: recording a failure failed");
+        return;
     }
+    // Once per change, not per poll: open pages show the binding stopped without a reload.
+    if row.last_sync_error.as_deref() != Some(e.code()) {
+        push_changed(app, row.workspace, "binding_sync_failed");
+    }
+}
+
+/// Tells the workspace's open pages that a binding started or stopped failing.
+fn push_changed(app: &AppState, workspace: Uuid, action: &str) {
+    app.repos.push(
+        workspace,
+        Event::Changed {
+            action: action.to_owned(),
+            workspace: Some(workspace),
+        },
+    );
 }
 
 /// Writes the outcome; returns whether the job set and any inventory changed.

@@ -501,3 +501,106 @@ async fn a_runner_without_manifest_v068_is_not_sent_a_068_manifest() {
     drop(handles);
     h.finish().await;
 }
+
+/// A binding that stopped syncing can still be moved to signed mode, so the commits waiting on
+/// the remote are never handled as unsigned: signed mode first, then the credential, then sync.
+#[tokio::test]
+async fn signed_mode_turns_on_while_sync_is_failing() {
+    let Some(h) = Harness::new("signed_mode_sync_failing").await else {
+        return;
+    };
+    let src = Source::new(&manifest(&[]));
+    src.commit(
+        "inventories/prod/hosts.yaml",
+        "all:\n  hosts:\n    web-1: {}\n",
+        "inventory",
+    );
+    src.commit(
+        ".keel/jobs.yaml",
+        "version: 1\nprofiles: { debian: {} }\ninventories:\n  prod:\n    \
+         path: inventories/prod/hosts.yaml\njobs:\n  web:\n    \
+         playbook: playbooks/web.yaml\n    profiles: [debian]\n    inventory: prod\n",
+        "repo inventory",
+    );
+    src.push();
+    let id = bind(&h, &src).await;
+    let old = binding(&h, id).await.0.last_commit;
+
+    // The remote moves on, then stops answering.
+    src.commit("README", "newer\n", "a commit Keel has not seen");
+    src.push();
+    let away = src.bare.with_extension("away");
+    std::fs::rename(&src.bare, &away).expect("away");
+    let mut events = h.app.repos.events.subscribe();
+    let mut changed = || {
+        let mut n = 0;
+        while let Ok((_, e)) = events.try_recv() {
+            n += usize::from(matches!(e, Event::Changed { .. }));
+        }
+        n
+    };
+    let out = h.cmd(Cmd::SyncBinding { binding: id }).await;
+    assert_eq!(op_error(&out), "fetch_failed");
+    assert_eq!(changed(), 1, "open pages hear that sync stopped");
+    h.cmd(Cmd::SyncBinding { binding: id }).await;
+    assert_eq!(changed(), 0, "the same failure again is not news");
+
+    h.confirm(Cmd::PreviewSignedMode {
+        binding: id,
+        on: true,
+    })
+    .await;
+    let info = binding(&h, id).await.0;
+    assert!(info.signed_mode);
+    assert_eq!(info.last_commit, old);
+    assert_eq!(info.last_sync_error.as_deref(), Some("fetch_failed"));
+
+    // The first sync that works again already runs in signed mode.
+    std::fs::rename(&away, &src.bare).expect("back");
+    h.cmd(Cmd::SyncBinding { binding: id }).await;
+    let info = binding(&h, id).await.0;
+    assert!(info.signed_mode);
+    assert_ne!(info.last_commit, old);
+    assert!(info.last_sync_error.is_none(), "{:?}", info.last_sync_error);
+    h.finish().await;
+}
+
+/// A credential Keel cannot open is a recorded sync failure like any other, not a silent stop.
+#[tokio::test]
+async fn a_credential_keel_cannot_open_is_recorded_on_the_binding() {
+    let Some(h) = Harness::new("credential_unopenable").await else {
+        return;
+    };
+    let src = Source::new(&manifest(&[]));
+    let id = bind(&h, &src).await;
+    let (_, out) = h
+        .confirm(Cmd::PreviewCredentialCreate {
+            workspace: h.workspace,
+            name: name("deploy"),
+            kind: CredentialKind::GitHttpsToken,
+            value: SecretValue::new("a-token").expect("value"),
+        })
+        .await;
+    let cred = match out.as_slice() {
+        [_, Event::Credentials { items }] => items[0].id,
+        other => panic!("{other:?}"),
+    };
+    sqlx::query("update credentials set sealed = '\\x00' where id = $1")
+        .bind(cred)
+        .execute(&h.db.owner)
+        .await
+        .expect("spoil");
+    sqlx::query("update repo_bindings set credential_id = $2 where id = $1")
+        .bind(id)
+        .bind(cred)
+        .execute(&h.db.owner)
+        .await
+        .expect("credential");
+    let out = h.cmd(Cmd::SyncBinding { binding: id }).await;
+    assert_eq!(op_error(&out), "credential_unavailable");
+    assert_eq!(
+        binding(&h, id).await.0.last_sync_error.as_deref(),
+        Some("credential_unavailable")
+    );
+    h.finish().await;
+}
