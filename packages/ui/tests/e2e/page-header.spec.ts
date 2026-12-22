@@ -22,7 +22,7 @@ test('intro: a plain description, with no guide link', async ({ page }) => {
   await expect(page.getByRole('link')).toHaveCount(0)
 })
 
-test('guide: one clamped line on desktop, then Learn more', async ({ page }) => {
+test('guide: the whole description on desktop, then Learn more', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openPiece(page, { piece, state: 'guide' })
   const intro = page.locator('[data-page-intro]')
@@ -30,7 +30,7 @@ test('guide: one clamped line on desktop, then Learn more', async ({ page }) => 
   await expect(learn).toHaveAttribute('href', '/help/widgets')
   await expect(learn).toHaveAttribute('data-guide-link', 'widgets')
   const clamp = await intro.locator('p').evaluate((el) => getComputedStyle(el).webkitLineClamp)
-  expect(clamp).toBe('1')
+  expect(clamp).toBe('none')
   await expect(page.getByRole('combobox', { name: 'Show' })).toBeVisible()
 })
 
