@@ -34,9 +34,7 @@ import type {
 } from '@/protocol/wire'
 
 /** RFC 3339 to minutes, UTC: `2026-10-28 14:05 UTC`. */
-export function when(rfc3339: string): string {
-  return `${rfc3339.slice(0, 16).replace('T', ' ')} UTC`
-}
+export { formatUtc as when } from '@companion/ui/kit'
 
 /** `sha256:` and the first 12 hex characters. */
 export function shortDigest(digest: string): string {

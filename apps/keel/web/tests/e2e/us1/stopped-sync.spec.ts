@@ -100,3 +100,14 @@ test('a viewer sees the fault and signed mode, with nothing to change them', asy
   await expect(detail.locator('[data-signed-mode]')).toHaveText('off')
   await expect(page.getByRole('button', { name: /Turn on|Replace/ })).toHaveCount(0)
 })
+
+test('with no credential to grant, the form leads to Credentials', async ({ page, backend }) => {
+  setUp(backend)
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto('/bindings')
+  await page.getByRole('button', { name: URL }).click()
+  await page.getByRole('button', { name: 'Add one under Credentials' }).click()
+  const section = page.getByRole('region', { name: 'Credentials' })
+  await expect(section).toBeFocused()
+  await expect(section.getByRole('heading', { name: 'Credentials' })).toBeInViewport()
+})

@@ -59,6 +59,8 @@ export function hostInfo(over: Partial<HostInfo> = {}): HostInfo {
     ...HOST_068,
     ...HOST_070,
     ...over,
+    // An online host is connected unless the test says how it is reached.
+    ...(over.reach === undefined && over.state === 'online' ? ({ reach: { kind: 'connected', path: { kind: 'direct' } } } as const) : {}),
   }
 }
 

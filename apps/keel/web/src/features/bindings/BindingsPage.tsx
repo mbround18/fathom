@@ -366,9 +366,21 @@ function Detail({
             </Button>
             {!grant && (
               <p id={`${id}-grant-why`} className="w-full text-xs text-muted-foreground">
-                {credentials.length === 0
-                  ? 'No credentials yet. Add one under Credentials below.'
-                  : 'Choose a credential to grant.'}
+                {credentials.length === 0 ? (
+                  <>
+                    No credentials yet.{' '}
+                    <button
+                      type="button"
+                      className={LINK}
+                      onClick={toCredentials}
+                    >
+                      Add one under Credentials
+                    </button>
+                    .
+                  </>
+                ) : (
+                  'Choose a credential to grant.'
+                )}
               </p>
             )}
             {granted.map((c) => (
@@ -414,6 +426,17 @@ function NoCredentials({ canAct, onAdd }: { canAct: boolean; onAdd: () => void }
   )
 }
 
+/** The Credentials section's anchor, so the grant form can point at it. */
+const CREDENTIALS = 'credentials'
+
+/** Brings the Credentials section into view, and the keyboard with it. */
+function toCredentials() {
+  const section = document.getElementById(CREDENTIALS)
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+}
+
 function Credentials({
   canAct,
   replacing,
@@ -452,7 +475,12 @@ function Credentials({
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-3">
+    <section
+      id={CREDENTIALS}
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      className="flex min-w-0 scroll-mt-4 flex-col gap-3 outline-none"
+    >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 id={`${id}-title`} className={H2}>
@@ -593,7 +621,7 @@ export default function BindingsPage() {
           workspace &&
           canAct &&
           !empty && (
-            <Button size="sm" variant="outline" onClick={toSource}>
+            <Button size="sm" onClick={toSource}>
               <PlusIcon aria-hidden />
               Bind a branch
             </Button>

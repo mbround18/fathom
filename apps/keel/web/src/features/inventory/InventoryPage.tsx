@@ -26,6 +26,7 @@ import {
   PageHeader,
   Select,
   TermTip,
+  Time,
   useReveal,
 } from '@companion/ui/kit'
 import { lazy, Suspense, useId, useState, type ReactNode, type SyntheticEvent } from 'react'
@@ -216,7 +217,7 @@ function History({ opened, canAct }: { opened: Opened; canAct: boolean }) {
           { key: 'status', header: 'Status', cell: (r) => <span className={r.status === 'invalid' ? 'text-status-err' : undefined}>{r.status}</span> },
           { key: 'hosts', header: 'Hosts', cell: (r) => <span className="tabular-nums">{r.host_count}</span> },
           { key: 'by', header: 'By', cell: (r) => r.author ?? (r.source_commit ? r.source_commit.slice(0, 12) : '—') },
-          { key: 'created', header: 'Created', cell: (r) => <span className="font-mono">{r.created_at}</span> },
+          { key: 'created', header: 'Created', cell: (r) => <Time at={r.created_at} relative /> },
         ]}
         actions={(r) => (
           <>

@@ -19,6 +19,7 @@ import {
   NoMatch,
   Page,
   PageHeader,
+  Time,
   useSearchParam,
 } from '@companion/ui/kit'
 import { lazy, Suspense, useCallback, useId, useMemo } from 'react'
@@ -202,7 +203,7 @@ export default function RunsPage() {
             { key: 'inventory', header: 'Inventory', cell: (r) => r.inventory },
             { key: 'hosts', header: 'Hosts', cell: (r) => <span className="tabular-nums">{r.hosts.length}</span> },
             { key: 'trigger', header: 'Trigger', cell: (r) => r.trigger },
-            { key: 'created', header: 'Created', cell: (r) => <span className="tabular-nums">{r.created_at}</span> },
+            { key: 'created', header: 'Created', cell: (r) => <Time at={r.created_at} relative /> },
           ]}
           empty={<LoadState loading label="Loading runs…" />}
         />

@@ -55,8 +55,8 @@ test('lists your passkeys from the account menu', async ({ page, backend }) => {
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText('Old phone')
   await expect(rows.nth(0)).toContainText('Never used')
-  await expect(rows.nth(0).locator('[data-field="created"] time')).toHaveAttribute('datetime', OLD_PHONE.created)
-  await expect(rows.nth(1).locator('[data-field="last-used"] time')).toHaveAttribute('datetime', DESK_KEY.last_used)
+  await expect(rows.nth(0).locator('[data-field="created"] time')).toHaveAttribute('datetime', new Date(OLD_PHONE.created).toISOString())
+  await expect(rows.nth(1).locator('[data-field="last-used"] time')).toHaveAttribute('datetime', new Date(DESK_KEY.last_used).toISOString())
   await expect(page.getByRole('button', { name: 'Remove Desk key' })).toBeVisible()
 })
 

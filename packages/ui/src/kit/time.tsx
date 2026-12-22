@@ -65,7 +65,7 @@ export function Time({ at, relative = false, now }: { at: string | number | Date
 function AbsoluteTime({ at }: { at: string | number | Date }) {
   const utc = formatUtc(at)
   return (
-    <time dateTime={new Date(toMillis(at)).toISOString()} title={utc} className="tabular-nums">
+    <time dateTime={new Date(toMillis(at)).toISOString()} title={utc} className="whitespace-nowrap tabular-nums">
       {utc}
     </time>
   )
@@ -74,7 +74,7 @@ function AbsoluteTime({ at }: { at: string | number | Date }) {
 function RelativeTime({ at, now }: { at: string | number | Date; now?: number | undefined }) {
   const ticking = useNow()
   return (
-    <time dateTime={new Date(toMillis(at)).toISOString()} title={formatUtc(at)} className="tabular-nums">
+    <time dateTime={new Date(toMillis(at)).toISOString()} title={formatUtc(at)} className="whitespace-nowrap tabular-nums">
       {formatRelative(at, now ?? ticking)}
     </time>
   )

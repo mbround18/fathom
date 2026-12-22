@@ -27,6 +27,7 @@ import {
   Select,
   STATUS,
   TermTip,
+  Time,
   useReveal,
 } from '@companion/ui/kit'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -360,8 +361,8 @@ function Decisions() {
         {decisions.map((d) => (
           <li key={`${d.approver}:${d.at}`} className="border-t border-border px-2 py-1 first:border-t-0">
             <span className={d.approve ? 'text-status-ok' : 'text-status-err'}>{d.approve ? 'Approved' : 'Denied'}</span>{' '}
-            by {historyName(d.approver, d.merged_into_name)} at {d.at}
-            {d.expires_at && <span className="text-muted-foreground"> (lapses {d.expires_at})</span>}
+            by {historyName(d.approver, d.merged_into_name)} <Time at={d.at} relative />
+            {d.expires_at && <span className="text-muted-foreground"> (lapses <Time at={d.expires_at} />)</span>}
             {d.comment && <p className="text-muted-foreground">{d.comment}</p>}
           </li>
         ))}
@@ -563,7 +564,7 @@ function Signers() {
           { key: 'label', header: 'Label', cell: (s) => s.label },
           { key: 'kind', header: 'Kind', cell: (s) => (s.kind === 'ssh' ? 'SSH' : 'OpenPGP') },
           { key: 'fp', header: 'Fingerprint', tip: <TermTip term="fingerprint" />, className: 'w-[40%]', cell: (s) => <span className="font-mono break-all">{s.fingerprint}</span> },
-          { key: 'added', header: 'Added', cell: (s) => <span className="tabular-nums">{s.added_at}</span> },
+          { key: 'added', header: 'Added', cell: (s) => <Time at={s.added_at} relative /> },
         ]}
         actions={(s) =>
           canAct && (

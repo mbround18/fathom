@@ -20,6 +20,7 @@ import {
   PageHeader,
   STATUS,
   TermTip,
+  Time,
 } from '@companion/ui/kit'
 import { useEffect, useId, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 
@@ -161,7 +162,7 @@ function ReceiverRow({ receiver, canAct }: { receiver: ReceiverInfo; canAct: boo
       <div className="flex min-w-0 flex-col gap-3 p-3">
         <p className="font-mono break-all text-muted-foreground">{receiver.url}</p>
         {receiver.previous_expires_at && (
-          <p className="text-muted-foreground">The previous secret still verifies until {receiver.previous_expires_at}.</p>
+          <p className="text-muted-foreground">The previous secret still verifies until <Time at={receiver.previous_expires_at} />.</p>
         )}
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className={LABEL}>Syncs</h3>
@@ -240,7 +241,7 @@ function Deliveries() {
       rowKey={(d) => d.id}
       rowData={(d) => ({ 'data-decision': d.decision })}
       columns={[
-        { key: 'at', header: 'Received', cell: (d) => <span className="tabular-nums">{d.received_at}</span> },
+        { key: 'at', header: 'Received', cell: (d) => <Time at={d.received_at} relative /> },
         { key: 'receiver', header: 'Receiver', tip: <TermTip term="receiver" />, cell: (d) => nameOf(d.receiver) },
         { key: 'delivery', header: 'Delivery', cell: (d) => <span className="font-mono break-all">{d.provider_delivery_id}</span> },
         {

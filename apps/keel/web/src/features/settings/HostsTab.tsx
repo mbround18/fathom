@@ -200,7 +200,7 @@ function Active({ info, onSecret, onChanged }: { info: JoinTokenInfo; onSecret: 
           {info.expires_at ? <Time at={info.expires_at} /> : '—'}
         </DetailRow>
         <DetailRow term="Issued" data="join-token-created">
-          {info.created_at ? <Time at={info.created_at} /> : '—'}
+          {info.created_at ? <Time at={info.created_at} relative /> : '—'}
           {info.created_by && <span className="ms-1 text-muted-foreground">by {info.created_by}</span>}
         </DetailRow>
         <DetailRow term="Token id" data="join-token-jti">
