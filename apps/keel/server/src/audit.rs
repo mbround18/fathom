@@ -411,7 +411,12 @@ pub(crate) async fn list(
 const NAMED: &[(&str, &str, &str, &str)] = &[
     ("host", "x.inventory_name", "hosts", "target"),
     ("run", "x.job_name", "runs", "target"),
-    ("binding", "x.url || ' @ ' || x.branch", "repo_bindings", "target"),
+    (
+        "binding",
+        "x.url || ' @ ' || x.branch",
+        "repo_bindings",
+        "target",
+    ),
     ("user", "x.display_name", "users", "target"),
     ("team", "x.name", "teams", "target"),
     ("receiver", "x.name", "receivers", "target"),
