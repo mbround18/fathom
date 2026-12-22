@@ -64,6 +64,7 @@ fn run_info() -> RunInfo {
             state: CheckState::Pending,
             target_url: None,
         }]),
+        automation: None,
     }
 }
 
@@ -80,6 +81,7 @@ fn converge_plan_and_target_round_trip() {
             hosts,
             check: false,
             profiles: None,
+            expect_commit: None,
         });
     }
     let v = round_trip(&ConvergeTarget {
@@ -87,6 +89,7 @@ fn converge_plan_and_target_round_trip() {
         hosts: TargetSelection::All,
         check: false,
         profiles: Some(vec!["base".into()]),
+        expect_commit: None,
     });
     assert_eq!(v["profiles"], json!(["base"]));
     // Spec 072 FR-008: a client that names no profiles still means all of them.
@@ -306,6 +309,7 @@ fn converge_commands_and_events_round_trip_in_the_web_lanes_shape() {
                 hosts: TargetSelection::All,
                 check: false,
                 profiles: None,
+                expect_commit: None,
             }),
             "PreviewConverge",
         ),

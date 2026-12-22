@@ -49,6 +49,7 @@ fn host_info() -> HostInfo {
         converge: None,
         suggestions: 0,
         preapproved_by: None,
+        drift: None,
     }
 }
 

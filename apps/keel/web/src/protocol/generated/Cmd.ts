@@ -2,6 +2,8 @@
 import type { ApiBase } from "./ApiBase";
 import type { ApiTokenState } from "./ApiTokenState";
 import type { ApprovalReason } from "./ApprovalReason";
+import type { AutomationAction } from "./AutomationAction";
+import type { AutomationSpec } from "./AutomationSpec";
 import type { B64Url } from "./B64Url";
 import type { BaselineHosts } from "./BaselineHosts";
 import type { BindingSpec } from "./BindingSpec";
@@ -84,7 +86,7 @@ params: { [key in string]: string },
 /**
  * Run `ansible-playbook --check` (spec 068).
  */
-check: boolean, } } | { "type": "PreviewCancel", "data": { run: string, } } | { "type": "PreviewConverge", "data": ConvergeTarget } | { "type": "ConfirmConverge", "data": { preview_token: PreviewId, step_up?: PasskeyAssertion, } } | { "type": "PreviewConvergeRetry", "data": { run_id: string, replan: boolean, } } | { "type": "ConfirmConvergeRetry", "data": { preview_token: PreviewId, step_up?: PasskeyAssertion, } } | { "type": "CancelConverge", "data": { run_id: string, } } | { "type": "GetConverge", "data": { run_id: string, } } | { "type": "PreviewRunApprove", "data": { run: string, } } | { "type": "PreviewRunDeny", "data": { run: string, reason: ApprovalReason | null, } } | { "type": "CountPendingApprovals" } | { "type": "ListJobs", "data": { binding: string, } } | { "type": "ListPolicies", "data": { workspace: string, } } | { "type": "PreviewPolicyUpsert", "data": PolicySpec } | { "type": "PreviewPolicyRemove", "data": { policy: string, } } | { "type": "ExplainPolicy", "data": { job: string, limit: Pattern | null, } } | { "type": "ListHosts", "data": { workspace: string, profile: ProfileName | null, drift: boolean | null, 
+check: boolean, } } | { "type": "PreviewCancel", "data": { run: string, } } | { "type": "PreviewConverge", "data": ConvergeTarget } | { "type": "ConfirmConverge", "data": { preview_token: PreviewId, step_up?: PasskeyAssertion, } } | { "type": "PreviewConvergeRetry", "data": { run_id: string, replan: boolean, } } | { "type": "ConfirmConvergeRetry", "data": { preview_token: PreviewId, step_up?: PasskeyAssertion, } } | { "type": "CancelConverge", "data": { run_id: string, } } | { "type": "GetConverge", "data": { run_id: string, } } | { "type": "ListAutomations", "data": { workspace_id: string, } } | { "type": "GetAutomation", "data": { automation_id: string, } } | { "type": "GetCheckReport", "data": { run_id: string, } } | { "type": "PreviewAutomationSave", "data": { workspace_id: string, automation_id: string | null, spec: AutomationSpec, } } | { "type": "PreviewAutomationAction", "data": { automation_id: string, action: AutomationAction, } } | { "type": "PreviewAutomationsHold", "data": { workspace_id: string, held: boolean, } } | { "type": "ConfirmAutomation", "data": { preview_token: PreviewId, step_up: PasskeyAssertion | null, } } | { "type": "PreviewRunApprove", "data": { run: string, } } | { "type": "PreviewRunDeny", "data": { run: string, reason: ApprovalReason | null, } } | { "type": "CountPendingApprovals" } | { "type": "ListJobs", "data": { binding: string, } } | { "type": "ListPolicies", "data": { workspace: string, } } | { "type": "PreviewPolicyUpsert", "data": PolicySpec } | { "type": "PreviewPolicyRemove", "data": { policy: string, } } | { "type": "ExplainPolicy", "data": { job: string, limit: Pattern | null, } } | { "type": "ListHosts", "data": { workspace: string, profile: ProfileName | null, drift: boolean | null, 
 /**
  * Only hosts that did (`true`) or did not (`false`) change outside Keel.
  */

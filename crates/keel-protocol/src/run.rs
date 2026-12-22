@@ -173,6 +173,8 @@ pub enum RunTrigger {
     Manual,
     Api,
     Workflow,
+    /// An automation's turn (spec 073).
+    Automatic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -272,6 +274,10 @@ pub struct RunInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub checks: Option<Vec<crate::converge::RunCheckView>>,
+    /// The automation that started it, unless that was deleted since (spec 073).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub automation: Option<crate::automation::AutomationRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

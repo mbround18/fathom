@@ -10,4 +10,9 @@ check: boolean,
  * Only these of each host's assigned profiles (spec 072); absent runs them all. It only
  * narrows: a profile a host is not assigned never runs there.
  */
-profiles?: Array<string> | null, };
+profiles?: Array<string> | null, 
+/**
+ * Refuse (`check_outdated`) unless the binding is still at this commit (spec 073): how a
+ * check's changes are applied as checked.
+ */
+expect_commit?: string | null, };

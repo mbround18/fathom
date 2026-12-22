@@ -356,6 +356,7 @@ fn hosts_say_who_pre_approved_them_and_old_json_still_parses() {
         converge: None,
         suggestions: 0,
         preapproved_by: Some("Ada".into()),
+        drift: None,
     };
     let v = round_trip(&h);
     assert_eq!(v["preapproved_by"], "Ada");

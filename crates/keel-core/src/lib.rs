@@ -4,6 +4,7 @@
 
 pub mod approval;
 pub mod authz;
+pub mod automation;
 pub mod catalog;
 pub mod converge;
 pub mod domain;

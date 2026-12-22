@@ -56,6 +56,15 @@ pub use run::{
     WorkspaceCount,
 };
 
+// Automatic runs (spec 073)
+pub mod automation;
+pub use automation::{
+    AutomationAction, AutomationInfo, AutomationMode, AutomationPause, AutomationPauseReason,
+    AutomationRef, AutomationSchedule, AutomationSignoff, AutomationSpec, AutomationState,
+    AutomationTurn, AutomationTurnKind, CheckReport, DriftCounts, HostCheck, HostCheckResult,
+    HostDrift, PendingChange,
+};
+
 // Converge (spec 068)
 pub mod converge;
 pub use converge::{

@@ -124,6 +124,10 @@ pub struct Flags {
     /// Converge hosts to their profiles (spec 068) [env: KEEL_CONVERGE] [default: false]
     #[arg(long, global = true)]
     pub converge: Option<String>,
+    /// Start converges by themselves, on a schedule or a new commit (spec 073); needs
+    /// `KEEL_CONVERGE` [env: KEEL_AUTOMATIC_RUNS] [default: false]
+    #[arg(long, global = true)]
+    pub automatic_runs: Option<String>,
     /// Let a pre-approved join token enrol its listed names without an operator (spec 070)
     /// [env: KEEL_PREAPPROVED_JOIN] [default: true]
     #[arg(long, global = true)]
@@ -437,6 +441,9 @@ pub struct Config {
     pub relay_limits: RelayLimits,
     /// Converge commands (spec 068). Off: every converge command answers `feature_disabled`.
     pub converge: bool,
+    /// Automatic runs (spec 073). Off: nothing starts by itself and every automation command
+    /// answers `feature_disabled`.
+    pub automatic_runs: bool,
     /// Pre-approved join tokens (spec 070). Off: creating one is refused
     /// (`preapproved_join_disabled`) and every claim falls back to a flagged pending request
     /// (`preapproval_disabled`). Listing and retiring still work.
@@ -871,6 +878,9 @@ impl Config {
         if self.converge {
             on.push("converge".to_owned());
         }
+        if self.automatic_runs {
+            on.push("automatic_runs".to_owned());
+        }
         on
     }
 
@@ -1006,6 +1016,10 @@ impl Config {
         let relay_limits = RelayLimits::resolve(&mut r)?;
         let conv = r.pick("converge", flags.converge, "KEEL_CONVERGE");
         let converge = parse_bool("KEEL_CONVERGE", conv.as_deref().unwrap_or("false"))?;
+        let auto = r.pick("automatic_runs", flags.automatic_runs, "KEEL_AUTOMATIC_RUNS");
+        // Automatic runs are converges: without converge there is nothing to start.
+        let automatic_runs =
+            parse_bool("KEEL_AUTOMATIC_RUNS", auto.as_deref().unwrap_or("false"))? && converge;
         let pre = r.pick(
             "preapproved_join",
             flags.preapproved_join,
@@ -1179,6 +1193,7 @@ impl Config {
             join_rate,
             relay_limits,
             converge,
+            automatic_runs,
             preapproved_join,
             identity_linking,
             public_url,
@@ -1532,6 +1547,7 @@ mod tests {
             signed_mode_default: Some("true".into()),
             forge_writes: Some("false".into()),
             converge: Some("true".into()),
+            automatic_runs: Some("true".into()),
             otel_endpoint: Some("http://otel:4318".into()),
             ..Flags::default()
         };
@@ -1542,7 +1558,7 @@ mod tests {
         assert!(c.signed_mode_default);
         assert!(!c.forge_writes);
         assert!(c.converge);
-        assert_eq!(c.flags(), ["converge"]);
+        assert_eq!(c.flags(), ["converge", "automatic_runs"]);
         assert_eq!(c.otel_endpoint.as_deref(), Some("http://otel:4318"));
         assert!(c.sources.contains(&("listen", "--listen".into())));
         assert!(

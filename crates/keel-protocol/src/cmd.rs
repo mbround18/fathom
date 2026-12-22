@@ -20,6 +20,7 @@ use crate::inventory::InventoryText;
 use crate::governance::{ApiTokenState, GrantProfiles, Label, Provider, Slug, TokenActions};
 use crate::types::{InstanceRole, TeamRole};
 // Runs (US2)
+use crate::automation::{AutomationAction, AutomationSpec};
 use crate::converge::{ConvergeTarget, HostProfilesChange, SuggestionAction};
 use crate::run::{ApprovalReason, Pattern, PolicySpec, RunPhase};
 // Hosts and the SSH CAs (US7)
@@ -570,6 +571,52 @@ pub enum Cmd {
         #[ts(type = "string")]
         run_id: Uuid,
     },
+    // Automatic runs (spec 073). Every command answers `feature_disabled` unless
+    // `KEEL_AUTOMATIC_RUNS` and `KEEL_CONVERGE` are on.
+    /// `Automations`: the workspace's, by name.
+    ListAutomations {
+        #[ts(type = "string")]
+        workspace_id: Uuid,
+    },
+    /// `Automation`: one, with its latest turns and check report.
+    GetAutomation {
+        #[ts(type = "string")]
+        automation_id: Uuid,
+    },
+    /// `CheckReport`: what a finished check converge found.
+    GetCheckReport {
+        #[ts(type = "string")]
+        run_id: Uuid,
+    },
+    /// `AutomationPlan` and its `Preview` of making (`automation_id` absent) or changing an
+    /// automation. Changing anything but its name and schedule voids its sign-offs. Needs
+    /// `Operate`.
+    PreviewAutomationSave {
+        #[ts(type = "string")]
+        workspace_id: Uuid,
+        #[serde(default)]
+        #[ts(type = "string | null")]
+        automation_id: Option<Uuid>,
+        spec: AutomationSpec,
+    },
+    /// `Preview` of acting on an automation; `sign_off` answers its `AutomationPlan` first.
+    PreviewAutomationAction {
+        #[ts(type = "string")]
+        automation_id: Uuid,
+        action: AutomationAction,
+    },
+    /// `Preview` of holding (or letting go) every automation of the workspace. Needs `Operate`.
+    PreviewAutomationsHold {
+        #[ts(type = "string")]
+        workspace_id: Uuid,
+        held: bool,
+    },
+    /// Carries out any of the three previews above: replies `Confirmed` and `AutomationChanged`.
+    ConfirmAutomation {
+        preview_token: PreviewId,
+        #[serde(default)]
+        step_up: Option<PasskeyAssertion>,
+    },
     /// `Preview` (step-up) of approving a run held for approval (spec 064). `Confirm` replies
     /// `Run`. Needs `Approve` in the run's workspace.
     PreviewRunApprove {
@@ -612,8 +659,8 @@ pub enum Cmd {
     },
 
     // Hosts and the SSH CAs (US7)
-    /// `Hosts`: the workspace's enrolled hosts. `drift` is not tracked yet (US8), so
-    /// `drift: true` matches no host.
+    /// `Hosts`: the workspace's enrolled hosts. `drift: true` keeps those
+    /// whose latest check found changes (spec 073).
     ListHosts {
         #[ts(type = "string")]
         workspace: Uuid,
@@ -1110,6 +1157,9 @@ pub const TOKEN_ACTIONS: &[&str] = &[
     "list_runs",
     "get_run",
     "get_converge",
+    "list_automations",
+    "get_automation",
+    "get_check_report",
     "list_jobs",
     "list_policies",
     "explain_policy",
@@ -1223,6 +1273,13 @@ impl Cmd {
             Cmd::ConfirmConvergeRetry { .. } => "confirm_converge_retry",
             Cmd::CancelConverge { .. } => "cancel_converge",
             Cmd::GetConverge { .. } => "get_converge",
+            Cmd::ListAutomations { .. } => "list_automations",
+            Cmd::GetAutomation { .. } => "get_automation",
+            Cmd::GetCheckReport { .. } => "get_check_report",
+            Cmd::PreviewAutomationSave { .. } => "preview_automation_save",
+            Cmd::PreviewAutomationAction { .. } => "preview_automation_action",
+            Cmd::PreviewAutomationsHold { .. } => "preview_automations_hold",
+            Cmd::ConfirmAutomation { .. } => "confirm_automation",
             Cmd::PreviewRunApprove { .. } => "preview_run_approve",
             Cmd::PreviewRunDeny { .. } => "preview_run_deny",
             Cmd::CountPendingApprovals => "count_pending_approvals",
@@ -1395,6 +1452,13 @@ impl Cmd {
             | Cmd::ConfirmConvergeRetry { .. }
             | Cmd::CancelConverge { .. }
             | Cmd::GetConverge { .. }
+            | Cmd::ListAutomations { .. }
+            | Cmd::GetAutomation { .. }
+            | Cmd::GetCheckReport { .. }
+            | Cmd::PreviewAutomationSave { .. }
+            | Cmd::PreviewAutomationAction { .. }
+            | Cmd::PreviewAutomationsHold { .. }
+            | Cmd::ConfirmAutomation { .. }
             | Cmd::PreviewRunApprove { .. }
             | Cmd::PreviewRunDeny { .. }
             | Cmd::CountPendingApprovals

@@ -260,6 +260,7 @@ fn run_info_carries_params() {
         parent_run: None,
         narrowed_by: None,
         checks: None,
+        automation: None,
     };
     // Empty when there are none, and still on the wire.
     assert_eq!(round_trip(&run)["params"], json!({}));

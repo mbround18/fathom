@@ -131,6 +131,7 @@ fn run() -> RunInfo {
         parent_run: None,
         narrowed_by: None,
         checks: None,
+        automation: None,
     }
 }
 

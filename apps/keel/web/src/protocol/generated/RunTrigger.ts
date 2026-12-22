@@ -3,4 +3,4 @@
 /**
  * What started a run.
  */
-export type RunTrigger = "delivery" | "poll" | "manual" | "api" | "workflow";
+export type RunTrigger = "delivery" | "poll" | "manual" | "api" | "workflow" | "automatic";

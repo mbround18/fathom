@@ -37,6 +37,11 @@ pub struct ConvergeTarget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub profiles: Option<Vec<String>>,
+    /// Refuse (`check_outdated`) unless the binding is still at this commit (spec 073): how a
+    /// check's changes are applied as checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub expect_commit: Option<String>,
 }
 
 /// One step of a host's plan: a job, and the profiles that brought it in (outermost first).

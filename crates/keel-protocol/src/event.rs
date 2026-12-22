@@ -31,6 +31,7 @@ use crate::review::{
     SignerInfo,
 };
 // Runs (US2)
+use crate::automation::{AutomationInfo, AutomationTurn, CheckReport};
 use crate::converge::{
     ConvergeHostState, ConvergePlan, ConvergeView, HostProfilesPreview, ProfileSuggestion,
     RunCheckView,
@@ -257,6 +258,45 @@ pub enum Event {
         #[ts(type = "string")]
         host_id: Uuid,
         state: ConvergeHostState,
+    },
+    /// Reply to `ListAutomations` (spec 073).
+    Automations {
+        #[ts(type = "string")]
+        workspace_id: Uuid,
+        /// Every automation of the workspace is held until this is let go.
+        held: bool,
+        automations: Vec<AutomationInfo>,
+    },
+    /// Reply to `GetAutomation`.
+    Automation {
+        automation: AutomationInfo,
+        /// Newest first.
+        turns: Vec<AutomationTurn>,
+        /// Its latest finished check.
+        report: Option<CheckReport>,
+    },
+    /// Reply to `GetCheckReport`.
+    CheckReport(CheckReport),
+    /// Reply to `PreviewAutomationSave` and to a `sign_off`, before their `Preview`: what a turn
+    /// would run now.
+    AutomationPlan {
+        preview_token: PreviewId,
+        plan: ConvergePlan,
+        /// The next scheduled turn.
+        next_at: String,
+        signoffs_needed: u16,
+        /// `sign_off`: until when this sign-off would hold.
+        expires_at: Option<String>,
+        /// Saving this voids the sign-offs already given.
+        voids_signoffs: bool,
+    },
+    /// An automation, or the workspace's hold, changed: ask again (pushed to the workspace's
+    /// viewers, and the reply to `ConfirmAutomation`). `automation_id` is `null` for the hold.
+    AutomationChanged {
+        #[ts(type = "string")]
+        workspace_id: Uuid,
+        #[ts(type = "string | null")]
+        automation_id: Option<Uuid>,
     },
     /// Reply to `ListJobs`.
     Jobs {

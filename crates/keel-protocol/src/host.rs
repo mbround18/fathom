@@ -165,6 +165,10 @@ pub struct HostInfo {
     /// the user exists.
     #[serde(default)]
     pub preapproved_by: Option<String>,
+    /// What the latest check found (spec 073); absent when it was never checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub drift: Option<crate::automation::HostDrift>,
 }
 
 /// One run outside Keel, as the host reported it: the host's claim, not something Keel checked
