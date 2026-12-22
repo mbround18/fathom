@@ -37,12 +37,14 @@ import { useSession } from '@/app/session-store'
 import { canAdminister, canOperate, useWorkspaces } from '@/features/hosts/workspaces'
 import type { BindingInfo, CredentialInfo, CredentialKind, JobSummary, Transport } from '@/protocol/wire'
 
+import { CredentialValue } from './CredentialValue'
 import { ErrorLine, Field, WorkspacePicker } from './parts'
 import { syncFault } from '@/features/repository/sync'
 
 import { ReplaceCredential } from './ReplaceCredential'
 import { RequiredChecks } from './RequiredChecks'
 import { short, useRepos } from './store'
+import { credentialValue } from './ssh-keygen'
 import { SyncFault, SyncStopped } from './SyncStopped'
 
 function tone(status: string): string {
@@ -469,7 +471,7 @@ function Credentials({
   const submit = (e: SyntheticEvent) => {
     e.preventDefault()
     if (!workspace) return
-    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value } })
+    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value: credentialValue(kind, value) } })
     // The value leaves the form as soon as it is sent.
     setValue('')
   }
@@ -553,16 +555,7 @@ function Credentials({
               ))}
             </select>
           </Field>
-          <Field label="Value" id={`${id}-value`}>
-            <Input
-              id={`${id}-value`}
-              type="password"
-              autoComplete="off"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              required
-            />
-          </Field>
+          <CredentialValue id={`${id}-value`} label="Value" kind={kind} name={name} value={value} onChange={setValue} required />
           <Button type="submit" size="sm">
             Preview credential
           </Button>

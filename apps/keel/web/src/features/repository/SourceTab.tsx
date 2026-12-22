@@ -17,7 +17,9 @@ import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 
 
 import { useChange } from '@/app/change/store'
 import { NewBinding } from '@/features/bindings/BindingsPage'
+import { CredentialValue } from '@/features/bindings/CredentialValue'
 import { ErrorLine } from '@/features/bindings/parts'
+import { credentialValue } from '@/features/bindings/ssh-keygen'
 import { short, useRepos } from '@/features/bindings/store'
 import { SyncFault, SyncStopped } from '@/features/bindings/SyncStopped'
 import type { BindingInfo, CredentialKind, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
@@ -61,7 +63,7 @@ function CredentialSelect({
 
   const add = () => {
     if (name.trim() === '' || secret === '') return
-    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value: secret } })
+    propose('New credential', { type: 'PreviewCredentialCreate', data: { workspace, name: name.trim(), kind, value: credentialValue(kind, secret) } })
     // The value leaves the form as soon as it is sent.
     setSecret('')
     setName('')
@@ -95,9 +97,15 @@ function CredentialSelect({
           <Field label="Credential name" htmlFor={`${id}-name`}>
             <Input id={`${id}-name`} value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label={kind === 'git_ssh_key' ? 'Private key' : 'Token'} htmlFor={`${id}-secret`} hint="Stored encrypted; never shown again.">
-            <Input id={`${id}-secret`} type="password" value={secret} autoComplete="off" onChange={(e) => setSecret(e.target.value)} />
-          </Field>
+          <CredentialValue
+            id={`${id}-secret`}
+            label={kind === 'git_ssh_key' ? 'Private key' : 'Token'}
+            hint="Stored encrypted; never shown again."
+            kind={kind}
+            name={name}
+            value={secret}
+            onChange={setSecret}
+          />
           <div className="flex gap-2">
             <Button type="button" size="sm" variant="outline" disabled={name.trim() === '' || secret === ''} onClick={add}>
               Preview credential

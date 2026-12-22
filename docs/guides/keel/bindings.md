@@ -26,7 +26,8 @@ To add one:
 
 1. Open **Pipelines → Bindings** in the workspace you want; see [Switch workspace](workspaces.md#switch-workspace).
 2. Under **Credentials**, in **New credential**, enter a **Name**.
-3. Choose the **Kind** and paste the **Value**.
+3. Choose the **Kind** and paste the **Value**. For a **Git SSH key** you can choose **Generate a key**
+   instead; see [Generate a deploy key](#generate-a-deploy-key).
 4. Choose **Preview credential**. This is the form's submit button, not a separate kind of
    credential: Keel shows what adding it will change, and nothing is saved yet.
 5. Choose **Confirm**, and confirm with your passkey. Keel saves the value and clears the field.
@@ -45,6 +46,22 @@ Keel keeps credential values out of its database, logs and audit entries, but it
 as the playbook printed it, and the message of a task that failed. Put `no_log: true` on any task
 that could show a secret in either. Of a task's other result fields, Keel keeps only whether it
 changed something, its return code and why it was skipped.
+
+### Generate a deploy key
+
+Keel can make the SSH key pair for you, so you don't need `ssh-keygen`.
+
+1. With the **Kind** set to **Git SSH key**, choose **Generate a key**.
+2. Pick a **Type**. Use **Ed25519** unless your Git host is too old to accept it; then use **RSA**.
+   Change the **Comment** if you want another name for the key on the Git host.
+3. Choose **Generate**, then copy the **Public key**. Keel can't show it again.
+4. On the Git host, add it to the repository as a deploy key, without write access. On GitHub and
+   Forgejo that is the repository's **Settings → Deploy keys**.
+5. Choose **Use this key**, then **Preview credential**, and confirm with your passkey.
+
+Your browser makes the key pair and Keel never shows the private key. Nothing is saved until you
+confirm. **Generate a key** is also offered when you replace an SSH key's value, and under
+**Repository → Source**.
 
 ### Replace a credential's value
 
