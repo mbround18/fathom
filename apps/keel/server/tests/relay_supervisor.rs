@@ -645,14 +645,22 @@ async fn an_unreachable_relay_is_redialled_and_a_dropped_link_recovers() {
     sup.sync().await.expect("sync");
     assert!(h.app.relay_live.get(ghost).is_none());
 
-    let states: Vec<(serde_json::Value,)> = sqlx::query_as(
-        "select context from audit_event where action = 'relay.state' \
-         and target->>'relay' = $1 order by seq",
-    )
-    .bind(id.to_string())
-    .fetch_all(&h.db.owner)
-    .await
-    .expect("audit");
+    // The live state changes before its audit row is written, so wait for the third row.
+    let deadline = tokio::time::Instant::now() + WAIT;
+    let states = loop {
+        let rows: Vec<(serde_json::Value,)> = sqlx::query_as(
+            "select context from audit_event where action = 'relay.state' \
+             and target->>'relay' = $1 order by seq",
+        )
+        .bind(id.to_string())
+        .fetch_all(&h.db.owner)
+        .await
+        .expect("audit");
+        if rows.len() >= 3 || tokio::time::Instant::now() >= deadline {
+            break rows;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
     let states: Vec<&str> = states
         .iter()
         .map(|s| s.0["state"].as_str().unwrap_or_default())
