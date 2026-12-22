@@ -5,4 +5,9 @@ export type ConvergeTarget = { binding_id: string, hosts: TargetSelection,
 /**
  * Run `ansible-playbook --check`.
  */
-check: boolean, };
+check: boolean, 
+/**
+ * Only these of each host's assigned profiles (spec 072); absent runs them all. It only
+ * narrows: a profile a host is not assigned never runs there.
+ */
+profiles?: Array<string> | null, };

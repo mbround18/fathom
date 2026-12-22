@@ -136,6 +136,7 @@ impl Fixture {
             binding_id: self.binding,
             hosts: TargetSelection::All,
             check: false,
+            profiles: None,
         }
     }
 

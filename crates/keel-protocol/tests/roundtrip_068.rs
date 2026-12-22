@@ -79,8 +79,21 @@ fn converge_plan_and_target_round_trip() {
             binding_id: id(3),
             hosts,
             check: false,
+            profiles: None,
         });
     }
+    let v = round_trip(&ConvergeTarget {
+        binding_id: id(3),
+        hosts: TargetSelection::All,
+        check: false,
+        profiles: Some(vec!["base".into()]),
+    });
+    assert_eq!(v["profiles"], json!(["base"]));
+    // Spec 072 FR-008: a client that names no profiles still means all of them.
+    let old: ConvergeTarget =
+        serde_json::from_value(json!({ "binding_id": id(3), "hosts": { "kind": "all" } }))
+            .expect("a target without profiles");
+    assert_eq!(old.profiles, None);
     let v = round_trip(&TargetSelection::All);
     assert_eq!(v, json!({ "kind": "all" }));
 
@@ -167,6 +180,7 @@ fn converge_view_round_trips_with_every_step_state() {
             steps,
         }],
         retry_of: Some(id(12)),
+        profiles: Some(vec!["web".into()]),
     };
     let v = round_trip(&view);
     assert_eq!(v["run"]["state"], "waiting_checks");
@@ -291,6 +305,7 @@ fn converge_commands_and_events_round_trip_in_the_web_lanes_shape() {
                 binding_id: id(3),
                 hosts: TargetSelection::All,
                 check: false,
+                profiles: None,
             }),
             "PreviewConverge",
         ),
@@ -386,6 +401,7 @@ fn converge_commands_and_events_round_trip_in_the_web_lanes_shape() {
         run: run_info(),
         hosts: Vec::new(),
         retry_of: Some(id(8)),
+        profiles: None,
     }));
     assert_eq!(v["type"], "Converge");
     assert_eq!(v["data"]["retry_of"], json!(id(8)));

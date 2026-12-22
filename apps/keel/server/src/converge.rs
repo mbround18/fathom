@@ -92,6 +92,8 @@ struct Planned {
     commit: String,
     signed_mode: bool,
     check: bool,
+    /// The profiles the operator kept (spec 072), sorted; `None` runs every assigned one.
+    chosen: Option<Vec<String>>,
     revision: Uuid,
     inventory: String,
     hosts: Vec<HostPlan>,
@@ -214,6 +216,18 @@ async fn plan(
 ) -> Result<Result<Planned, Refused>, sqlx::Error> {
     let span = tracing::info_span!("converge.plan", binding = %target.binding_id);
     async move {
+        let chosen = target.profiles.as_ref().map(|names| {
+            let mut names = names.clone();
+            names.sort();
+            names.dedup();
+            names
+        });
+        if chosen.as_ref().is_some_and(Vec::is_empty) {
+            return Ok(Err((
+                "no_profiles",
+                "Choose at least one profile.".to_owned(),
+            )));
+        }
         let row: Option<(Option<String>, bool, String, bool)> = sqlx::query_as(
             "select last_commit, signed_mode, status, manifest_v068 from repo_bindings \
              where id = $1",
@@ -281,7 +295,11 @@ async fn plan(
             BTreeSet::new()
         };
         let mut hosts = Vec::new();
-        for (id, name, state, allowed, assigned, strict) in rows {
+        for (id, name, state, allowed, mut assigned, strict) in rows {
+            // Spec 072 FR-004: a choice only narrows what the host is assigned.
+            if let Some(chosen) = &chosen {
+                assigned.retain(|p| chosen.contains(p));
+            }
             match host_plan(
                 &m,
                 &cov,
@@ -420,6 +438,7 @@ async fn plan(
             commit,
             signed_mode,
             check: target.check,
+            chosen,
             revision: pinned.revision,
             inventory,
             hosts,
@@ -613,10 +632,10 @@ async fn preview(app: &AppState, req: &Request<'_>, target: ConvergeTarget) -> V
 }
 
 async fn preview_retry(app: &AppState, req: &Request<'_>, run: Uuid, replan: bool) -> Vec<Event> {
-    type Row = (Uuid, Option<Uuid>, String, bool, bool);
+    type Row = (Uuid, Option<Uuid>, String, bool, bool, Option<Vec<String>>);
     let row: Option<Row> = match sqlx::query_as(
-        "select workspace_id, binding_id, commit, check_mode, ended_at is not null from runs \
-         where id = $1 and kind = 'converge'",
+        "select workspace_id, binding_id, commit, check_mode, ended_at is not null, \
+           converge_profiles from runs where id = $1 and kind = 'converge'",
     )
     .bind(run)
     .fetch_optional(&app.db)
@@ -625,7 +644,7 @@ async fn preview_retry(app: &AppState, req: &Request<'_>, run: Uuid, replan: boo
         Ok(r) => r,
         Err(e) => return db_failed(&e),
     };
-    let Some((ws, Some(binding), commit, check, ended)) = row else {
+    let Some((ws, Some(binding), commit, check, ended, profiles)) = row else {
         return not_found("converge");
     };
     if let Err(d) = require(app, req, RETRY, Capability::Operate, ws).await {
@@ -651,6 +670,7 @@ async fn preview_retry(app: &AppState, req: &Request<'_>, run: Uuid, replan: boo
         binding_id: binding,
         hosts: TargetSelection::Hosts { ids },
         check,
+        profiles,
     };
     respond(
         app,
@@ -683,7 +703,7 @@ async fn respond(
     let affected: Vec<String> = planned.runnable().map(|h| h.host.clone()).collect();
     let steps: usize = planned.runnable().map(|h| h.steps.len()).sum();
     let summary = format!(
-        "{} {} host(s) at {} ({} step(s), inventory {}){}{}.",
+        "{} {} host(s) at {} ({} step(s), inventory {}{}){}{}.",
         if retry_of.is_some() {
             "Retry the converge of"
         } else {
@@ -693,6 +713,10 @@ async fn respond(
         &planned.commit[..planned.commit.len().min(12)],
         steps,
         planned.inventory,
+        planned
+            .chosen
+            .as_ref()
+            .map_or_else(String::new, |c| format!(", only profiles {}", c.join(", "))),
         if planned.terms.requires_approval {
             ", awaiting approval"
         } else {
@@ -827,11 +851,11 @@ async fn create(
         "insert into runs (id, workspace_id, kind, job_id, binding_id, job_name, trigger, \
          requested_by, commit, inventory_revision_id, inventory_name, resolved_hosts, \
          signed_mode, check_mode, retry_of, state, queued_at, summary, params, \
-         approvals_needed, four_eyes, approval_expires_at) \
+         approvals_needed, four_eyes, approval_expires_at, converge_profiles) \
          values ($1, $2, 'converge', null, $3, 'converge', 'manual', $4, $5, $6, $7, $8, $9, \
          $10, $11, $17, case when $17 = 'queued' then now() end, $13, '{}', \
          case when $18 then $14 end, case when $18 then $15 end, \
-         case when $18 then now() + $16 * interval '1 second' end)",
+         case when $18 then now() + $16 * interval '1 second' end, $19)",
     )
     .bind(id)
     .bind(p.workspace)
@@ -854,6 +878,7 @@ async fn create(
     // Approval terms are held from the start, also through review; the window is stashed as
     // `created_at` + TTL and starts when review ends (as `checks::release` reads it).
     .bind(p.terms.requires_approval)
+    .bind(&p.chosen)
     .execute(&mut *tx)
     .await?;
     if status.state == RunState::WaitingChecks {
@@ -968,6 +993,7 @@ async fn create(
                 "hosts": names,
                 "jobs": children.iter().map(|c| &c.1).collect::<Vec<_>>(),
                 "check": p.check,
+                "profiles": p.chosen,
                 "state": status.state.as_str(),
                 "required_checks": contexts,
                 "approvals_needed": p.terms.approvals_needed,
@@ -1039,6 +1065,7 @@ pub async fn on_enrolled(app: &AppState, host: Uuid) -> Result<Option<Uuid>, sql
                 binding_id: binding,
                 hosts: TargetSelection::Hosts { ids: vec![host] },
                 check: false,
+                profiles: None,
             };
             let refused = match plan(app, ws, &target, None).await? {
                 Ok(p) if p.runnable().any(|h| h.host_id == host) => {
@@ -1391,10 +1418,11 @@ pub(crate) async fn view(app: &AppState, run: Uuid) -> Result<Option<ConvergeVie
     let Some(info) = crate::runs::run_info(app, run).await? else {
         return Ok(None);
     };
-    let retry_of: Option<Uuid> = sqlx::query_scalar("select retry_of from runs where id = $1")
-        .bind(run)
-        .fetch_one(&app.db)
-        .await?;
+    let (retry_of, profiles): (Option<Uuid>, Option<Vec<String>>) =
+        sqlx::query_as("select retry_of, converge_profiles from runs where id = $1")
+            .bind(run)
+            .fetch_one(&app.db)
+            .await?;
     let hosts: Vec<(Uuid, String, String)> = sqlx::query_as(
         "select ch.host_id, h.inventory_name, ch.state from converge_hosts ch \
          join hosts h on h.id = ch.host_id where ch.run_id = $1 order by h.inventory_name",
@@ -1437,6 +1465,7 @@ pub(crate) async fn view(app: &AppState, run: Uuid) -> Result<Option<ConvergeVie
         run: info,
         hosts,
         retry_of,
+        profiles,
     }))
 }
 

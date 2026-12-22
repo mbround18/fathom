@@ -2,4 +2,8 @@
 import type { ConvergeHostView } from "./ConvergeHostView";
 import type { RunInfo } from "./RunInfo";
 
-export type ConvergeView = { run: RunInfo, hosts: Array<ConvergeHostView>, retry_of: string | null, };
+export type ConvergeView = { run: RunInfo, hosts: Array<ConvergeHostView>, retry_of: string | null, 
+/**
+ * The profiles the operator kept (spec 072); absent when it ran every assigned one.
+ */
+profiles?: Array<string> | null, };

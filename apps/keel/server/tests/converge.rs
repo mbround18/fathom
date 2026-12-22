@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use converge_support::{Fixture, WITHIN, row};
 use keel_exec::fake::{FakeRunner, Script};
-use keel_protocol::{Cmd, ConvergeHostState, Event, StepState};
+use keel_protocol::{Cmd, ConvergeHostState, ConvergeTarget, Event, StepState};
 use keel_server::config::Config;
 use repos::op_error;
 use uuid::Uuid;
@@ -363,6 +363,72 @@ async fn a_retry_replans_only_the_hosts_that_did_not_succeed() {
         actions.iter().any(|(a, _)| a == "converge.retry"),
         "{actions:?}"
     );
+    f.h.finish().await;
+}
+
+/// Spec 072 FR-004..FR-007: a choice of profiles narrows the plan, never widens it, and stays
+/// with the run for its retry.
+#[tokio::test]
+async fn a_choice_of_profiles_narrows_the_converge_and_its_retry() {
+    let Some(f) = Fixture::new("converge_profiles", false).await else {
+        return;
+    };
+    let _runners = f
+        .attach(|_, id| FakeRunner::new(id.to_string()).script("k3s-master", Script::finish(2)))
+        .await;
+    let only = |names: &[&str]| {
+        Cmd::PreviewConverge(ConvergeTarget {
+            profiles: Some(names.iter().map(|n| (*n).to_owned()).collect()),
+            ..f.target()
+        })
+    };
+    // None at all, or none that any host has: nothing to run, and nothing widens to "all".
+    let out = f.h.cmd(only(&[])).await;
+    assert!(
+        matches!(out.as_slice(), [Event::OpError { code, .. }] if code == "no_profiles"),
+        "{out:?}"
+    );
+    let out = f.h.cmd(only(&["debian"])).await;
+    assert!(matches!(out.as_slice(), [Event::OpError { .. }]), "{out:?}");
+
+    let (token, plan) = f.plan(only(&["k3s-master"])).await;
+    let of = |id: Uuid| plan.hosts.iter().find(|h| h.host_id == id).expect("host");
+    assert_eq!(of(f.master).profiles, ["k3s-master"]);
+    assert!(of(f.master).refusals.is_empty());
+    assert!(of(f.node).profiles.is_empty() && of(f.node).steps.is_empty());
+    let parent = f.confirm(token).await;
+    assert_eq!(f.ended(parent).await.0, "failed");
+    let view = f.converge(parent).await;
+    assert_eq!(view.profiles, Some(vec!["k3s-master".to_owned()]));
+    assert_eq!(
+        view.hosts.len(),
+        1,
+        "only the host with the chosen profile ran"
+    );
+
+    // The master gains a second profile; the retry still covers only the one chosen.
+    sqlx::query(
+        "insert into host_profiles (host_id, profile_id) select $1, id from profiles \
+         where name = 'keel-node' and workspace_id = (select workspace_id from hosts where id = $1)",
+    )
+    .bind(f.master)
+    .execute(&f.h.app.db)
+    .await
+    .expect("assign a second profile");
+    let (_, plan) = f
+        .plan(Cmd::PreviewConvergeRetry {
+            run_id: parent,
+            replan: false,
+        })
+        .await;
+    assert_eq!(plan.hosts.len(), 1);
+    assert_eq!(plan.hosts[0].profiles, ["k3s-master"]);
+    let context: serde_json::Value =
+        sqlx::query_scalar("select context from audit_event where action = 'converge.create'")
+            .fetch_one(&f.h.app.db)
+            .await
+            .expect("audit");
+    assert_eq!(context["profiles"], serde_json::json!(["k3s-master"]));
     f.h.finish().await;
 }
 

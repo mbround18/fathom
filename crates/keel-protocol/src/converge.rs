@@ -32,6 +32,11 @@ pub struct ConvergeTarget {
     /// Run `ansible-playbook --check`.
     #[serde(default)]
     pub check: bool,
+    /// Only these of each host's assigned profiles (spec 072); absent runs them all. It only
+    /// narrows: a profile a host is not assigned never runs there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub profiles: Option<Vec<String>>,
 }
 
 /// One step of a host's plan: a job, and the profiles that brought it in (outermost first).
@@ -183,6 +188,10 @@ pub struct ConvergeView {
     pub hosts: Vec<ConvergeHostView>,
     #[ts(type = "string | null")]
     pub retry_of: Option<Uuid>,
+    /// The profiles the operator kept (spec 072); absent when it ran every assigned one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub profiles: Option<Vec<String>>,
 }
 
 /// A host's converge as the hosts list shows it: "step 2 of 5".

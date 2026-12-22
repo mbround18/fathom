@@ -295,6 +295,65 @@ pub fn resolve_check(policies: &[Policy], s: &Subject<'_>, check: bool) -> Expla
     }
 }
 
+/// [`resolve_check`] for a run narrowed by its own `limit` (spec 072 FR-014).
+///
+/// A policy matches a limit's text, so `node-1,db-1` would match a lenient `node-*`, and naming
+/// hosts would step around a policy on the job's own limit. The run is therefore held to the
+/// strictest of what the limit as given, each host or group it names, and `job_limit` resolve to.
+/// The winner is the strictest of those policies, carrying the combined terms.
+#[must_use]
+pub fn resolve_limited(
+    policies: &[Policy],
+    job: &str,
+    inventory: &str,
+    job_limit: Option<&str>,
+    run_limit: Option<&str>,
+    check: bool,
+) -> Explanation {
+    let of = |limit: Option<&str>| {
+        resolve_check(
+            policies,
+            &Subject {
+                job,
+                inventory,
+                limit,
+            },
+            check,
+        )
+    };
+    let Some(run) = run_limit else {
+        return of(job_limit);
+    };
+    let whole = of(Some(run));
+    let mut others: Vec<Explanation> = run
+        .split([',', ':'])
+        .map(str::trim)
+        // `!term` takes hosts away; `&term` still names what is reached.
+        .filter(|t| !t.is_empty() && !t.starts_with('!'))
+        .map(|t| of(Some(t.trim_start_matches('&'))))
+        .collect();
+    if job_limit.is_some() {
+        others.push(of(job_limit));
+    }
+    let winners: Vec<Policy> = std::iter::once(&whole)
+        .chain(&others)
+        .map(|e| e.winner.clone())
+        .collect();
+    let terms = crate::converge::combine_policies(&winners);
+    let rank = |p: &Policy| (p.requires_approval, p.approvals_needed, p.four_eyes);
+    let mut strictest = whole;
+    for e in others {
+        if rank(&e.winner) > rank(&strictest.winner) {
+            strictest = e;
+        }
+    }
+    strictest.winner.requires_approval = terms.requires_approval;
+    strictest.winner.approvals_needed = terms.approvals_needed;
+    strictest.winner.four_eyes = terms.four_eyes;
+    strictest.winner.approval_ttl_secs = terms.approval_ttl_secs;
+    strictest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -570,5 +629,64 @@ mod tests {
         let back: PolicyMatch =
             serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
         assert_eq!(back, new);
+    }
+
+    fn on(n: u128, priority: i32, limit: &str, requires: bool) -> Policy {
+        let matcher = PolicyMatch {
+            limit: Some(limit.to_owned()),
+            ..PolicyMatch::default()
+        };
+        policy(n, priority, matcher, requires)
+    }
+
+    #[test]
+    fn a_list_of_hosts_is_held_to_its_strictest_member() {
+        let all = [
+            on(1, 1, "node-*", false),
+            on(2, 2, "db-*", true),
+            Policy::catch_all(id(9)),
+        ];
+        let of = |run| resolve_limited(&all, "upgrade", "fleet", None, Some(run), false).winner;
+        // As text, `node-*` matches the whole list: the database would skip its approval.
+        assert_eq!(of("node-1,db-1").id, id(2));
+        assert!(of("node-1,db-1").requires_approval);
+        assert!(of("node-1:&db-1").requires_approval);
+        assert!(!of("node-1,node-2").requires_approval);
+        assert!(!of("node-1,!db-1").requires_approval);
+        // A host no policy names falls to the catch-all.
+        assert_eq!(of("node-1,web-1").id, id(9));
+    }
+
+    #[test]
+    fn naming_hosts_does_not_step_around_the_jobs_own_limit() {
+        let all = [
+            on(1, 1, "k3s", true),
+            on(2, 2, "*", false),
+            Policy::catch_all(id(9)),
+        ];
+        let of = |job, run| resolve_limited(&all, "upgrade", "fleet", job, run, false).winner;
+        assert!(of(Some("k3s"), None).requires_approval);
+        assert!(of(Some("k3s"), Some("node-1")).requires_approval);
+        assert!(!of(None, Some("node-1")).requires_approval);
+    }
+
+    #[test]
+    fn a_limited_runs_terms_combine() {
+        let quorum = Policy {
+            approvals_needed: 2,
+            approval_ttl_secs: 7200,
+            ..on(1, 1, "db-*", true)
+        };
+        let eyes = Policy {
+            four_eyes: true,
+            approval_ttl_secs: 3600,
+            ..on(2, 2, "node-*", true)
+        };
+        let all = [quorum, eyes, Policy::catch_all(id(9))];
+        let w = resolve_limited(&all, "j", "i", None, Some("node-1,db-1"), false).winner;
+        assert_eq!(
+            (w.id, w.approvals_needed, w.four_eyes, w.approval_ttl_secs),
+            (id(1), 2, true, 3600)
+        );
     }
 }

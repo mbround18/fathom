@@ -97,6 +97,7 @@ async fn a_check_converge_checks_every_step_and_records_no_revision() {
             binding_id: f.binding,
             hosts: TargetSelection::All,
             check: true,
+            profiles: None,
         }))
         .await;
     let converge = f.confirm(token).await;

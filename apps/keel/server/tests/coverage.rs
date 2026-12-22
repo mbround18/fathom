@@ -169,6 +169,7 @@ async fn hosts_outside_the_converge_still_run() {
                 ids: vec![f.master],
             },
             check: false,
+            profiles: None,
         }))
         .await;
     let converge = f.confirm(token).await;

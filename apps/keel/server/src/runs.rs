@@ -343,14 +343,12 @@ async fn plan(
     check: bool,
 ) -> Result<Result<Plan, target::LimitError>, sqlx::Error> {
     let policies = load_policies(&mut *conn, workspace).await?;
-    let limit = run_limit.or(def.limit.as_deref());
-    let explanation = policy::resolve_check(
+    let explanation = policy::resolve_limited(
         &policies,
-        &policy::Subject {
-            job: job_name,
-            inventory: &def.inventory,
-            limit,
-        },
+        job_name,
+        &def.inventory,
+        def.limit.as_deref(),
+        run_limit,
         check,
     );
     let policy = explanation.winner.clone();
@@ -1118,13 +1116,13 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
                 Err(e) => return db_failed(&e),
             };
             let limit = limit.map(|l| l.as_str().to_owned());
-            let x = policy::resolve(
+            let x = policy::resolve_limited(
                 &policies,
-                &policy::Subject {
-                    job: &name,
-                    inventory: &def.inventory,
-                    limit: limit.as_deref().or(def.limit.as_deref()),
-                },
+                &name,
+                &def.inventory,
+                def.limit.as_deref(),
+                limit.as_deref(),
+                false,
             );
             vec![Event::PolicyExplanation {
                 job,
