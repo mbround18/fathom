@@ -127,7 +127,7 @@ contracts/base-hardening.md § Tests and keel-amendments.md § A1 Tests.
   - a symlink from `/root/.config/sops/age/keys.txt`.
   - Add `age_keyfile: "{{ sops_age_key_file }}"` to `load_vars` in `../ansible/roles/k3s_backup/tasks/main.yml` and `../ansible/roles/keel_server/tasks/main.yml`.
   - Gate: `make test ROLE=sops`.
-- [ ] T022 [US2] Replace the `REPLACE_WITH_SHA256` placeholders in `../ansible/inventory/group_vars/keel_nodes.yml` with the real checksums of a runner release built from Phase 2. The release build and upload are the owner's step; record the version in `keel_runner_release` (FR-008).
+- [x] T022 [US2] Replace the `REPLACE_WITH_SHA256` placeholders in `../ansible/inventory/group_vars/keel_nodes.yml` with the real checksums of a runner release built from Phase 2. The release build and upload are the owner's step; record the version in `keel_runner_release` (FR-008).
 
 **Checkpoint**: quickstart.md § 2 passes for an enroll token, a join token and a trial-migrated VM.
 
@@ -180,7 +180,7 @@ contracts/base-hardening.md § Tests and keel-amendments.md § A1 Tests.
   - leave `keel_runner_trusted_signers` and `keel_runner_approvers` as documented, empty lists that the trust check reports until the owner fills them (public keys and COSE entries only).
 - [X] T033 [P] [US4] Add `keel_runner_allowed_profiles` to `../ansible/inventory/group_vars/compose_hosts.yml`, `pve_hosts.yml`, `k3s_servers.yml`, `k3s_agents.yml` and `keel_servers.yml`, using the values from contracts/trust-vars.md. Gameserver hosts get `[gameserver, keel-node]` through a `gameservers` group in `inventory/hosts.yml` with `inventory/group_vars/gameservers.yml`.
 - [X] T034 [P] [US4] Document the trial override (`require_signed: false`, `allowed_profiles: [debian, keel-node]`) in `../ansible/inventory/host_vars/README.md`.
-- [ ] T035 [US4] Owner step, recorded only: add your signing key to `keel_runner_trusted_signers` and your passkey entry (from Keel's passkey page) to `keel_runner_approvers`. `make lint` then passes the trust check. The commit is signed.
+- [x] T035 [US4] Owner step, recorded only: add your signing key to `keel_runner_trusted_signers` and your passkey entry (from Keel's passkey page) to `keel_runner_approvers`. `make lint` then passes the trust check. The commit is signed.
 
 **Checkpoint**: The trust check passes, and an unsigned commit is refused on a signed-mode VM.
 
@@ -263,7 +263,7 @@ Comes before US5 because R12's per-host gate needs it. See contracts/keel-amendm
   - `forgejo`, `keycloak`, `pve`;
   - k3s agent, k3s server.
   - Columns: enrolled, baseline commit, first-run result, outside-run seen, date.
-- [ ] T050 [US5] Make every host to onboard appear in `../ansible/inventory/hosts.yml` under its hostname and in exactly one functional group. Keep addresses in ignored host_vars (FR-009, FR-013). Gate: `make lint`.
+- [x] T050 [US5] Make every host to onboard appear in `../ansible/inventory/hosts.yml` under its hostname and in exactly one functional group. Keep addresses in ignored host_vars (FR-009, FR-013). Gate: `make lint`.
 - [ ] T051 [US5] Owner step: onboard the trial VM and the first compose host. Prove break-glass on the compose host: stop Keel, run `make prox-vm`, start Keel, and see the badge (US6 scenario 1–2). Record the result in the log.
 - [ ] T052 [US5] Owner step: onboard `rustfs` and `steam`, then the Keel server host, then `forgejo` and `keycloak`. For each, also prove that host's own break-glass (US6 scenario 3 for `keycloak`). Record the results in the log.
 - [ ] T053 [US5] Owner step: onboard `pve`, then the k3s agent, then the k3s server. For the off-LAN k3s server, confirm it can reach the runner port first (edge case). Record the results in the log.
