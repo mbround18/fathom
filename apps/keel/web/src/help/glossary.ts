@@ -14,6 +14,7 @@ export type TermId =
   | 'receiver'
   | 'trusted-signers'
   | 'early-check'
+  | 'signed-mode'
   | 'review'
   | 'approval-policy'
   | 'base-profile'
@@ -55,6 +56,11 @@ export const GLOSSARY: Readonly<Record<TermId, GlossaryEntry>> = {
     term: 'Early check',
     text: "In signed mode, Keel checks a run's new commits against the trusted signers before sending it. Anything not fully signed waits for review, and each host still checks for itself.",
     guide: { guide: 'reviews', anchor: 'the-early-check' },
+  },
+  'signed-mode': {
+    term: 'Signed mode',
+    text: 'Runs from the binding need every new commit signed by a trusted key. Hosts that require signed commits accept runs only from a binding with signed mode on.',
+    guide: { guide: 'bindings', anchor: 'signed-mode' },
   },
   review: {
     term: 'Review',

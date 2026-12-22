@@ -27,7 +27,7 @@ import { ApprovalPanel, DecisionDialog } from './ApprovalPanel'
 import { CheckBadge, RunChecks } from './checks'
 import { ErrorLine, StateBadge } from './parts'
 import { narrowedText, skipText } from './run-068'
-import { active, reasonText, short, useRuns } from './store'
+import { hostRefusalText, active, reasonText, short, useRuns } from './store'
 
 const ConvergePage = lazy(() => import('@/features/converge/ConvergePage'))
 
@@ -100,7 +100,7 @@ function HostState({ host: h }: { host: RunHostInfo }) {
         </span>
       )}
       {h.state === 'skipped' && <span className="text-muted-foreground">({skipText(h.skip_reason).replace(/^skipped: /, '')})</span>}
-      {h.refusal && h.state !== 'skipped' && <span className="text-status-err">({h.refusal})</span>}
+      {h.refusal && h.state !== 'skipped' && <span className="text-status-err">({hostRefusalText(h.refusal)})</span>}
     </span>
   )
 }

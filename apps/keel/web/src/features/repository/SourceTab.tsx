@@ -11,14 +11,15 @@
  * again once one is confirmed.
  */
 import { PlusIcon, XIcon } from '@phosphor-icons/react'
-import { Badge, Button, Input } from '@companion/ui'
-import { Field, FIELD, H2, LoadFailed, LoadState, navigate } from '@companion/ui/kit'
+import { Button, Input } from '@companion/ui'
+import { Field, FIELD, H2, LoadFailed, LoadState, navigate, Time } from '@companion/ui/kit'
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react'
 
 import { useChange } from '@/app/change/store'
 import { NewBinding } from '@/features/bindings/BindingsPage'
 import { ErrorLine } from '@/features/bindings/parts'
 import { short, useRepos } from '@/features/bindings/store'
+import { SyncFault, SyncStopped } from '@/features/bindings/SyncStopped'
 import type { BindingInfo, CredentialKind, ForgeProvider, Transport, WorkspaceInfo } from '@/protocol/wire'
 
 import { defaultApiBase, useForge } from '@/features/settings/forge-store'
@@ -216,6 +217,7 @@ function RepositorySummary({ workspace, primary }: { workspace: WorkspaceInfo; p
 
   return (
     <div data-repository={primary.id} className="flex min-w-0 flex-col gap-3">
+      <SyncStopped binding={primary} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
         <Row label="URL">
           <span className="font-mono">{primary.url}</span>
@@ -229,12 +231,9 @@ function RepositorySummary({ workspace, primary }: { workspace: WorkspaceInfo; p
           </span>
         </Row>
         <Row label="Last sync">
-          {primary.last_sync_error ? (
-            <span className="text-status-err">{primary.last_sync_error}</span>
-          ) : (
-            (primary.last_synced_at ?? 'Not yet')
-          )}
+          {primary.last_synced_at ? <Time at={primary.last_synced_at} /> : 'Not yet'}
         </Row>
+        <Row label="Signed mode">{primary.signed_mode ? 'on' : 'off'}</Row>
       </dl>
       <div className="flex flex-wrap items-end gap-2">
         <Button size="sm" variant="outline" onClick={() => sync(primary.id)}>
@@ -315,7 +314,7 @@ function ChoosePrimary({ workspace, bindings }: { workspace: WorkspaceInfo; bind
           <li key={b.id} data-binding={b.id} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
             <span className="min-w-0 font-mono break-all">{b.url}</span>
             <span className="font-mono text-muted-foreground">{b.branch}</span>
-            {b.last_sync_error && <Badge variant="destructive">sync failing</Badge>}
+            <SyncFault binding={b} />
             <Button
               size="sm"
               variant={bindings.length === 1 ? 'default' : 'outline'}
@@ -370,7 +369,7 @@ function OtherBindings({ workspace }: { workspace: WorkspaceInfo }) {
             <li key={b.id} data-binding={b.id} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
               <span className="min-w-0 font-mono break-all">{b.url}</span>
               <span className="font-mono text-muted-foreground">{b.branch}</span>
-              {b.last_sync_error && <span className="text-status-err">{b.last_sync_error}</span>}
+              <SyncFault binding={b} />
               <Button
                 size="xs"
                 variant="ghost"

@@ -38,8 +38,12 @@ import { canAdminister, canOperate, useWorkspaces } from '@/features/hosts/works
 import type { BindingInfo, CredentialInfo, CredentialKind, JobSummary, Transport } from '@/protocol/wire'
 
 import { ErrorLine, Field, WorkspacePicker } from './parts'
+import { syncFault } from '@/features/repository/sync'
+
+import { ReplaceCredential } from './ReplaceCredential'
 import { RequiredChecks } from './RequiredChecks'
 import { short, useRepos } from './store'
+import { SyncFault, SyncStopped } from './SyncStopped'
 
 function tone(status: string): string {
   return status === 'active' ? 'text-status-ok' : status === 'disabled' ? 'text-muted-foreground' : 'text-status-warn'
@@ -202,7 +206,18 @@ export function NewBinding() {
 }
 
 /** One binding. Syncing needs Operate; every other change, and granting credentials, Administer. */
-function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: boolean; canAct: boolean }) {
+function Detail({
+  binding,
+  canSync,
+  canAct,
+  onReplace,
+}: {
+  binding: BindingInfo
+  canSync: boolean
+  canAct: boolean
+  /** Opens the form that replaces a credential's value. */
+  onReplace: (credential: string) => void
+}) {
   const detail = useRepos((s) => s.detail)
   const credentials = useRepos((s) => s.credentials)
   const propose = useRepos((s) => s.propose)
@@ -212,6 +227,7 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
   const id = useId()
   const jobs = detail?.binding.id === binding.id ? detail.jobs : []
   const granted = credentials.filter((c) => c.grants.some((g) => g.binding === binding.id))
+  const refused = syncFault(binding)?.credential ? binding.credential : null
 
   const reveal = useReveal<HTMLElement>(binding.id)
 
@@ -259,6 +275,13 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-4 p-3">
+        <SyncStopped binding={binding}>
+          {canAct && refused && (
+            <Button size="xs" onClick={() => onReplace(refused)}>
+              Replace the credential’s value
+            </Button>
+          )}
+        </SyncStopped>
         <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
           <dt className="text-muted-foreground">Last commit</dt>
           <dd className="font-mono">{short(binding.last_commit)}</dd>
@@ -266,14 +289,27 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
           <dd>{binding.last_synced_at ? <Time at={binding.last_synced_at} /> : 'never'}</dd>
           <dt className="text-muted-foreground">Polling</dt>
           <dd>{binding.poll_interval === null ? 'webhook only' : `every ${String(binding.poll_interval)}s`}</dd>
-          {binding.last_sync_error && (
-            <>
-              <dt className="text-muted-foreground">Error</dt>
-              <dd role="status" data-sync-error className="break-words text-status-err">
-                {binding.last_sync_error}
-              </dd>
-            </>
-          )}
+          <dt className="flex items-center gap-1 text-muted-foreground">
+            Signed mode <TermTip term="signed-mode" />
+          </dt>
+          <dd data-signed-mode={binding.signed_mode ? 'on' : 'off'} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{binding.signed_mode ? 'on: every new commit needs a trusted signature' : 'off'}</span>
+            {canAct && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  propose(
+                    binding.signed_mode ? 'Turn signed mode off' : 'Turn signed mode on',
+                    { type: 'PreviewSignedMode', data: { binding: binding.id, on: !binding.signed_mode } },
+                    binding.signed_mode ? { tone: 'destructive' } : undefined,
+                  )
+                }
+              >
+                {binding.signed_mode ? 'Turn off' : 'Turn on'}
+              </Button>
+            )}
+          </dd>
         </dl>
         {binding.manifest_problems.length > 0 && (
           <ul aria-label="Manifest problems" className="flex min-w-0 flex-col gap-1 border border-status-err/40 p-2 text-xs text-status-err">
@@ -378,7 +414,16 @@ function NoCredentials({ canAct, onAdd }: { canAct: boolean; onAdd: () => void }
   )
 }
 
-function Credentials({ canAct }: { canAct: boolean }) {
+function Credentials({
+  canAct,
+  replacing,
+  onReplace,
+}: {
+  canAct: boolean
+  /** The credential whose value is being replaced. */
+  replacing: string | null
+  onReplace: (credential: string | null) => void
+}) {
   const workspace = useRepos((s) => s.workspace)
   const credentials = useRepos((s) => s.credentials)
   const loaded = useRepos((s) => s.loaded.credentials)
@@ -386,6 +431,7 @@ function Credentials({ canAct }: { canAct: boolean }) {
   const load = useRepos((s) => s.load)
   const propose = useRepos((s) => s.propose)
   const nameRef = useRef<HTMLInputElement>(null)
+  const target = credentials.find((c) => c.id === replacing)
   const [name, setName] = useState('')
   const [kind, setKind] = useState<CredentialKind>('git_https_token')
   const [value, setValue] = useState('')
@@ -447,6 +493,22 @@ function Credentials({ canAct }: { canAct: boolean }) {
             { key: 'grants', header: 'Granted to', cell: (c) => <span className="tabular-nums">{c.grants.length}</span> },
           ]}
           empty={<LoadState loading label="Loading credentials…" />}
+          {...(canAct && {
+            actions: (c: CredentialInfo) => (
+              <Button size="xs" variant="outline" aria-label={`Replace the value of ${c.name}`} onClick={() => onReplace(c.id)}>
+                Replace value
+              </Button>
+            ),
+          })}
+        />
+      )}
+      {canAct && target && (
+        <ReplaceCredential
+          key={target.id}
+          credential={target}
+          onClose={() => {
+            onReplace(null)
+          }}
         />
       )}
       {canAct && adding && (
@@ -507,6 +569,7 @@ export default function BindingsPage() {
   const failed = useRepos((s) => s.failed.bindings)
   const load = useRepos((s) => s.load)
   const me = useSession((s) => s.me)
+  const [replacing, setReplacing] = useState<string | null>(null)
   // `?binding=<id>` (from the audit log) opens that binding once the list is in.
   useOpenFromAddress('binding', loaded && workspace !== null, open)
   const variant = emptyVariant({ filtered: false, canAct: workspace !== null && canAdminister(me, workspace) })
@@ -590,15 +653,24 @@ export default function BindingsPage() {
               ),
             },
             { key: 'branch', header: 'Branch', cell: (b) => <span className="font-mono">{b.branch}</span> },
-            { key: 'status', header: 'Status', cell: (b) => <Status status={b.status} /> },
+            {
+              key: 'status',
+              header: 'Status',
+              // The fault sits under the status it explains, so a healthy list has no empty column.
+              cell: (b) => (
+                <span className="flex min-w-0 flex-col items-start gap-0.5">
+                  <Status status={b.status} />
+                  <SyncFault binding={b} />
+                </span>
+              ),
+            },
             { key: 'commit', header: 'Commit', cell: (b) => <span className="font-mono">{short(b.last_commit)}</span> },
-            { key: 'error', header: 'Error', cell: (b) => <span className="text-status-err">{b.last_sync_error ?? ''}</span> },
           ]}
           empty={loaded ? 'No repository is bound yet.' : <LoadState loading label="Loading bindings…" />}
         />
       )}
-      {current && <Detail binding={current} canSync={canSync} canAct={canAct} />}
-      {workspace && <Credentials canAct={canAct} />}
+      {current && <Detail binding={current} canSync={canSync} canAct={canAct} onReplace={setReplacing} />}
+      {workspace && <Credentials canAct={canAct} replacing={replacing} onReplace={setReplacing} />}
     </Page>
   )
 }

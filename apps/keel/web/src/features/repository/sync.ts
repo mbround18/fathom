@@ -14,6 +14,7 @@ import type { BindingInfo } from '@/protocol/wire'
 
 const SYNC_ERRORS: Record<string, string> = {
   credential_unavailable: 'The credential is missing or can’t be used for this transport.',
+  credential_rejected: 'The repository refused access. The credential may have expired, been revoked or lack access to it.',
   url_refused: 'Keel doesn’t fetch from that URL.',
   branch_not_found: 'That branch doesn’t exist on the remote.',
   known_host_required: 'SSH needs the server’s host key pinned.',
@@ -25,11 +26,50 @@ const SYNC_ERRORS: Record<string, string> = {
 }
 
 /** Codes a person fixes in the repository's settings (Repository → Source), not by trying again. */
-const SOURCE_CODES = new Set(['credential_unavailable', 'url_refused', 'branch_not_found', 'known_host_required', 'fetch_failed', 'binding_disabled', 'history_rewritten', 'manifest_invalid'])
+const SOURCE_CODES = new Set(['credential_unavailable', 'credential_rejected', 'url_refused', 'branch_not_found', 'known_host_required', 'fetch_failed', 'binding_disabled', 'history_rewritten', 'manifest_invalid'])
 
 /** A binding's `last_sync_error` code, in words. */
 export function syncErrorText(code: string): string {
   return SYNC_ERRORS[code] ?? code.replace(/_/g, ' ')
+}
+
+/** The reason in a few words, for a list row. */
+const SHORT: Record<string, string> = {
+  credential_rejected: 'credential refused',
+  credential_unavailable: 'credential missing',
+  url_refused: 'URL not allowed',
+  branch_not_found: 'branch not found',
+  known_host_required: 'host key not pinned',
+  fetch_failed: 'fetch failed',
+  history_rewritten: 'history rewritten',
+  manifest_invalid: 'see its page',
+  internal: 'Keel couldn’t finish',
+}
+
+export interface SyncFault {
+  title: string
+  text: string
+  short: string
+  /** New commits are not picked up. False when the sync worked and only the manifest is wrong. */
+  stopped: boolean
+  /** `last_synced_at` is the last sync that worked; a rewritten history updates it too. */
+  dated: boolean
+  /** A new value for the binding's credential may fix it. */
+  credential: boolean
+}
+
+/** What is wrong with a binding's last sync; `null` when nothing is. */
+export function syncFault({ last_sync_error: code }: Pick<BindingInfo, 'last_sync_error'>): SyncFault | null {
+  if (code === null) return null
+  const stopped = code !== 'manifest_invalid'
+  return {
+    title: stopped ? 'Sync stopped' : 'Manifest invalid',
+    text: syncErrorText(code),
+    short: SHORT[code] ?? code.replace(/_/g, ' '),
+    stopped,
+    dated: stopped && code !== 'history_rewritten',
+    credential: code === 'credential_rejected' || code === 'credential_unavailable',
+  }
 }
 
 /** Whether a sync error is fixed in Repository → Source. */

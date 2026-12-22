@@ -45,12 +45,18 @@ const REASON_LABEL: Record<string, string> = {
   checks_timeout: 'Required checks timed out',
   runner_too_old: 'A runner is too old for this manifest',
   replaced: 'Replaced by a newer converge',
+  signed_mode_required: 'A host requires signed commits, and the binding isn’t in signed mode',
 }
 
 /** `cancelled_by_user` as "cancelled by user". */
 export function reasonText(reason: string | null): string {
   if (!reason) return ''
   return REASON_LABEL[reason] ?? reason.replace(/_/g, ' ')
+}
+
+/** Why a host refused its run, in words. */
+export function hostRefusalText(refusal: string): string {
+  return refusal === 'unsigned' ? 'requires signed commits' : reasonText(refusal)
 }
 
 const OFFLINE = 'Keel is not connected. Wait for it to reconnect, then try again.'

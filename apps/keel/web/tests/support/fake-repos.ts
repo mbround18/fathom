@@ -48,6 +48,8 @@ export class FakeRepos {
   credentials: CredentialInfo[] = []
   /** Secrets handed out, so a spec can check none is shown twice. */
   readonly secrets: string[] = []
+  /** New values confirmed for a credential. */
+  readonly rotated: string[] = []
   /** Confirms that carried a passkey assertion. */
   stepUps = 0
   /** The workspace a new binding lands in (the server takes it from the project). */
@@ -174,6 +176,30 @@ export class FakeRepos {
         return [{ type: 'Deliveries', data: { items: this.deliveries } }]
       case 'ListCredentials':
         return [{ type: 'Credentials', data: { items: this.credentials } }]
+      case 'PreviewSignedMode': {
+        const { binding, on } = cmd.data
+        const b = this.bindings.find((x) => x.id === binding)
+        if (!b) return [{ type: 'OpError', data: { code: 'not_found', message: 'No such binding.' } }]
+        if (b.signed_mode === on) return [{ type: 'OpError', data: { code: 'no_change', message: 'Nothing would change.' } }]
+        const summary = on
+          ? `Turn signed mode on for ${b.url} (${b.branch}): runs need every new commit signed by a trusted key.`
+          : `Turn signed mode off for ${b.url} (${b.branch}): hosts stop requiring signed commits from it.`
+        return this.preview('signed_mode', summary, [b.url], !on, () => {
+          b.signed_mode = on
+          return [this.binding(binding)]
+        })
+      }
+      case 'PreviewCredentialRotate': {
+        const { credential, value } = cmd.data
+        const c = this.credentials.find((x) => x.id === credential)
+        if (!c) return [{ type: 'OpError', data: { code: 'not_found', message: 'No such credential.' } }]
+        const summary = `Rotate the credential "${c.name}" to a new value (sha256:new). The old value is gone.`
+        return this.preview('credential_rotate', summary, [c.name], true, () => {
+          this.rotated.push(value)
+          c.fingerprint = 'sha256:new'
+          return [{ type: 'Credentials', data: { items: this.credentials } }]
+        })
+      }
       case 'Confirm': {
         const p = this.pending.get(cmd.data.preview_id)
         if (!p) return [{ type: 'OpError', data: { code: 'preview_expired', message: 'That preview expired.' } }]

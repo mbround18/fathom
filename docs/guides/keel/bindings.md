@@ -41,6 +41,18 @@ grant back.
 
 Keel refuses to remove a credential a binding still fetches with.
 
+### Replace a credential's value
+
+When a token expires or a key is rotated, replace the value and keep the credential. Its name, its
+grants and the bindings that use it stay as they are.
+
+1. Under **Credentials**, choose **Replace value** on the credential's row. If a binding stopped
+   syncing because its credential was refused, **Replace the credential's value** on the binding's
+   page opens the same form.
+2. Paste the **New value** and choose **Preview new value**.
+3. Choose **Confirm**, and confirm with your passkey. The old value is gone.
+4. Open the binding and choose **Sync now** to check the new value works.
+
 ## Bind a repository
 
 Before you start, you need:
@@ -91,7 +103,9 @@ the binding, with the error `manifest_invalid`.
 
 Select a binding in the table to see it.
 
-- **Last commit**, **Synced**, **Polling** (or "webhook only") and any **Error**.
+- **Sync stopped**, if the last sync failed; see [When sync stops](#when-sync-stops).
+- **Last commit**, **Synced** (the last sync that worked) and **Polling** (or "webhook only").
+- **Signed mode**, on or off; see [Signed mode](#signed-mode).
 - **Manifest problems**, if there are any.
 - **Jobs at** the last commit: each job's **Playbook**, **Profiles**, **Inventory** and **State**.
   A job is **ready**, or **blocked** with the reason.
@@ -102,3 +116,34 @@ Its buttons:
 - **Sync now** fetches the branch straight away.
 - **Disable** stops syncs and webhook deliveries for the binding. **Enable** turns them back on.
 - **Remove** deletes the binding.
+
+### When sync stops
+
+If Keel can't fetch the branch, the binding says **Sync stopped** in the table, on its own page and
+on **Repository → Source**, with the reason and how long ago it last synced. Keel keeps running the
+last commit it fetched, so pushes made since then have no effect until sync works again.
+
+| Reason | What to do |
+|---|---|
+| The repository refused access | The credential may have expired, been revoked or lack access. [Replace its value](#replace-a-credentials-value). GitHub also answers this way for a repository that doesn't exist |
+| The credential is missing or can't be used | Keel couldn't read the stored value, or it is the wrong kind for the transport |
+| That branch doesn't exist | Check the branch on the Git host |
+| Keel couldn't fetch the repository | Anything else, such as the network or the Git host being down. Check the URL and host key |
+| The branch's history was rewritten | The binding doesn't allow force pushes, so Keel stays on the commit it had |
+
+### Signed mode
+
+With signed mode on, runs from the binding need every new commit signed by a trusted key. Hosts
+that require signed commits (`keel_runner_require_signed`) accept runs only from a binding with
+signed mode on. With it off, Keel refuses such a run in the preview, and names the hosts.
+
+A Workspace admin changes it on the binding's page:
+
+- **Turn on** shows what will change, then asks you to confirm. It works while sync is stopped, so
+  you can turn it on before fixing a credential and have the waiting commits checked. It is refused
+  while one of the binding's jobs uses a managed inventory, which has no signature to check.
+- **Turn off** also needs your passkey.
+
+Add your [trusted signers](reviews.md#trusted-signers) before the next run. The first signed-mode
+run of each job on a host has no starting commit to compare with, so it waits in **Reviews** as a
+baseline.

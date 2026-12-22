@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { syncErrorText, syncProgress, type SyncInput } from '../../src/features/repository/sync'
+import { fixedInSource, syncErrorText, syncFault, syncProgress, type SyncInput } from '../../src/features/repository/sync'
 
 const HEAD = '3f2a9c1d0b7e6a5f4c3b2a1908f7e6d5c4b3a291'
 const NOW = '2026-10-27T12:00:00Z'
@@ -95,5 +95,27 @@ describe('syncErrorText', () => {
 
   it('falls back to the code with spaces', () => {
     expect(syncErrorText('something_new')).toBe('something new')
+  })
+})
+
+describe('syncFault', () => {
+  it('is nothing while the last sync worked', () => {
+    expect(syncFault({ last_sync_error: null })).toBeNull()
+  })
+
+  it('tells a refused credential from a fetch that failed for another reason', () => {
+    const rejected = syncFault({ last_sync_error: 'credential_rejected' })
+    expect(rejected).toMatchObject({ title: 'Sync stopped', stopped: true, credential: true })
+    expect(rejected?.text).toMatch(/refused access.*expired/)
+    expect(syncFault({ last_sync_error: 'fetch_failed' })).toMatchObject({ stopped: true, credential: false })
+    expect(fixedInSource('credential_rejected')).toBe(true)
+  })
+
+  it('a rewritten history has no last good sync to show', () => {
+    expect(syncFault({ last_sync_error: 'history_rewritten' })).toMatchObject({ stopped: true, dated: false })
+  })
+
+  it('an invalid manifest did sync', () => {
+    expect(syncFault({ last_sync_error: 'manifest_invalid' })).toMatchObject({ title: 'Manifest invalid', stopped: false })
   })
 })

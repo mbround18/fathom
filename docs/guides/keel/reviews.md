@@ -6,8 +6,8 @@ it. This guide covers the early check, trusted signers, and reviewing a change.
 
 ## The early check
 
-The early check runs only for bindings in signed mode. Bindings are created with signed mode off,
-and the web app has no switch for it yet, so on most bindings no run is held for review.
+The early check runs only for bindings in signed mode. Bindings are created with signed mode off;
+a Workspace admin turns it on from [the binding's page](bindings.md#signed-mode).
 
 When a run starts on a signed-mode binding, Keel groups its hosts by the commit each one last ran,
 and checks every new commit since then against the workspace's trusted signers. If a group's
