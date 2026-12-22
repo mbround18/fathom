@@ -71,7 +71,7 @@ export function PageHeader(props: PageProps | PaneProps) {
               <p className="max-w-prose text-sm text-muted-foreground">{description}</p>
             ) : (
               <div data-page-intro className="flex max-w-prose min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p className="min-w-0 text-sm text-muted-foreground md:line-clamp-1">{description}</p>
+                <p className="min-w-0 text-sm text-muted-foreground">{description}</p>
                 <GuideLink to={guide} />
               </div>
             ))}

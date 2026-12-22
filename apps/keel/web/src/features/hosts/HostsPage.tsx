@@ -276,7 +276,7 @@ function HostDetailPanel() {
                   data-outside-check={r.check}
                   className="flex min-w-0 flex-wrap gap-x-3 border-t border-border px-2 py-1 font-mono first:border-t-0"
                 >
-                  <span className="whitespace-nowrap">{r.at}</span>
+                  <Time at={r.at} relative />
                   <span>host says: {r.user}</span>
                   <span className="break-all">{r.playbook}</span>
                   <span>{r.commit ? r.commit.slice(0, 12) : 'no commit'}</span>
@@ -499,7 +499,7 @@ export default function HostsPage() {
       },
       { key: 'runner', header: 'Runner', className: 'w-32', cell: (h) => <RunnerVersion version={h.runner_version} /> },
       { key: 'ansible', header: 'Ansible', className: 'w-20', cell: (h) => h.ansible_version ?? '—' },
-      { key: 'seen', header: 'Last seen', cell: (h) => (h.last_seen_at ? <Time at={h.last_seen_at} /> : <span className="text-muted-foreground">—</span>) },
+      { key: 'seen', header: 'Last seen', cell: (h) => (h.last_seen_at ? <Time at={h.last_seen_at} relative /> : <span className="text-muted-foreground">—</span>) },
     ],
     [show, relays],
   )
@@ -608,7 +608,8 @@ export default function HostsPage() {
             <Button
               variant="ghost"
               size="xs"
-              className="text-status-err"
+              // Quiet until pointed at: a red word on every row outshouts the hosts themselves.
+              className="text-muted-foreground hover:text-status-err focus-visible:text-status-err"
               aria-label={`Revoke ${h.inventory_name}`}
               onClick={() => {
                 revoke(h)

@@ -5,7 +5,7 @@
  */
 import { FingerprintIcon, KeyIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
-import { EmptyState, LoadState, Page, PageHeader } from '@companion/ui/kit'
+import { EmptyState, LoadState, Page, PageHeader, Time } from '@companion/ui/kit'
 import { useEffect } from 'react'
 
 import { useChange } from '@/app/change/store'
@@ -24,13 +24,6 @@ function remove(passkey: PasskeyInfo): void {
   )
 }
 
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function When({ iso }: { iso: string }) {
-  const d = new Date(iso)
-  return <time dateTime={iso}>{Number.isNaN(d.getTime()) ? iso : DATE.format(d)}</time>
-}
-
 function Row({ passkey }: { passkey: PasskeyInfo }) {
   return (
     <li
@@ -44,14 +37,14 @@ function Row({ passkey }: { passkey: PasskeyInfo }) {
         </span>
         <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           <span data-field="created">
-            Added <When iso={passkey.created} />
+            Added <Time at={passkey.created} relative />
           </span>
           <span data-field="last-used">
             {passkey.last_used === null ? (
               'Never used'
             ) : (
               <>
-                Last used <When iso={passkey.last_used} />
+                Last used <Time at={passkey.last_used} relative />
               </>
             )}
           </span>

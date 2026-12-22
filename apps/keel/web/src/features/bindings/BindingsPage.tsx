@@ -330,9 +330,21 @@ function Detail({ binding, canSync, canAct }: { binding: BindingInfo; canSync: b
             </Button>
             {!grant && (
               <p id={`${id}-grant-why`} className="w-full text-xs text-muted-foreground">
-                {credentials.length === 0
-                  ? 'No credentials yet. Add one under Credentials below.'
-                  : 'Choose a credential to grant.'}
+                {credentials.length === 0 ? (
+                  <>
+                    No credentials yet.{' '}
+                    <button
+                      type="button"
+                      className={LINK}
+                      onClick={() => document.getElementById(CREDENTIALS)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    >
+                      Add one under Credentials
+                    </button>
+                    .
+                  </>
+                ) : (
+                  'Choose a credential to grant.'
+                )}
               </p>
             )}
             {granted.map((c) => (
@@ -378,6 +390,9 @@ function NoCredentials({ canAct, onAdd }: { canAct: boolean; onAdd: () => void }
   )
 }
 
+/** The Credentials section's anchor, so the grant form can point at it. */
+const CREDENTIALS = 'credentials'
+
 function Credentials({ canAct }: { canAct: boolean }) {
   const workspace = useRepos((s) => s.workspace)
   const credentials = useRepos((s) => s.credentials)
@@ -406,7 +421,7 @@ function Credentials({ canAct }: { canAct: boolean }) {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-3">
+    <section id={CREDENTIALS} aria-labelledby={`${id}-title`} className="flex min-w-0 scroll-mt-4 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 id={`${id}-title`} className={H2}>
@@ -530,7 +545,7 @@ export default function BindingsPage() {
           workspace &&
           canAct &&
           !empty && (
-            <Button size="sm" variant="outline" onClick={toSource}>
+            <Button size="sm" onClick={toSource}>
               <PlusIcon aria-hidden />
               Bind a branch
             </Button>
@@ -590,9 +605,18 @@ export default function BindingsPage() {
               ),
             },
             { key: 'branch', header: 'Branch', cell: (b) => <span className="font-mono">{b.branch}</span> },
-            { key: 'status', header: 'Status', cell: (b) => <Status status={b.status} /> },
+            {
+              key: 'status',
+              header: 'Status',
+              // The last sync error sits under the status it explains, so a healthy list carries no empty column.
+              cell: (b) => (
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <Status status={b.status} />
+                  {b.last_sync_error && <span className="text-xs break-words text-status-err">{b.last_sync_error}</span>}
+                </span>
+              ),
+            },
             { key: 'commit', header: 'Commit', cell: (b) => <span className="font-mono">{short(b.last_commit)}</span> },
-            { key: 'error', header: 'Error', cell: (b) => <span className="text-status-err">{b.last_sync_error ?? ''}</span> },
           ]}
           empty={loaded ? 'No repository is bound yet.' : <LoadState loading label="Loading bindings…" />}
         />

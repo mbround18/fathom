@@ -57,6 +57,11 @@ export function useNow(everyMs = 60_000): number {
  * A point in time. `relative` shows "5 minutes ago" and keeps it fresh; otherwise the UTC time.
  * The exact UTC time is always in the title. An unreadable value says "unknown".
  */
+/** The `datetime` attribute: a string passes through as the server sent it, anything else as ISO. */
+function machine(at: string | number | Date): string {
+  return typeof at === 'string' ? at : new Date(toMillis(at)).toISOString()
+}
+
 export function Time({ at, relative = false, now }: { at: string | number | Date; relative?: boolean; now?: number }) {
   if (Number.isNaN(toMillis(at))) return <span className="text-muted-foreground">unknown</span>
   return relative ? <RelativeTime at={at} now={now} /> : <AbsoluteTime at={at} />
@@ -65,7 +70,7 @@ export function Time({ at, relative = false, now }: { at: string | number | Date
 function AbsoluteTime({ at }: { at: string | number | Date }) {
   const utc = formatUtc(at)
   return (
-    <time dateTime={new Date(toMillis(at)).toISOString()} title={utc} className="tabular-nums">
+    <time dateTime={machine(at)} title={utc} className="whitespace-nowrap tabular-nums">
       {utc}
     </time>
   )
@@ -74,7 +79,7 @@ function AbsoluteTime({ at }: { at: string | number | Date }) {
 function RelativeTime({ at, now }: { at: string | number | Date; now?: number | undefined }) {
   const ticking = useNow()
   return (
-    <time dateTime={new Date(toMillis(at)).toISOString()} title={formatUtc(at)} className="tabular-nums">
+    <time dateTime={machine(at)} title={formatUtc(at)} className="whitespace-nowrap tabular-nums">
       {formatRelative(at, now ?? ticking)}
     </time>
   )

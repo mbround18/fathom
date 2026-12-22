@@ -8,7 +8,7 @@
  */
 import { ArrowsClockwiseIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { Badge, Button } from '@companion/ui'
-import { DataTable, H2, LINK, Link, LoadState, type Column } from '@companion/ui/kit'
+import { DataTable, H2, LINK, Link, LoadState, Time, type Column } from '@companion/ui/kit'
 import { useEffect, useId } from 'react'
 
 import { ACCOUNT_TOKENS } from '@/app/nav'
@@ -21,19 +21,6 @@ import { useSettings } from './store'
 
 const ENROLLMENT_STATES: readonly EnrollmentState[] = ['pending', 'used', 'revoked', 'burned', 'expired']
 const API_TOKEN_STATES: readonly ApiTokenState[] = ['active', 'expired', 'revoked']
-
-/** RFC 3339 to minutes, UTC: `2026-10-28 14:05`. The full value is the title. */
-function when(rfc3339: string): string {
-  return rfc3339.slice(0, 16).replace('T', ' ')
-}
-
-function Time({ at }: { at: string }) {
-  return (
-    <time dateTime={at} title={at} className="text-muted-foreground tabular-nums">
-      {when(at)}
-    </time>
-  )
-}
 
 const STATE_VARIANT: Record<string, 'default' | 'outline' | 'secondary' | 'destructive'> = {
   pending: 'default',
@@ -104,7 +91,7 @@ const ENROLLMENT_COLUMNS: readonly Column<EnrollmentInfo>[] = [
     cell: (e) => <span className="font-mono">{e.profiles.join(', ')}</span>,
   },
   { key: 'state', header: 'State', cell: (e) => <State state={e.state} />, className: 'w-24' },
-  { key: 'created', header: 'Created', cell: (e) => <Time at={e.created_at} /> },
+  { key: 'created', header: 'Created', cell: (e) => <Time at={e.created_at} relative /> },
   { key: 'expires', header: 'Expires', cell: (e) => <Time at={e.expires_at} /> },
 ]
 
@@ -187,7 +174,7 @@ const API_TOKEN_COLUMNS: readonly Column<AdminApiTokenInfo>[] = [
   {
     key: 'used',
     header: 'Last used',
-    cell: (t) => (t.token.last_used_at ? <Time at={t.token.last_used_at} /> : <span className="text-muted-foreground">never</span>),
+    cell: (t) => (t.token.last_used_at ? <Time at={t.token.last_used_at} relative /> : <span className="text-muted-foreground">never</span>),
   },
   { key: 'expires', header: 'Expires', cell: (t) => <Time at={t.token.expires_at} /> },
 ]

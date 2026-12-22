@@ -9,7 +9,7 @@
  */
 import { CheckIcon, FingerprintIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { Button } from '@companion/ui'
-import { Dialog, FIELD, H2, LABEL, PreviewDetails, RefusalText, TermTip } from '@companion/ui/kit'
+import { Dialog, FIELD, H2, LABEL, PreviewDetails, RefusalText, TermTip, Time } from '@companion/ui/kit'
 import { useId } from 'react'
 
 import { useSession } from '@/app/session-store'
@@ -17,20 +17,11 @@ import { historyName } from '@/features/account/identities'
 import { when } from '@/features/settings/updates'
 import type { ApprovalEntry, RunApproval, RunInfo } from '@/protocol/wire'
 
-import { approvalView, relative } from './approval'
+import { approvalView } from './approval'
 import { MAX_REASON, useDecision } from './decision'
 
 function plural(n: number, one: string): string {
   return n === 1 ? one : `${one}s`
-}
-
-/** A time as "5 minutes ago", with the exact time on hover. */
-function At({ at }: { at: string }) {
-  return (
-    <time dateTime={at} title={when(at)} className="tabular-nums">
-      {relative(at)}
-    </time>
-  )
 }
 
 /** Who answered, and as what. */
@@ -53,7 +44,7 @@ function Approvals({ approval }: { approval: RunApproval }) {
           <span className="min-w-0 break-words">
             <Who entry={a} />{' '}
             <span className="text-muted-foreground">
-              <At at={a.at} />
+              <Time relative at={a.at} />
             </span>
           </span>
         </li>
@@ -73,7 +64,7 @@ function Denial({ denial }: { denial: ApprovalEntry }) {
           <Who entry={denial} />
         </span>{' '}
         <span className="text-muted-foreground">
-          <At at={denial.at} />
+          <Time relative at={denial.at} />
         </span>
       </p>
       {denial.reason && (
@@ -127,7 +118,7 @@ export function ApprovalPanel({ run }: { run: RunInfo }) {
       {approval.denial && <Denial denial={approval.denial} />}
       {waiting && (
         <p data-approval-window className="text-xs text-muted-foreground">
-          Window closes <At at={approval.expires_at} /> ({when(approval.expires_at)})
+          Window closes <Time relative at={approval.expires_at} /> ({when(approval.expires_at)})
         </p>
       )}
       {note && (
