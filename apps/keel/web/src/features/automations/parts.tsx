@@ -77,8 +77,8 @@ export function HeldBanner({ children }: { children?: ReactNode }) {
     >
       <PauseCircleIcon aria-hidden className="size-4 shrink-0 text-status-warn" />
       <p className="min-w-0 flex-1 basis-60">
-        All automatic runs in this workspace are paused. None starts until they are resumed; turns missed meanwhile are not
-        made up.
+        All automatic runs in this workspace are paused. None starts until they are resumed. Then missed
+        turns are not made up, but YOLO rolls out any new commit right away.
       </p>
       {children}
     </div>

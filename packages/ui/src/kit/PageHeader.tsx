@@ -76,7 +76,7 @@ export function PageHeader(props: PageProps | PaneProps) {
               </div>
             ))}
         </div>
-        {shown(actions) && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {shown(actions) && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {shown(children) && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
     </header>

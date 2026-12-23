@@ -373,3 +373,9 @@ export function specOf(d: Draft, ids: ReadonlyMap<string, string>): AutomationSp
     signoff_days: Number(d.signoffDays),
   }
 }
+
+/** Stands where the next turn would be while there is none. */
+export function waitsFor(state: AutomationInfo['state'], held: boolean): string {
+  if (held) return 'None until all are resumed'
+  return state === 'awaiting_signoff' ? 'None until it is signed off' : 'None while it is paused'
+}

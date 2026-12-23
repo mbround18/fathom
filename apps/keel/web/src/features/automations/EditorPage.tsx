@@ -188,7 +188,7 @@ function Form({ workspace, editing, hosts, hostsFailed }: {
     <form
       aria-label={editing ? 'Edit automatic run' : 'New automatic run'}
       noValidate
-      className="flex max-w-2xl min-w-0 flex-col gap-5"
+      className="relative flex max-w-2xl min-w-0 flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         submit()

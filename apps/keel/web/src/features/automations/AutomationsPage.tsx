@@ -13,13 +13,13 @@ import { canOperate } from '@/features/hosts/workspaces'
 import { StateBadge } from '@/features/runs/parts'
 import type { AutomationInfo } from '@/protocol/wire'
 
-import { hostsText, modeLabel, MODES, scheduleText, stopped, turnText, turnWord } from './derive'
+import { hostsText, modeLabel, MODES, scheduleText, stopped, turnText, turnWord, waitsFor } from './derive'
 import { AutomationState, Drift, Gate, HeldBanner } from './parts'
 import { PATH, useAutomations } from './store'
 
 function Modes() {
   return (
-    <dl aria-label="The three modes" className="flex max-w-prose flex-col gap-3 text-sm">
+    <dl aria-label="The three modes" className="flex max-w-prose flex-col gap-3 text-left text-sm">
       {MODES.map((m) => (
         <div key={m.mode}>
           <dt className={H3}>{m.label}</dt>
@@ -55,7 +55,7 @@ function LastTurn({ automation }: { automation: AutomationInfo }) {
 }
 
 function NextTurn({ automation, held }: { automation: AutomationInfo; held: boolean }) {
-  if (held || automation.state !== 'active') return <span className="text-muted-foreground">not until it runs again</span>
+  if (held || automation.state !== 'active') return <span className="text-muted-foreground">{waitsFor(automation.state, held)}</span>
   return (
     <span>
       {turnWord(automation.spec.mode) === 'run' ? 'Run' : 'Check'} <Time at={automation.next_at} relative />

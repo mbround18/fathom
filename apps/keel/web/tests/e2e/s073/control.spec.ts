@@ -18,6 +18,7 @@ for (const size of WIDTHS) {
       await press(page, page.getByRole('button', { name: 'Pause all' }))
       await press(page, page.getByRole('dialog').getByRole('button', { name: /^Pause/ }))
       await expect(page.locator('[data-held]')).toContainText('All automatic runs in this workspace are paused.')
+      await expect(page.locator('[data-held]')).toContainText('YOLO rolls out any new commit right away')
       expect(auto.held).toBe(true)
       await sound(page)
       await page.keyboard.press('Escape')

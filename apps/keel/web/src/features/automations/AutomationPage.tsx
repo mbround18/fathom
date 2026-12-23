@@ -30,7 +30,7 @@ import { StateBadge } from '@/features/runs/parts'
 import type { AutomationInfo, AutomationTurn } from '@/protocol/wire'
 
 import { CheckReportView } from './CheckReportView'
-import { cannotSignText, commitText, hostsText, modeLabel, MODES, resumable, scheduleText, turnText, turnWord } from './derive'
+import { cannotSignText, commitText, hostsText, modeLabel, MODES, resumable, scheduleText, turnText, turnWord, waitsFor } from './derive'
 import { AutomationState, Drift, Gate, HeldBanner, Stopped } from './parts'
 import { PlanDetail } from './PlanDetail'
 import { PATH, useAutomations } from './store'
@@ -242,7 +242,7 @@ function Detail({ automation: a, turns }: { automation: AutomationInfo; turns: r
           {scheduleText(spec.schedule)}
         </DetailRow>
         <DetailRow term={`Next ${turnWord(spec.mode)}`} data="next">
-          {held || a.state !== 'active' ? 'Not until it runs again' : <Time at={a.next_at} />}
+          {held || a.state !== 'active' ? waitsFor(a.state, held) : <Time at={a.next_at} />}
         </DetailRow>
         <DetailRow term="Hosts" data="hosts">
           {hostsText(spec)}

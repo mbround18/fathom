@@ -8,7 +8,7 @@ import { DetailList, DetailRow, H3, Time } from '@companion/ui/kit'
 
 import { PlanView } from '@/features/converge/PlanView'
 
-import { modeLabel, MODES, plural, scheduleText, turnWord, YOLO_WARNING } from './derive'
+import { hostsText, modeLabel, MODES, plural, scheduleText, turnWord, YOLO_WARNING } from './derive'
 import { useAutomations } from './store'
 
 export function YoloWarning() {
@@ -46,6 +46,9 @@ export function PlanDetail() {
         </DetailRow>
         <DetailRow term={`Next ${turnWord(spec.mode)}`} data="next">
           <Time at={next_at} />
+        </DetailRow>
+        <DetailRow term="Hosts" data="hosts">
+          {spec.hosts.kind === 'all' ? 'All enrolled hosts, including ones added later' : hostsText(spec)}
         </DetailRow>
         <DetailRow term="Profiles" data="profiles">
           {spec.profiles === null ? 'Every profile each host has' : <span className="font-mono">{spec.profiles.join(', ')}</span>}
