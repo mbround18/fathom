@@ -26,7 +26,7 @@ pub enum Mode {
     DryRun,
     /// Runs exactly what was signed off, on its schedule.
     Auto,
-    /// Rolls out every new commit; its schedule only checks.
+    /// Rolls out every new commit; checks on its schedule and fixes the drift that finds.
     Yolo,
 }
 

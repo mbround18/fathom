@@ -2,7 +2,8 @@
 //!
 //! - **Dry run** only ever checks. **Auto** runs for real on its schedule under standing sign-offs
 //!   for exactly one plan, and pauses when the commit or the plan moves. **YOLO** rolls out each
-//!   new commit under standing sign-offs for whatever comes, and checks on its schedule.
+//!   new commit under standing sign-offs for whatever comes, checks on its schedule, and runs the
+//!   hosts such a check finds drifted.
 //! - A turn is an ordinary converge (`crate::converge`) with trigger `automatic`: standing
 //!   sign-offs replace its approval; required checks and signed-mode review still hold it.
 //! - A turn never displaces a person's converge: a host that is taken skips the turn (`busy`).
@@ -45,6 +46,8 @@ static TURNS: Mutex<()> = Mutex::const_new(());
 
 /// Pending changes a report keeps per host; `more` counts the rest.
 const MAX_CHANGES: i64 = 200;
+/// The reason on a turn that ran because a check had found drift.
+const DRIFT: &str = "drift";
 /// Turns `GetAutomation` answers.
 const TURNS_SHOWN: i64 = 50;
 
@@ -770,12 +773,14 @@ pub fn spawn_poller(app: AppState, period: Duration) -> JoinHandle<()> {
     })
 }
 
-/// One pass: pauses what may no longer run, then rolls out new commits (YOLO) and takes the
-/// scheduled turns that are due.
+/// One pass: pauses what may no longer run, then fixes drift and rolls out new commits (YOLO) and
+/// takes the scheduled turns that are due.
 pub async fn poll_once(app: &AppState) -> Result<(), sqlx::Error> {
     let guard = TURNS.lock().await;
     settle(app).await?;
     pause_moved(app).await?;
+    // Before the turns that are due: checks close together must not keep putting the fix off.
+    fix_drift(app, &guard).await?;
     let now = app.clock.now();
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select {COLUMNS} where a.state = 'active' and (a.next_at <= $1 \
@@ -791,6 +796,47 @@ pub async fn poll_once(app: &AppState) -> Result<(), sqlx::Error> {
         // One automatic run in trouble must not keep the others from their turns.
         if let Err(e) = scheduled(app, &guard, &r, now).instrument(span).await {
             tracing::warn!(error = %e, automation = %r.id, "automatic run: turn failed");
+        }
+    }
+    Ok(())
+}
+
+/// YOLO: runs the hosts that the latest scheduled check found drifted, once per check.
+///
+/// Read from the database at each poll, so a fix that can't start yet is tried again and a restart
+/// loses nothing. A check no longer counts once the automatic run was changed, signed, paused or
+/// resumed after it, once there is a newer commit (whose rollout goes to every host anyway), or on
+/// a host that somebody has run since.
+async fn fix_drift(app: &AppState, guard: &MutexGuard<'_, ()>) -> Result<(), sqlx::Error> {
+    let found: Vec<(Uuid, Vec<Uuid>)> = sqlx::query_as(
+        "select a.id, array_agg(h.id order by h.id) from automations a \
+         join repo_bindings b on b.id = a.binding_id \
+         join workspaces w on w.id = a.workspace_id \
+         cross join lateral (select t.at, t.kind, t.commit, t.run_id from automation_turns t \
+           where t.automation_id = a.id and t.kind <> 'skipped' \
+           order by t.at desc, t.id desc limit 1) t \
+         join runs r on r.id = t.run_id \
+         join check_results c on c.run_id = r.id and c.result = 'drifted' \
+         join hosts h on h.id = c.host_id and h.drifted and h.state <> 'revoked' \
+         where a.state = 'active' and a.mode = 'yolo' and w.automations_held_at is null \
+           and t.kind = 'check' and t.at > a.updated_at and r.requested_by is null \
+           and t.commit = b.last_commit and a.rolled_commit = b.last_commit \
+         group by a.id",
+    )
+    .fetch_all(&app.db)
+    .await?;
+    for (id, hosts) in found {
+        let Some(r) = row(app, id).await? else {
+            continue;
+        };
+        let span = tracing::info_span!("automation.fix", automation = %id);
+        match turn(app, guard, &r, Work::Fix(hosts), None)
+            .instrument(span)
+            .await
+        {
+            Ok(Taken::Started(_)) => changed(app, r.workspace_id, Some(id)),
+            Ok(_) => {} // `skip` and `pause` told the viewers.
+            Err(e) => tracing::warn!(error = %e, automation = %id, "automatic run: fix failed"),
         }
     }
     Ok(())
@@ -817,17 +863,34 @@ async fn scheduled(
         skip(app, r, "held").await?;
     } else if rollout {
         // It says more than the check that may be due at the same moment.
-        let taken = turn(app, guard, r, false, None).await?;
+        let taken = turn(app, guard, r, Work::Run, None).await?;
         if !due && matches!(taken, Taken::Skipped(..)) {
             return Ok(()); // `skip` told the viewers, the first time.
         }
     } else if r.every_minutes.is_none() && now - r.next_at > core::LATE {
         skip(app, r, "late").await?;
     } else {
-        turn(app, guard, r, r.mode() != Mode::Auto, None).await?;
+        turn(app, guard, r, Work::scheduled(r.mode()), None).await?;
     }
     changed(app, r.workspace_id, Some(r.id));
     Ok(())
+}
+
+/// What a turn does.
+enum Work {
+    Check,
+    Run,
+    /// A real run of only these hosts, which a check found drifted.
+    Fix(Vec<Uuid>),
+}
+
+impl Work {
+    fn scheduled(mode: Mode) -> Self {
+        match mode {
+            Mode::Auto => Self::Run,
+            Mode::DryRun | Mode::Yolo => Self::Check,
+        }
+    }
 }
 
 /// What became of a turn.
@@ -843,9 +906,10 @@ async fn turn(
     app: &AppState,
     _guard: &MutexGuard<'_, ()>,
     r: &Row,
-    check: bool,
+    work: Work,
     by: Option<&Caller>,
 ) -> Result<Taken, sqlx::Error> {
+    let check = matches!(work, Work::Check);
     let planned = converge::plan(app, r.workspace_id, &target(&r.spec(), check), None).await?;
     let mut p = match planned {
         Ok(p) => p,
@@ -882,6 +946,30 @@ async fn turn(
         .await?;
         return Ok(Taken::Paused);
     }
+    let signers = if needed == 0 {
+        Vec::new()
+    } else {
+        signed
+            .iter()
+            .filter(|s| core::holding(std::slice::from_ref(&s.rule), &terms) == 1)
+            .map(|s| s.name.clone())
+            .collect()
+    };
+    // The sign-offs answer for the whole plan; a fix then runs only its part of it.
+    if let Work::Fix(hosts) = &work {
+        let part = ConvergeTarget {
+            hosts: TargetSelection::Hosts { ids: hosts.clone() },
+            expect_commit: Some(p.commit.clone()),
+            ..target(&r.spec(), false)
+        };
+        p = match converge::plan(app, r.workspace_id, &part, None).await? {
+            Ok(part) => part,
+            Err((code, message)) => {
+                skip(app, r, code).await?;
+                return Ok(Taken::Skipped(code, message));
+            }
+        };
+    }
     let open: bool = sqlx::query_scalar(
         "select exists (select 1 from runs where automation_id = $1 and kind = 'converge' \
            and ended_at is null)",
@@ -896,15 +984,6 @@ async fn turn(
             "Another run has these hosts. Try again when it has finished.".to_owned(),
         ));
     }
-    let signers = if needed == 0 {
-        Vec::new()
-    } else {
-        signed
-            .iter()
-            .filter(|s| core::holding(std::slice::from_ref(&s.rule), &terms) == 1)
-            .map(|s| s.name.clone())
-            .collect()
-    };
     // The standing sign-offs are the approval. Required checks and signed-mode review stay.
     p.terms.requires_approval = false;
     let actor = by.map_or(Actor::Automation(r.id), Caller::actor);
@@ -914,7 +993,7 @@ async fn turn(
         automation: Some((r.id, signers)),
     };
     // Claimed before it starts: a server that stops in between must not roll it out twice.
-    let rollout = r.mode() == Mode::Yolo && !check;
+    let rollout = r.mode() == Mode::Yolo && matches!(work, Work::Run);
     if rollout {
         set_rolled(app, r.id, Some(&p.commit)).await?;
     }
@@ -933,8 +1012,8 @@ async fn turn(
     };
     let mut tx = app.db.begin().await?;
     sqlx::query(
-        "insert into automation_turns (id, automation_id, at, last_at, kind, commit, run_id) \
-         values ($1, $2, $3, $3, $4, $5, $6)",
+        "insert into automation_turns (id, automation_id, at, last_at, kind, commit, run_id, reason) \
+         values ($1, $2, $3, $3, $4, $5, $6, $7)",
     )
     .bind(Uuid::now_v7())
     .bind(r.id)
@@ -942,6 +1021,7 @@ async fn turn(
     .bind(if check { "check" } else { "run" })
     .bind(&p.commit)
     .bind(run)
+    .bind(matches!(work, Work::Fix(_)).then_some(DRIFT))
     .execute(&mut *tx)
     .await?;
     audit::record(
@@ -953,7 +1033,7 @@ async fn turn(
             target: json!({ "automation": r.id, "run": run }),
             decision: Decision::Allowed,
             reason: None,
-            context: json!({ "check": check, "commit": p.commit, "signed_by": origin.automation.as_ref().map(|a| &a.1) }),
+            context: json!({ "check": check, "fixes_drift": matches!(work, Work::Fix(_)), "commit": p.commit, "signed_by": origin.automation.as_ref().map(|a| &a.1) }),
         },
     )
     .await?;
@@ -1189,7 +1269,7 @@ fn mode_text(m: AutomationMode) -> &'static str {
             "auto: runs for real on its schedule, and pauses when the repository or the plan changes"
         }
         AutomationMode::Yolo => {
-            "YOLO: rolls out every new commit by itself, and checks for drift on its schedule"
+            "YOLO: rolls out every new commit and fixes the drift its scheduled checks find, by itself"
         }
     }
 }
@@ -1671,7 +1751,7 @@ async fn act(app: &AppState, caller: &Caller, id: Uuid, action: AutomationAction
             tx.commit().await?;
         }
         AutomationAction::RunNow => {
-            let taken = turn(app, &guard, &r, r.mode() != Mode::Auto, Some(caller)).await?;
+            let taken = turn(app, &guard, &r, Work::scheduled(r.mode()), Some(caller)).await?;
             changed(app, ws, Some(id));
             return Ok(match taken {
                 Taken::Started(run_id) => vec![
@@ -1751,8 +1831,8 @@ async fn preview_sign_off(app: &AppState, req: &Request<'_>, r: Row) -> Answer {
              or a changed plan pauses it."
         }
         Mode::Yolo => {
-            "Every new commit rolls out to these hosts by itself, unseen, with no further \
-             approval."
+            "Every new commit rolls out to these hosts by itself, unseen, and drift that a \
+             scheduled check finds is fixed, with no further approval."
         }
     };
     let draft = Draft {

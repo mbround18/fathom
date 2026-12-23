@@ -27,4 +27,5 @@
 ## Phase 4: Finish
 
 - [x] T014 Guide `docs/guides/keel/automatic-runs.md`, links, configuration reference
-- [ ] T015 `keel` gate, merge
+- [x] T015 `keel` gate, merge
+- [x] T016 [US3] YOLO fixes the drift its scheduled check finds (FR-005)

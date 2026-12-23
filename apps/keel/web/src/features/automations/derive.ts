@@ -38,7 +38,7 @@ export const MODES: readonly { mode: AutomationMode; label: string; does: string
   {
     mode: 'yolo',
     label: 'YOLO',
-    does: 'Rolls out every new commit without anyone looking first. The schedule only checks.',
+    does: 'Rolls out every new commit without anyone looking first. Checks on schedule, and fixes the drift it finds.',
   },
 ]
 
@@ -88,7 +88,7 @@ export function scheduleText(schedule: AutomationSchedule): string {
   return `${on} at ${two(schedule.hour)}:${two(schedule.minute)} (${schedule.timezone})`
 }
 
-/** The word a schedule's turns go by: only Auto runs on its schedule. */
+/** The word a schedule's turns go by: YOLO's are checks too, a run follows only on drift. */
 export function turnWord(mode: AutomationMode): 'check' | 'run' {
   return mode === 'auto' ? 'run' : 'check'
 }
@@ -203,7 +203,7 @@ export function turnText(t: AutomationTurn): string {
     return `${times}: ${SKIPPED[t.reason] ?? t.reason.replaceAll('_', ' ')}`
   }
   if (t.kind === 'check') return t.drift === null ? 'Check' : `Check: ${driftText(t.drift)}`
-  return 'Run'
+  return t.reason === 'drift' ? 'Run: fixes drift' : 'Run'
 }
 
 /** "2 drifted, 1 couldn’t be checked"; "3 in sync" when nothing else. */

@@ -494,6 +494,103 @@ async fn yolo_rolls_out_each_commit_once_and_checks_on_its_schedule() {
 }
 
 #[tokio::test]
+async fn yolo_fixes_the_drift_its_scheduled_check_finds_once() {
+    let Some(x) = Fx::new("auto_yolo_drift", true).await else {
+        return;
+    };
+    let _r = x.runners(0, true).await;
+    // Drift that a dry run found is not for YOLO to fix the moment it is signed off.
+    let id = x.save(None, x.spec(AutomationMode::DryRun)).await;
+    x.act(id, AutomationAction::SignOff).await;
+    x.hour().await;
+    x.ran(id).await;
+    x.save(Some(id), x.spec(AutomationMode::Yolo)).await;
+    x.act(id, AutomationAction::SignOff).await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1.len(), 1, "signing off starts nothing");
+
+    // Neither is what a person's own check finds.
+    x.clock.advance(Duration::minutes(1));
+    x.act(id, AutomationAction::RunNow).await;
+    x.ran(id).await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1.len(), 2, "a check by hand only reports");
+
+    x.hour().await;
+    let (check, state) = x.ran(id).await;
+    assert_eq!(state, "succeeded");
+    assert_eq!(x.show(id).await.1[0].kind, AutomationTurnKind::Check);
+
+    // "Pause all" keeps the fix waiting.
+    x.sql("update workspaces set automations_held_at = now()")
+        .await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1[0].run_id, Some(check));
+    x.sql("update workspaces set automations_held_at = null")
+        .await;
+
+    x.poll().await;
+    let (fix, state) = x.ran(id).await;
+    assert_eq!(state, "succeeded");
+    let (a, turns, _) = x.show(id).await;
+    assert_eq!(turns.len(), 4, "{turns:?}");
+    assert_eq!(turns[0].kind, AutomationTurnKind::Run);
+    assert_eq!(turns[0].reason.as_deref(), Some("drift"));
+    assert_eq!(a.state, AutomationState::Active);
+    let hosts: Vec<String> =
+        sqlx::query_scalar("select unnest(resolved_hosts) from runs where id = $1")
+            .bind(fix)
+            .fetch_all(&x.f.h.db.owner)
+            .await
+            .expect("hosts");
+    assert_eq!(hosts, ["node-1"], "only the host that drifted");
+    assert!(x.drifted().await.iter().all(|(_, d)| !d), "fixed");
+    x.poll().await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1.len(), 4, "once per check");
+    x.finish().await;
+}
+
+#[tokio::test]
+async fn yolo_leaves_drift_alone_when_somebody_got_there_first() {
+    let Some(x) = Fx::new("auto_yolo_stale", true).await else {
+        return;
+    };
+    let _r = x.runners(0, true).await;
+    let id = x.save(None, x.spec(AutomationMode::Yolo)).await;
+    x.act(id, AutomationAction::SignOff).await;
+
+    // Paused and resumed after the check: the next check decides.
+    x.hour().await;
+    x.ran(id).await;
+    x.clock.advance(Duration::minutes(1));
+    x.act(id, AutomationAction::Pause).await;
+    x.poll().await;
+    x.act(id, AutomationAction::Resume).await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1.len(), 1, "an old check is not acted on");
+
+    // Fixed by a person in the meantime.
+    x.hour().await;
+    x.ran(id).await;
+    x.sql("update hosts set drifted = false").await;
+    x.poll().await;
+    assert_eq!(x.show(id).await.1.len(), 2);
+
+    // A new commit goes to every host instead.
+    x.hour().await;
+    x.ran(id).await;
+    x.push(1).await;
+    x.poll().await;
+    x.ran(id).await;
+    x.poll().await;
+    let (_, turns, _) = x.show(id).await;
+    assert_eq!(turns.len(), 4, "{turns:?}");
+    assert_eq!(turns[0].reason, None, "a rollout, not a fix");
+    x.finish().await;
+}
+
+#[tokio::test]
 async fn a_failed_rollout_pauses_and_is_not_repeated() {
     let Some(x) = Fx::new("auto_failed", true).await else {
         return;

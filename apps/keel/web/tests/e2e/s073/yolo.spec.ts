@@ -20,7 +20,7 @@ for (const size of WIDTHS) {
       const dialog = page.getByRole('dialog')
       await expect(dialog.locator('[data-yolo-warning]')).toContainText('no further approval')
       await expect(dialog).toContainText('2 needed')
-      await expect(dialog).toContainText('The schedule only checks.')
+      await expect(dialog).toContainText('fixes the drift it finds')
       await sound(page)
       await press(page, dialog.getByRole('button', { name: /^(Save|Make)/ }))
       await expect(page.getByRole('heading', { level: 1, name: 'rollout' })).toBeVisible()

@@ -13,14 +13,17 @@ Automatic runs are off until whoever runs Keel starts it with `KEEL_AUTOMATIC_RU
 |---|---|---|---|
 | **Dry run** | Checks the hosts and reports what would change | Nothing; the next check uses it | Usually none; only if an approval policy covers checks |
 | **Auto** | Runs for real | Pauses until someone signs off again | What the approval policy asks for, at least one |
-| **YOLO** | Checks the hosts and reports what would change | Rolls the commit out right away | As Auto, and each by a workspace admin |
+| **YOLO** | Checks the hosts, then runs the ones that drifted | Rolls the commit out right away | As Auto, and each by a workspace admin |
 
 Start with **Dry run**. It never changes a host, so it is a safe way to see what the other two would
 do.
 
-In **YOLO**, anyone who can push to the branch can change the hosts, and nobody looks first. The
-schedule only reports drift: a host that someone changed by hand stays that way until the next
-commit, or until you run its profiles.
+In **YOLO**, anyone who can push to the branch can change the hosts, and nobody looks first. When
+a scheduled check finds drift, a real run follows within a minute, only on the hosts that drifted. So a
+change someone made by hand is undone. A check you start with **Check now** only reports.
+
+If a task reports a change on every run, even when nothing is different, each scheduled check counts as
+drift and each is followed by a run. Give such a task a `changed_when`, or use a longer schedule.
 
 ## Create one
 

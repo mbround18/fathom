@@ -15,7 +15,7 @@ pub enum AutomationMode {
     DryRun,
     /// Runs what was signed off, on its schedule; pauses when that changes.
     Auto,
-    /// Rolls out every new commit; its schedule only checks.
+    /// Rolls out every new commit; checks on its schedule and fixes the drift that finds.
     Yolo,
 }
 
@@ -113,7 +113,8 @@ pub struct AutomationTurn {
     pub last_at: String,
     pub count: u32,
     pub kind: AutomationTurnKind,
-    /// Why it was skipped: `busy`, `late`, or a plan refusal's code.
+    /// Why it was skipped: `busy`, `late`, or a plan refusal's code. On a run, `drift`: a check
+    /// had found it.
     pub reason: Option<String>,
     pub commit: Option<String>,
     #[ts(type = "string | null")]

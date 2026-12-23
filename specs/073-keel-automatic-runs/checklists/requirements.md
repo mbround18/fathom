@@ -31,4 +31,4 @@
 
 ## Notes
 
-- One reading to confirm with the owner: YOLO's schedule reports drift and doesn't correct it.
+- Confirmed with the owner on 2026-12-22: YOLO corrects the drift its schedule finds.

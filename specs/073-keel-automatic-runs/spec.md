@@ -80,12 +80,12 @@ commit; the next turn doesn't run, and the automatic run shows as paused with th
 
 A small team trusts its repository. An admin signs off a YOLO automatic run. From then on, a new
 commit on the bound branch is rolled out to the hosts by itself, and the schedule checks the hosts
-in between and reports drift.
+in between and fixes the drift it finds.
 
 **Why this priority**: The most power and the most risk; it needs both others to exist.
 
 **Independent Test**: Fully sign off a YOLO run; push a commit; the hosts are run at that commit without
-anyone; let its schedule come; the hosts are only checked.
+anyone; let its schedule come; the hosts are checked, and only a drifted one is run.
 
 **Acceptance Scenarios**:
 
@@ -96,7 +96,7 @@ anyone; let its schedule come; the hosts are only checked.
 3. **Given** a fully signed YOLO run, **When** a new commit is synced, **Then** that commit is rolled out once.
 4. **Given** several commits while a rollout is open, **When** it ends, **Then** one rollout of the newest follows.
 5. **Given** a fully signed YOLO run, **When** its scheduled time comes, **Then** the hosts are checked and the
-   report shows drift, without changing the hosts.
+   report shows drift; then the drifted hosts, and no others, are run for real, once per check.
 6. **Given** a signed-mode workspace and an unsigned commit, **When** the rollout is due, **Then** it waits for the
    normal review: a standing sign-off never replaces it.
 7. **Given** someone who isn't an admin of the workspace, **When** they try to sign off a YOLO run, **Then** it is
@@ -155,7 +155,8 @@ next time counts, missed ones aren't made up.
 - **FR-004**: Auto MUST run for real only while signed off, and only what was signed: the commit, the inventory
   and the hosts with their steps. Any difference MUST pause it before anything starts.
 - **FR-005**: YOLO MUST, only while fully signed off, roll out a commit newer than the last one it rolled out,
-  and MUST only check on its schedule. Signing off MUST NOT itself start a rollout.
+  and MUST check on its schedule and then run, once per check, the hosts that check found drifted. A check
+  started by hand MUST only report. Signing off MUST NOT itself start a rollout.
 - **FR-006**: The number of sign-offs and the rule that the author can't sign MUST come from the workspace's approval
   policies. Auto and YOLO MUST need at least one sign-off, by passkey, even where the policies ask for none.
 - **FR-007**: A YOLO sign-off MUST come from a workspace admin or an instance owner or admin; other sign-offs from
@@ -196,8 +197,7 @@ next time counts, missed ones aren't made up.
 
 ## Assumptions
 
-- YOLO's schedule only checks. It reports drift and doesn't correct it, since the owner asked it to "check things on
-  a schedule"; Apply these changes, or Auto, corrects it.
+- YOLO corrects the drift its schedule finds (owner, 2026-12-22). A failed fix pauses it, like any failed run.
 - "The author" who triggers the full run is any operator, as for every run today.
 - Keel's own sync decides when git has changed; no new webhook is added.
 

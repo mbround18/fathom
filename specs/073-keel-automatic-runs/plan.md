@@ -44,7 +44,10 @@ Rust (axum, sqlx) in `apps/keel/server`, `crates/keel-core`, `crates/keel-protoc
 8. **Drift on the host**: a check marks it; a full check or a successful full run (no profile choice) clears it.
 9. **Apply these changes** is the normal converge preview with `expect_commit`; refused `check_outdated` if the binding
    has moved.
-10. **YOLO's schedule only checks** (owner's words: "check things on a schedule").
+10. **YOLO's schedule checks, then fixes** (owner, 2026-12-22). The poller starts one real run of the drifted hosts
+   when the latest turn is a scheduled check that found drift: nothing newer, not paused, held or re-signed since,
+   still drifted. No stored flag; it reads `automation_turns`, `check_results` and `hosts.drifted`. Sign-offs are
+   checked against the whole plan. A check by hand only reports.
 11. **A failed, cancelled or denied real run pauses** its automation (`run_failed`). Resume doesn't replay it.
 
 ## Data model: `0025_automations.sql`

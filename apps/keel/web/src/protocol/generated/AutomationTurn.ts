@@ -12,7 +12,8 @@ export type AutomationTurn = { id: string, at: string,
  */
 last_at: string, count: number, kind: AutomationTurnKind, 
 /**
- * Why it was skipped: `busy`, `late`, or a plan refusal's code.
+ * Why it was skipped: `busy`, `late`, or a plan refusal's code. On a run, `drift`: a check
+ * had found it.
  */
 reason: string | null, commit: string | null, run_id: string | null, 
 /**

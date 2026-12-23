@@ -116,6 +116,8 @@ describe('words', () => {
   it('says what a turn did', () => {
     expect(turnText(turn({ drift: { in_sync: 2, drifted: 1, unchecked: 0 } }))).toBe('Check: 1 drifted')
     expect(turnText(turn({ kind: 'skipped', reason: 'busy', count: 3 }))).toMatch(/^Skipped 3 times: /)
+    expect(turnText(turn({ kind: 'run' }))).toBe('Run')
+    expect(turnText(turn({ kind: 'run', reason: 'drift' }))).toBe('Run: fixes drift')
     expect(driftText({ in_sync: 3, drifted: 0, unchecked: 0 })).toBe('3 in sync')
   })
 
