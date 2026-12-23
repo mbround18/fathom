@@ -16,6 +16,9 @@ for (const size of WIDTHS) {
       await page.goto(`/automatic-runs/${a.id}`)
       await expect(page.locator('[data-stopped="awaiting_signoff"]')).toContainText('0 of the 1 sign-off')
       await expect(page.locator('[data-stopped]')).toContainText('someone who may approve runs here')
+      // The server refuses to pause what is not running yet.
+      await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0)
       await sound(page)
 
       await press(page, page.getByRole('button', { name: 'Review and sign off' }))

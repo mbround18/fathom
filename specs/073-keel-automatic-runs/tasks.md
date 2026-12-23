@@ -19,10 +19,10 @@
 
 ## Phase 3: Web
 
-- [ ] T010 [US1] Automatic runs list, editor, detail; report; Apply these changes
-- [ ] T011 [US2] [US3] Sign-off dialog, states and pause reasons, YOLO warning
-- [ ] T012 [US4] Pause all; drift on Hosts; origin on runs; audit sentences
-- [ ] T013 e2e `tests/e2e/s073`, one screenshot review at 360 and 1280 px
+- [x] T010 [US1] Automatic runs list, editor, detail; report; Apply these changes
+- [x] T011 [US2] [US3] Sign-off dialog, states and pause reasons, YOLO warning
+- [x] T012 [US4] Pause all; drift on Hosts; origin on runs; audit sentences
+- [x] T013 e2e `tests/e2e/s073`, one screenshot review at 360 and 1280 px
 
 ## Phase 4: Finish
 

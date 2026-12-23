@@ -175,20 +175,19 @@ function Detail({ automation: a, turns }: { automation: AutomationInfo; turns: r
                   {turnWord(spec.mode) === 'check' ? 'Check now' : 'Run now'}
                 </Button>
               )}
-              {a.state === 'paused' ? (
-                resumable(a) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      act(a, 'resume')
-                    }}
-                  >
-                    <CheckCircleIcon aria-hidden />
-                    Resume
-                  </Button>
-                )
-              ) : (
+              {resumable(a) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    act(a, 'resume')
+                  }}
+                >
+                  <CheckCircleIcon aria-hidden />
+                  Resume
+                </Button>
+              )}
+              {a.state === 'active' && (
                 <Button
                   size="sm"
                   variant="outline"
