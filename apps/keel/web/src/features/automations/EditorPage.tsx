@@ -102,7 +102,7 @@ function Choice({
         id={id}
         type="radio"
         name={group}
-        className="mt-1 shrink-0 accent-primary"
+        className="relative z-10 mt-1 shrink-0 accent-primary"
         checked={checked}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         onChange={onPick}
@@ -406,7 +406,7 @@ function Form({ workspace, editing, hosts, hostsFailed }: {
           htmlFor={`${id}-signoff`}
           hint={
             draft.mode === 'dry_run'
-              ? 'A dry run needs no sign-off. This counts only if the mode changes later.'
+              ? 'A dry run needs a sign-off only when an approval policy covers checks.'
               : 'When it runs out, the automatic run pauses until someone signs it off again.'
           }
         >
@@ -507,6 +507,7 @@ export default function EditorPage({ params }: { params: Params }) {
         <PageHeader
           id="automation-editor-title"
           title={id === null ? 'New automatic run' : 'Edit automatic run'}
+          guide={{ guide: 'automatic-runs', anchor: 'create-one' }}
           description="Nothing is saved until you have seen the plan and confirmed it."
         >
           <CurrentWorkspace load={nothing} />

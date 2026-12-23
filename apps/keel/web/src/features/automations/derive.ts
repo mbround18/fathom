@@ -176,7 +176,7 @@ const CANNOT_SIGN: Record<string, string> = {
   not_allowed: 'You can’t approve runs in this workspace, so you can’t sign this off.',
   needs_admin: 'Only a workspace admin can sign off a YOLO run.',
   author: 'You made its last change, so someone else has to sign it off.',
-  already_signed: 'You have signed it off.',
+  already_signed: 'You have signed it off. Renew that before it expires.',
   not_needed: 'It needs no sign-off.',
 }
 
@@ -267,6 +267,8 @@ export function refusalHint(refusal: Refusal): string | null {
       return 'Wait for the run in progress to finish, then try again.'
     case 'held':
       return 'Resume automatic runs for the workspace first.'
+    case 'plan_changed':
+      return 'Preview it again to see what it covers now.'
     case 'not_signed':
       return 'It needs its sign-offs first.'
     default:

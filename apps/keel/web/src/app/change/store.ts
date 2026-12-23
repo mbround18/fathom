@@ -40,6 +40,11 @@ export interface ChangeLook {
 
 export interface ProposeOptions extends ChangeLook {
   /** Carries out the preview with this instead of `Confirm`, for changes with their own command. */
+  /**
+   * The answer that means it is done, for a command whose `Confirmed` can still be followed by a
+   * refusal. Without it, `Confirmed` is that answer.
+   */
+  doneOn?: Event['type']
   confirmWith?: (preview_id: string, step_up: PasskeyAssertion | undefined) => Cmd
   /** Sees every event answering the `Preview*` command, for a plan sent beside the preview. */
   onPreviewReply?: (event: Event) => void
@@ -160,7 +165,7 @@ export const useChange = create<ChangeState>()((set, get) => {
       }
       const id = sendForChange(cmd, gen, (event) => {
         proposed?.onResult?.(event)
-        if (event.type === 'Confirmed') {
+        if (event.type === (proposed?.options.doneOn ?? 'Confirmed')) {
           apply(gen, { type: 'confirmed' })
         } else if (event.type === 'ApiTokenCreated') {
           apply(gen, { type: 'created', created: { token: event.data.token, secret: event.data.secret } })

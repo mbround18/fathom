@@ -19,6 +19,7 @@ export const GUIDE_SLUGS = [
   'receivers',
   'bindings',
   'repository',
+  'automatic-runs',
   'runs',
   'reviews',
   'inventory',

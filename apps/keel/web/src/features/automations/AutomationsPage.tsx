@@ -89,6 +89,7 @@ function List() {
       <PageHeader
         id="automations-title"
         title="Automatic runs"
+        guide={{ guide: 'automatic-runs' }}
         description="Check hosts for drift, or run their profiles, without starting each run by hand."
         actions={
           canAct &&
@@ -143,6 +144,7 @@ function List() {
       {!failed && empty && (
         <EmptyState
           page="automatic-runs"
+          guide={{ guide: 'automatic-runs', anchor: 'the-three-modes' }}
           icon={<ClockClockwiseIcon aria-hidden />}
           title={canAct ? 'Make the first automatic run' : 'No automatic runs yet'}
           reason="Pick hosts, a schedule and one of three modes. Dry run is the one to start with: it changes nothing."

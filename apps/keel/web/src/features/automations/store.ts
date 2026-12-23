@@ -62,6 +62,9 @@ export interface AutomationsState {
   hold: (workspace: string, held: boolean) => void
 }
 
+/** A refusal can still follow `Confirmed`: only this says it happened. */
+const DONE = 'AutomationChanged'
+
 const confirmWith = (preview_token: string, step_up: Extract<Cmd, { type: 'ConfirmAutomation' }>['data']['step_up'] | undefined): Cmd => ({
   type: 'ConfirmAutomation',
   data: { preview_token, step_up: step_up ?? null },
@@ -153,7 +156,7 @@ export const useAutomations = create<AutomationsState>()((set, get) => ({
       (event) => {
         if (event.type === 'AutomationChanged' && event.data.automation_id !== null) goTo(`${PATH}/${event.data.automation_id}`)
       },
-      { Detail, size: 'xl', confirmLabel: 'Save', confirmWith, onPreviewReply: keepPlan, explain: refusalHint },
+      { Detail, size: 'xl', confirmLabel: 'Save', confirmWith, doneOn: DONE, onPreviewReply: keepPlan, explain: refusalHint },
     )
   },
   act: (automation, action, Detail) => {
@@ -166,11 +169,12 @@ export const useAutomations = create<AutomationsState>()((set, get) => ({
       { type: 'PreviewAutomationAction', data: { automation_id: id, action } },
       (event) => {
         if (event.type === 'ConvergeStarted') goTo(`/runs/${event.data.run_id}`)
-        else if (action === 'delete' && event.type === 'Confirmed') goTo(PATH)
+        else if (action === 'delete' && event.type === 'AutomationChanged') goTo(PATH)
       },
       {
         confirmLabel: check ? 'Check now' : CONFIRM[action],
         confirmWith,
+        doneOn: DONE,
         onPreviewReply: keepPlan,
         explain: refusalHint,
         ...(signing ? { size: 'xl' as const, ...(Detail ? { Detail } : {}) } : {}),

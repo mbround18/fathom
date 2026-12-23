@@ -13,7 +13,7 @@
  *   fake does), revokes, answers `Confirmed` and `Host`, and pushes `HostState`.
  * - `connect(name)` stands in for the runner running the base profile with the token: the host is
  *   enrolled and pushed online, as `HostState` (the list has not seen it, so it re-lists).
- * - `ListHosts` honours `changed_outside`; `GetHost` answers `Host` with the host's reported runs
+ * - `ListHosts` honours `changed_outside` and `drift` (073); `GetHost` answers `Host` with the host's reported runs
  *   outside Keel. `reportOutside(name)` and `approveBaseline(name)` set and clear the flag as the
  *   server does, pushing `HostChangedOutside` (058 A2).
  */
@@ -166,9 +166,12 @@ export class FakeHosts {
   private respond(cmd: Cmd): Event[] | undefined {
     switch (cmd.type) {
       case 'ListHosts': {
-        const { workspace, changed_outside } = cmd.data
+        const { workspace, changed_outside, drift } = cmd.data
         const items = this.hosts.filter(
-          (h) => h.workspace === workspace && ((changed_outside ?? null) === null || h.changed_outside === changed_outside),
+          (h) =>
+            h.workspace === workspace &&
+            ((changed_outside ?? null) === null || h.changed_outside === changed_outside) &&
+            ((drift ?? null) === null || (h.drift?.drifted ?? false) === drift),
         )
         return [{ type: 'Hosts', data: { items } }]
       }

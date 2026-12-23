@@ -61,20 +61,22 @@ function SignOffs({ automation: a }: { automation: AutomationInfo }) {
           ))}
         </ul>
       )}
-      {cannot === null ? (
+      {cannot !== null && (
+        <p data-cannot-sign={a.cannot_sign} className="text-xs text-muted-foreground">
+          {cannot}
+        </p>
+      )}
+      {(cannot === null || a.cannot_sign === 'already_signed') && (
         <Button
           size="sm"
+          variant={cannot === null ? 'default' : 'outline'}
           onClick={() => {
             act(a, 'sign_off', PlanDetail)
           }}
         >
           <SealCheckIcon aria-hidden />
-          Review and sign off
+          {cannot === null ? 'Review and sign off' : 'Renew your sign-off'}
         </Button>
-      ) : (
-        <p data-cannot-sign={a.cannot_sign} className="text-xs text-muted-foreground">
-          {cannot}
-        </p>
       )}
     </section>
   )
@@ -157,6 +159,7 @@ function Detail({ automation: a, turns }: { automation: AutomationInfo; turns: r
       <PageHeader
         id="automation-title"
         title={spec.name}
+        guide={{ guide: 'automatic-runs' }}
         description={MODES.find((m) => m.mode === spec.mode)?.does ?? ''}
         actions={
           canAct && (
