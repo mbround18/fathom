@@ -10,6 +10,19 @@ import type { HostInfo } from '@/protocol/wire'
 
 export type Reach = 'all' | 'chosen'
 
+/** What the picker calls its hosts, for the thing they are picked for. */
+export interface HostPickerWords {
+  all: string
+  none: string
+  list: string
+}
+
+const JOB_WORDS: HostPickerWords = {
+  all: 'All hosts the job covers',
+  none: 'No enrolled host has one of this job’s profiles.',
+  list: 'Hosts to run on',
+}
+
 export function HostPicker({
   hosts,
   failed,
@@ -17,6 +30,7 @@ export function HostPicker({
   picked,
   leftOut,
   problem,
+  words = JOB_WORDS,
   onReach,
   onPicked,
 }: {
@@ -26,6 +40,7 @@ export function HostPicker({
   picked: ReadonlySet<string>
   leftOut: readonly string[]
   problem: string | null
+  words?: HostPickerWords
   onReach: (reach: Reach) => void
   onPicked: (names: ReadonlySet<string>) => void
 }) {
@@ -48,15 +63,15 @@ export function HostPicker({
   return (
     <fieldset data-run-hosts className="flex min-w-0 flex-col gap-1.5 text-xs">
       <legend className="mb-1 font-medium">Hosts</legend>
-      {radio('all', `All hosts the job covers${hosts ? ` (${String(hosts.length)})` : ''}`)}
+      {radio('all', `${words.all}${hosts ? ` (${String(hosts.length)})` : ''}`)}
       {radio('chosen', 'Chosen hosts')}
       {reach === 'chosen' && (
         <div className="flex min-w-0 flex-col gap-1.5 pl-5">
           {failed && <RefusalText refusal={failed} lead="Hosts could not be read." />}
           {!failed && hosts === null && <LoadState loading label="Loading hosts…" />}
-          {hosts?.length === 0 && <p className="text-muted-foreground">No enrolled host has one of this job’s profiles.</p>}
+          {hosts?.length === 0 && <p className="text-muted-foreground">{words.none}</p>}
           {hosts !== null && hosts.length > 0 && (
-            <ul aria-label="Hosts to run on" className="flex max-h-48 min-w-0 flex-col gap-2 overflow-y-auto border border-border p-2">
+            <ul aria-label={words.list} className="flex max-h-48 min-w-0 flex-col gap-2 overflow-y-auto border border-border p-2">
               {hosts.map((h) => (
                 <li key={h.id} className="flex min-w-0 items-center gap-2">
                   <Checkbox

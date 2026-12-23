@@ -32,7 +32,7 @@ export const WS_PARAM = 'ws'
  * The sections that act on one workspace, and their detail pages. Everything else (Teams, Users,
  * Settings, Audit, Migration, Account, Help) is instance-wide or personal.
  */
-export const WORKSPACE_PATHS: readonly string[] = ['/runs', '/reviews', '/bindings', '/repository', '/receivers', '/inventory', '/hosts']
+export const WORKSPACE_PATHS: readonly string[] = ['/runs', '/automatic-runs', '/reviews', '/bindings', '/repository', '/receivers', '/inventory', '/hosts']
 
 /** Whether `path` is a workspace page: one of `WORKSPACE_PATHS` or a page under one. */
 export function isWorkspacePath(path: string): boolean {

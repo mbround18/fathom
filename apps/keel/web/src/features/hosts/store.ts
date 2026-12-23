@@ -45,11 +45,16 @@ export interface HostsState {
   error: string | null
   /** List only hosts changed outside Keel. */
   changedOnly: boolean
+  /** Only hosts that no longer matched the repository when last checked (spec 073). */
+  driftedOnly: boolean
   /** The host whose detail is open, and its detail once it arrives. */
   open: string | null
   detail: HostDetail | null
   load: (workspace: string) => void
   setChangedOnly: (on: boolean) => void
+  setDriftedOnly: (on: boolean) => void
+  /** Shows every host again. */
+  clearFilters: () => void
   /** Opens `host`'s detail (`GetHost`); `null` closes it. */
   show: (host: string | null) => void
   /** Opens the shared change dialog to revoke `host`. */
@@ -70,10 +75,12 @@ function send(cmd: Cmd): boolean {
 }
 
 function list(workspace: string): void {
-  const changed_outside = useHosts.getState().changedOnly ? true : null
+  const { changedOnly, driftedOnly } = useHosts.getState()
+  const changed_outside = changedOnly ? true : null
+  const drift = driftedOnly ? true : null
   useHosts.setState({ failed: null })
   loadList(
-    { type: 'ListHosts', data: { workspace, profile: null, drift: null, changed_outside } },
+    { type: 'ListHosts', data: { workspace, profile: null, drift, changed_outside } },
     (event) => (event.type === 'Hosts' ? event.data.items : undefined),
     {
       loaded: (hosts) => {
@@ -94,6 +101,7 @@ export const useHosts = create<HostsState>()((set, get) => ({
   ssh: null,
   error: null,
   changedOnly: false,
+  driftedOnly: false,
   open: null,
   detail: null,
 
@@ -104,6 +112,16 @@ export const useHosts = create<HostsState>()((set, get) => ({
   },
   setChangedOnly: (on) => {
     set({ changedOnly: on })
+    const workspace = get().workspace
+    if (workspace) list(workspace)
+  },
+  setDriftedOnly: (on) => {
+    set({ driftedOnly: on })
+    const workspace = get().workspace
+    if (workspace) list(workspace)
+  },
+  clearFilters: () => {
+    set({ changedOnly: false, driftedOnly: false })
     const workspace = get().workspace
     if (workspace) list(workspace)
   },
@@ -134,9 +152,10 @@ onServerEvent(({ reply_to, event }) => {
     case 'Host': {
       const { host } = event.data
       if (host.workspace !== s.workspace) break
-      // Under the filter, a host no longer changed outside Keel leaves the list.
+      // Under a filter, a host it no longer matches leaves the list.
+      const out = (s.changedOnly && !host.changed_outside) || (s.driftedOnly && host.drift?.drifted !== true)
       const hosts =
-        s.changedOnly && !host.changed_outside ? s.hosts.filter((h) => h.id !== host.id) : upsert(s.hosts, host)
+        out ? s.hosts.filter((h) => h.id !== host.id) : upsert(s.hosts, host)
       useHosts.setState(s.open === host.id ? { hosts, detail: event.data } : { hosts })
       break
     }

@@ -16,8 +16,9 @@ import { useEffect, useId, useState } from 'react'
 import { useSession } from '@/app/session-store'
 import { canOperate } from '@/features/hosts/workspaces'
 import { ApprovalPanel, DecisionDialog } from '@/features/runs/ApprovalPanel'
+import { RunCheckReport } from '@/features/automations/CheckReportView'
 import { CheckBadge, RunChecks } from '@/features/runs/checks'
-import { ErrorLine, StateBadge } from '@/features/runs/parts'
+import { ErrorLine, StartedBy, StateBadge } from '@/features/runs/parts'
 import { active, short } from '@/features/runs/store'
 import type { ConvergeStepView, ConvergeView, RunInfo } from '@/protocol/wire'
 
@@ -195,6 +196,7 @@ export default function ConvergePage({ run }: { run: RunInfo }) {
           </span>
         }
       />
+      <StartedBy run={run} />
       {view?.retry_of && (
         <p data-retry-of className="text-xs text-muted-foreground">
           Retries{' '}
@@ -220,6 +222,7 @@ export default function ConvergePage({ run }: { run: RunInfo }) {
       {view ? (
         <>
           <Actions run={run} view={view} />
+          {run.check && finished(view) && <RunCheckReport run={run} />}
           <Matrix view={view} />
         </>
       ) : (

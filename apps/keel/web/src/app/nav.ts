@@ -5,6 +5,7 @@
  */
 import {
   BookOpenIcon,
+  ClockClockwiseIcon,
   ClockCounterClockwiseIcon,
   GearSixIcon,
   HardDrivesIcon,
@@ -20,12 +21,16 @@ import {
 
 import type { Me } from '@/protocol/wire'
 
+import type { Flag } from './flags'
+
 export interface Section {
   path: string
   label: string
   icon: Icon
   /** Whether this person sees the section; absent means everyone does (FR-004). */
   visible?: (me: Me) => boolean
+  /** The runtime flag it needs; hidden while that is off (spec 073). */
+  flag?: Flag
   /** A count chip beside the label, by what it counts (spec 064 US4). */
   badge?: 'approvals'
 }
@@ -44,6 +49,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Pipelines',
     sections: [
       { path: '/runs', label: 'Runs', icon: PlayIcon, badge: 'approvals' },
+      { path: '/automatic-runs', label: 'Automatic runs', icon: ClockClockwiseIcon, flag: 'automatic_runs' },
       { path: '/reviews', label: 'Reviews', icon: SealCheckIcon },
       { path: '/bindings', label: 'Bindings', icon: TreeStructureIcon },
       { path: '/repository', label: 'Repository', icon: BookOpenIcon },
@@ -76,12 +82,19 @@ export const SECTIONS: readonly Section[] = NAV_GROUPS.flatMap((g) => g.sections
 /**
  * The groups as this person sees them: each keeps the sections it may show, and a group left with
  * none is dropped with its heading and divider (FR-004). Signed out, a gated section is hidden.
- * `groups` is for tests: no section is gated yet.
+ * A section behind a runtime flag shows only while `flags` has it. `groups` is for tests.
  */
-export function visibleGroups(me: Me | null, groups: readonly NavGroup[] = NAV_GROUPS): NavGroup[] {
+export function visibleGroups(
+  me: Me | null,
+  groups: readonly NavGroup[] = NAV_GROUPS,
+  flags: readonly string[] = [],
+): NavGroup[] {
   return groups.map((g) => ({
     ...g,
-    sections: g.sections.filter((s) => s.visible === undefined || (me !== null && s.visible(me))),
+    sections: g.sections.filter(
+      (s) =>
+        (s.visible === undefined || (me !== null && s.visible(me))) && (s.flag === undefined || flags.includes(s.flag)),
+    ),
   })).filter((g) => g.sections.length > 0)
 }
 

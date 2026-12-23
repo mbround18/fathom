@@ -59,6 +59,7 @@ beforeEach(() => {
     ssh: null,
     error: null,
     changedOnly: false,
+    driftedOnly: false,
     open: null,
     detail: null,
   })
@@ -245,5 +246,23 @@ describe('hosts', () => {
 
     useHosts.getState().show(null)
     expect(useHosts.getState().detail).toBeNull()
+  })
+
+  it('lists only drifted hosts, and drops one a later check finds in sync (spec 073)', () => {
+    const s = signIn()
+    const drift = (drifted: boolean) => host({ drift: { drifted, checked_at: '2026-12-01T01:00:00Z', run_id: 'r-1' } })
+    useHosts.getState().load('w-1')
+    useHosts.getState().setDriftedOnly(true)
+    expect(lastCmd(s, 'ListHosts')?.cmd?.data).toEqual({ workspace: 'w-1', profile: null, drift: true, changed_outside: null })
+    answer(s, 'ListHosts', { type: 'Hosts', data: { items: [drift(true)] } })
+    useHosts.getState().show('h-1')
+    answer(s, 'GetHost', {
+      type: 'Host',
+      data: { host: drift(false), python_version: null, override_quorum: null, ledger_head: null, certs: [], outside_runs: [] },
+    })
+    expect(useHosts.getState().hosts).toEqual([])
+    useHosts.getState().clearFilters()
+    expect(lastCmd(s, 'ListHosts')?.cmd?.data).toMatchObject({ drift: null, changed_outside: null })
+    useHosts.getState().show(null)
   })
 })

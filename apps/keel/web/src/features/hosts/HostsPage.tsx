@@ -27,6 +27,7 @@ import {
   H2,
   H3,
   LABEL,
+  Link,
   LINK,
   LoadFailed,
   LoadState,
@@ -40,6 +41,7 @@ import {
   TermTip,
   Time,
   useReveal,
+  formatUtc,
   useSearchParam,
   type Column,
   type TabItem,
@@ -48,6 +50,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } f
 
 import { useChange } from '@/app/change/store'
 import { useOpenFromAddress } from '@/app/deep-link'
+import { useFlag } from '@/app/flags'
 import { useSession } from '@/app/session-store'
 import { CurrentWorkspace } from '@/app/WorkspacePicker'
 import { useCurrentWorkspace } from '@/app/workspace-store'
@@ -206,10 +209,46 @@ function AgeKey({ host }: { host: HostInfo }) {
   )
 }
 
-/** Narrows the list to hosts changed outside Keel. */
-function ChangedFilter() {
-  const on = useHosts((s) => s.changedOnly)
-  const set = useHosts((s) => s.setChangedOnly)
+/** Its latest check found something the repository would change (spec 073). */
+function DriftedBadge({ at }: { at: string }) {
+  return (
+    <span
+      data-drifted
+      title={`Checked ${formatUtc(at)}: the repository would change something on this host.`}
+      className="border border-status-warn/50 px-1.5 text-xs font-medium whitespace-nowrap text-status-warn"
+    >
+      Drifted
+    </span>
+  )
+}
+
+/** Whether the host still matches the repository, and when that was last checked (spec 073). */
+function DriftCard({ host }: { host: HostInfo }) {
+  const { drift } = host
+  if (!drift) return null
+  return (
+    <div data-host-drift={drift.drifted ? 'drifted' : 'in-sync'} className="flex min-w-0 flex-col gap-1">
+      <h3 className={H3}>Drift</h3>
+      <p>
+        {drift.drifted ? 'The repository would change something on this host.' : 'In sync with the repository.'} Checked{' '}
+        <Time at={drift.checked_at} relative />
+        {drift.run_id !== null && (
+          <>
+            {' '}
+            in{' '}
+            <Link to={`/runs/${drift.run_id}`} className={LINK}>
+              {drift.drifted ? 'this check' : 'this run'}
+            </Link>
+          </>
+        )}
+        .
+      </p>
+    </div>
+  )
+}
+
+/** Narrows the list to one kind of host. */
+function HostFilter({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
   const id = useId()
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs">
@@ -220,7 +259,7 @@ function ChangedFilter() {
           set(c === true)
         }}
       />
-      <label htmlFor={id}>Only hosts changed outside Keel</label>
+      <label htmlFor={id}>{label}</label>
     </div>
   )
 }
@@ -241,6 +280,7 @@ function HostDetailPanel() {
         <h2 className="min-w-0 font-mono text-sm break-all">{name}</h2>
         {detail && <StateBadge state={detail.host.state} />}
         {detail?.host.changed_outside && <ChangedBadge />}
+        {detail?.host.drift?.drifted && <DriftedBadge at={detail.host.drift.checked_at} />}
         {detail?.host.inventory_status === 'pending_inventory' && <PendingInventoryBadge />}
         {preapprovedBy !== null && <PreapprovedBadge by={preapprovedBy} />}
         <Button
@@ -257,6 +297,7 @@ function HostDetailPanel() {
       </div>
       {detail && (
         <div className="flex min-w-0 flex-col gap-5 p-3">
+          <DriftCard host={detail.host} />
           <HostZone host={detail.host} />
           <ProfilesCard host={detail.host} />
           <AgeKey host={detail.host} />
@@ -419,6 +460,11 @@ export default function HostsPage() {
   const revoke = useHosts((s) => s.revoke)
   const show = useHosts((s) => s.show)
   const changedOnly = useHosts((s) => s.changedOnly)
+  const driftedOnly = useHosts((s) => s.driftedOnly)
+  const setDriftedOnly = useHosts((s) => s.setDriftedOnly)
+  const clearFilters = useHosts((s) => s.clearFilters)
+  const automatic = useFlag('automatic_runs') === true
+  const filtered = changedOnly || driftedOnly
   const setChangedOnly = useHosts((s) => s.setChangedOnly)
   const loaded = useHosts((s) => s.loaded)
   const failed = useHosts((s) => s.failed)
@@ -478,6 +524,7 @@ export default function HostsPage() {
               {h.inventory_name}
             </button>
             {h.changed_outside && <ChangedBadge />}
+            {h.drift?.drifted && <DriftedBadge at={h.drift.checked_at} />}
             {h.inventory_status === 'pending_inventory' && <PendingInventoryBadge />}
             {h.preapproved_by !== null && <PreapprovedBadge by={h.preapproved_by} />}
           </span>
@@ -516,7 +563,7 @@ export default function HostsPage() {
     if (mintedCount > 0 && workspace) useHosts.getState().load(workspace)
   }, [mintedCount, workspace])
 
-  const variant = emptyVariant({ filtered: changedOnly, canAct: workspace !== null && canOperate(me, workspace) })
+  const variant = emptyVariant({ filtered, canAct: workspace !== null && canOperate(me, workspace) })
   // The guided state replaces the table only once the list has answered empty and unfiltered.
   const guided = !failed && loaded && hosts.length === 0 && variant !== 'no-match'
   // Revoking a host needs Administer (keel-server hosts.rs), more than enrolling one.
@@ -527,12 +574,12 @@ export default function HostsPage() {
   const selected = useMemo(() => hosts.filter((h) => picked.has(h.id)), [hosts, picked])
 
   const grouped = hasZones(zones ?? [], hosts)
-  const groups = grouped ? groupHosts(hosts, zones ?? [], relays ?? [], changedOnly) : []
+  const groups = grouped ? groupHosts(hosts, zones ?? [], relays ?? [], filtered) : []
   const empty = loaded ? (
     <NoMatch
       what="hosts"
       onClear={() => {
-        setChangedOnly(false)
+        clearFilters()
       }}
     />
   ) : (
@@ -541,7 +588,10 @@ export default function HostsPage() {
 
   const toolbar = (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-      <ChangedFilter />
+      <HostFilter label="Only hosts changed outside Keel" on={changedOnly} set={setChangedOnly} />
+      {(automatic || driftedOnly || hosts.some((h) => h.drift)) && (
+        <HostFilter label="Only drifted hosts" on={driftedOnly} set={setDriftedOnly} />
+      )}
       {canPick && (
         <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
           <ConvergeSelected hosts={selected} binding={primary} />

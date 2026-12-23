@@ -202,7 +202,15 @@ export default function RunsPage() {
             { key: 'commit', header: 'Commit', cell: (r) => <span className="font-mono">{short(r.commit)}</span> },
             { key: 'inventory', header: 'Inventory', cell: (r) => r.inventory },
             { key: 'hosts', header: 'Hosts', cell: (r) => <span className="tabular-nums">{r.hosts.length}</span> },
-            { key: 'trigger', header: 'Trigger', cell: (r) => r.trigger },
+            { key: 'trigger', header: 'Trigger', cell: (r) =>
+                r.automation ? (
+                  <Link to={`/automatic-runs/${r.automation.id}`} className={`${LINK} break-words`}>
+                    {r.automation.name}
+                  </Link>
+                ) : (
+                  r.trigger
+                ),
+            },
             { key: 'created', header: 'Created', cell: (r) => <Time at={r.created_at} relative /> },
           ]}
           empty={<LoadState loading label="Loading runs…" />}

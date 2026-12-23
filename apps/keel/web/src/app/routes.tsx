@@ -16,6 +16,10 @@ interface Route {
 const ROUTES: readonly Route[] = [
   { pattern: '/runs', page: lazy(() => import('@/features/runs/RunsPage')) },
   { pattern: '/runs/:id', page: lazy(() => import('@/features/runs/RunPage')) },
+  { pattern: '/automatic-runs', page: lazy(() => import('@/features/automations/AutomationsPage')) },
+  { pattern: '/automatic-runs/new', page: lazy(() => import('@/features/automations/EditorPage')) },
+  { pattern: '/automatic-runs/:id', page: lazy(() => import('@/features/automations/AutomationPage')) },
+  { pattern: '/automatic-runs/:id/edit', page: lazy(() => import('@/features/automations/EditorPage')) },
   { pattern: '/reviews', page: lazy(() => import('@/features/reviews/ReviewsPage')) },
   { pattern: '/bindings', page: lazy(() => import('@/features/bindings/BindingsPage')) },
   { pattern: '/repository', page: lazy(() => import('@/features/repository/RepositoryPage')) },

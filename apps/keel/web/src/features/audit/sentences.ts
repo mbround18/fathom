@@ -101,6 +101,10 @@ export class Entry {
     return this.named('run', 'a run', (id) => `/runs/${id}`)
   }
 
+  get automation(): Part {
+    return this.named('automation', str(this.e.target.name) ?? this.c('name') ?? 'an automatic run', (id) => `/automatic-runs/${id}`)
+  }
+
   get binding(): Part {
     return this.named('binding', 'a binding', (id) => `/bindings?binding=${id}`)
   }
@@ -173,6 +177,17 @@ export const SENTENCES: Record<AuditKind, (x: Entry) => Part[]> = {
   // API tokens
   api_token_create: (x) => s`created the API token ${x.t('name', 'a token')}`,
   api_token_revoke: (x) => s`revoked the API token ${x.t('name', 'a token')}`,
+  // Automatic runs (spec 073)
+  'automation.create': (x) => s`made the automatic run ${x.automation}`,
+  'automation.delete': (x) => s`deleted the automatic run ${x.automation}`,
+  'automation.hold': (x) => s`paused all automatic runs in ${x.workspace}`,
+  'automation.pause': (x) => s`paused the automatic run ${x.automation}${why(x)}`,
+  'automation.release': (x) => s`resumed automatic runs in ${x.workspace}`,
+  'automation.resume': (x) => s`resumed the automatic run ${x.automation}`,
+  'automation.sign_off': (x) => s`signed off the automatic run ${x.automation}`,
+  'automation.skip': (x) => s`skipped a turn of the automatic run ${x.automation}${why(x)}`,
+  'automation.start': (x) => s`started a turn of the automatic run ${x.automation}`,
+  'automation.update': (x) => s`changed the automatic run ${x.automation}`,
   // Bindings
   'binding.required_checks_set': (x) => s`set the required checks on ${x.binding}`,
   binding_created: (x) => s`bound ${x.binding}`,

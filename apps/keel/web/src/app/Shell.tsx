@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@companion/ui'
 import { Link, navigate, NavShell, usePath, type NavGroup, type NavItem } from '@companion/ui/kit'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 
 import { BRAND_GLYPH, BRAND_NAME } from '@/brand'
 import { approvesSomewhere } from '@/features/hosts/workspaces'
@@ -31,6 +31,7 @@ import { showsSettings } from '@/features/settings/tabs'
 import { showDot, useUpdates } from '@/features/settings/updates'
 import { ChangeDialog } from '@/app/change/ChangeDialog'
 
+import { useFlags } from './flags'
 import { ACCOUNT_PASSKEYS, ACCOUNT_SIGN_IN, ACCOUNT_TOKENS, HELP, HOME, SETTINGS, visibleGroups, type Section } from './nav'
 import { useSession } from './session-store'
 import { WorkspaceSwitcher, WorkspaceSwitchNotice } from './WorkspaceSwitcher'
@@ -63,7 +64,8 @@ function useNav(): { groups: NavGroup[]; pinned: NavItem | undefined } {
   const role = useSession((s) => s.me?.instance_role)
   const waiting = useApprovals((s) => (approvesSomewhere(me) ? s.total : 0))
   const dot = useUpdates((s) => showDot(me, s.status))
-  const groups = visibleGroups(me).map((g) => ({
+  const flags = useFlags((s) => s.on)
+  const groups = visibleGroups(me, undefined, flags ?? []).map((g) => ({
     id: g.id,
     label: g.label,
     items: g.sections.map((s) => navItem(s, waiting)),
@@ -167,6 +169,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const dialog = usePasskeys((s) => s.dialog !== null)
   const path = usePath()
   const { groups, pinned } = useNav()
+  const signedIn = useSession((s) => s.me !== null)
+  const loadFlags = useFlags((s) => s.load)
+  useEffect(() => {
+    if (signedIn && connection === 'open') loadFlags()
+  }, [signedIn, connection, loadFlags])
 
   return (
     <NavShell

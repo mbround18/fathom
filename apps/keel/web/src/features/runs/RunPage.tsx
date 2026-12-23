@@ -25,7 +25,7 @@ import { when } from '@/features/settings/updates'
 
 import { ApprovalPanel, DecisionDialog } from './ApprovalPanel'
 import { CheckBadge, RunChecks } from './checks'
-import { ErrorLine, StateBadge } from './parts'
+import { ErrorLine, StartedBy, StateBadge } from './parts'
 import { narrowedText, skipText } from './run-068'
 import { hostRefusalText, active, reasonText, short, useRuns } from './store'
 
@@ -179,6 +179,7 @@ function Header({ run }: { run: RunInfo }) {
       >
         {workspace && <WorkspaceMark workspace={workspace} />}
       </PageHeader>
+      <StartedBy run={run} />
       {run.newer_inventory_revision && (
         <p role="note" aria-label="Newer inventory" className="border border-status-warn/50 px-3 py-2 text-xs text-status-warn">
           This run used an older revision: a newer revision of inventory {run.inventory} exists, and the next run uses

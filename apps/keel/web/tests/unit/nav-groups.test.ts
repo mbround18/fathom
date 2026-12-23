@@ -10,7 +10,7 @@ const labels = (g: NavGroup) => g.sections.map((s) => s.label)
 describe('nav groups', () => {
   it('has three groups in order, each with its sections in order', () => {
     expect(NAV_GROUPS.map((g) => [g.id, g.label, labels(g)])).toEqual([
-      ['pipelines', 'Pipelines', ['Runs', 'Reviews', 'Bindings', 'Repository', 'Receivers']],
+      ['pipelines', 'Pipelines', ['Runs', 'Automatic runs', 'Reviews', 'Bindings', 'Repository', 'Receivers']],
       ['infrastructure', 'Infrastructure', ['Inventory', 'Hosts']],
       ['administration', 'Administration', ['Teams', 'Users', 'Audit']],
     ])
@@ -20,6 +20,7 @@ describe('nav groups', () => {
     expect(SECTIONS).toEqual(NAV_GROUPS.flatMap((g) => g.sections))
     expect(SECTIONS.map((s) => s.path)).toEqual([
       '/runs',
+      '/automatic-runs',
       '/reviews',
       '/bindings',
       '/repository',
@@ -32,9 +33,14 @@ describe('nav groups', () => {
     ])
   })
 
-  it('shows every group and section while none is gated', () => {
-    expect(visibleGroups(ME)).toEqual(NAV_GROUPS)
-    expect(visibleGroups(null)).toEqual(NAV_GROUPS)
+  it('shows every group and section while none is gated and every flag is on', () => {
+    expect(visibleGroups(ME, NAV_GROUPS, ['automatic_runs'])).toEqual(NAV_GROUPS)
+    expect(visibleGroups(null, NAV_GROUPS, ['automatic_runs'])).toEqual(NAV_GROUPS)
+  })
+
+  it('hides only a section whose flag the server does not report', () => {
+    const paths = visibleGroups(ME).flatMap((g) => g.sections.map((s) => s.path))
+    expect(paths).toEqual(SECTIONS.map((s) => s.path).filter((p) => p !== '/automatic-runs'))
   })
 
   describe('with gated sections', () => {
@@ -55,7 +61,7 @@ describe('nav groups', () => {
     })
 
     it('keeps them when visible says yes', () => {
-      const seen = visibleGroups({ ...ME, instance_role: 'owner' }, groups)
+      const seen = visibleGroups({ ...ME, instance_role: 'owner' }, groups, ['automatic_runs'])
       expect(seen.map((g) => [g.id, labels(g)])).toEqual(NAV_GROUPS.map((g) => [g.id, labels(g)]))
     })
 
