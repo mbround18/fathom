@@ -40,7 +40,7 @@ report with every host in one of three groups:
 - **Drifted**, with the tasks that would change something. The report names the tasks only; open the
   run for the details.
 - **In sync**: a real run would change nothing.
-- **Unchecked**: the check could not finish there, so it says nothing about drift. The report names
+- **Couldn't check**: the check could not finish there, so it says nothing about drift. The report names
   the step that failed.
 
 **Hosts** marks the hosts that have drifted. The mark goes when a full run succeeds on the host, or
@@ -93,7 +93,7 @@ history on its page says so. It also skips when automatic runs are paused for th
 a weekday time is more than an hour late, for example because Keel was down. YOLO keeps trying to
 roll out a commit until the hosts are free.
 
-**Run now** takes a turn at once: a real run for Auto, a check for the other two.
+To take a turn at once, choose **Run now** for Auto, or **Check now** for the other two.
 
 ## Audit
 
