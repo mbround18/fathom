@@ -40,6 +40,9 @@ Keel runs the jobs for those profiles on each host, one after another. The Runs 
 **converge**. If a step fails, open it and choose **Retry failed steps**: the retry keeps your choice
 of profiles.
 
+To do this on a schedule, or whenever the repository changes, set up an
+[automatic run](automatic-runs.md).
+
 ### Upgrade a host
 
 **Upgrade…** starts the job named `upgrade` from `.keel/jobs.yaml` on the hosts you selected, or on

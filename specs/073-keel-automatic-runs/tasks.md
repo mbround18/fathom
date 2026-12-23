@@ -26,5 +26,5 @@
 
 ## Phase 4: Finish
 
-- [ ] T014 Guide `docs/guides/keel/automatic-runs.md`, links, configuration reference
+- [x] T014 Guide `docs/guides/keel/automatic-runs.md`, links, configuration reference
 - [ ] T015 `keel` gate, merge
