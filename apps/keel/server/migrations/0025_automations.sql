@@ -29,6 +29,12 @@ create table automations (
     next_at timestamptz not null,
     -- YOLO: the last commit rolled out, or the one it was signed off at.
     rolled_commit text,
+    -- As last planned: the sign-offs the policies ask for, and a digest of what would run.
+    needed smallint not null,
+    four_eyes boolean not null,
+    fingerprint text not null,
+    -- The failed run it was last paused for, so that resuming does not pause it again.
+    settled_run_id uuid,
     created_at timestamptz not null,
     updated_at timestamptz not null,
     unique (workspace_id, name),
@@ -85,6 +91,8 @@ alter table runs drop constraint runs_trigger_check;
 alter table runs add constraint runs_trigger_check
     check (trigger in ('delivery', 'poll', 'manual', 'api', 'workflow', 'automatic'));
 alter table runs add column automation_id uuid references automations (id) on delete set null;
+-- Whose sign-offs carried it, by name at the time.
+alter table runs add column automation_signers text[] not null default '{}';
 create index runs_automation on runs (automation_id, created_at desc)
     where automation_id is not null;
 

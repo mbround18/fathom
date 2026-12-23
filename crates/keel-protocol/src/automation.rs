@@ -178,6 +178,8 @@ pub struct AutomationRef {
     #[ts(type = "string")]
     pub id: Uuid,
     pub name: String,
+    /// Whose sign-offs carried the run, by name; empty when it needed none.
+    pub signed_by: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

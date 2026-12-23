@@ -1671,8 +1671,12 @@ async fn try_finish(app: &AppState, run: Uuid) -> Result<Option<Uuid>, sqlx::Err
         return Ok(parent);
     }
     if kind == "converge" {
-        finish_converge(app, &mut tx, run, workspace, &state).await?;
+        let ended = finish_converge(&mut tx, run, workspace, &state).await?;
         tx.commit().await?;
+        if let Some(next) = ended {
+            push_state(app, workspace, run, next);
+            crate::automations::run_ended(app, workspace, run).await;
+        }
         return Ok(None);
     }
     let hosts: Vec<(String,)> = sqlx::query_as("select state from run_hosts where run_id = $1")
@@ -1737,18 +1741,17 @@ async fn try_finish(app: &AppState, run: Uuid) -> Result<Option<Uuid>, sqlx::Err
 
 /// Ends a converge parent once none of its hosts is waiting or holding (spec 068).
 async fn finish_converge(
-    app: &AppState,
     tx: &mut PgConnection,
     run: Uuid,
     workspace: Uuid,
     state: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<Option<core_run::RunStatus>, sqlx::Error> {
     let from: RunState = state.parse().unwrap_or(RunState::Failed);
     if !matches!(from, RunState::Queued | RunState::Running) {
-        return Ok(());
+        return Ok(None);
     }
     let Some((next, summary)) = crate::converge::outcome(tx, run).await? else {
-        return Ok(());
+        return Ok(None);
     };
     sqlx::query(
         "update runs set state = $2, state_reason = $3, ended_at = now(), summary = $4 \
@@ -1773,8 +1776,8 @@ async fn finish_converge(
         },
     )
     .await?;
-    push_state(app, workspace, run, next);
-    Ok(())
+    crate::automations::record_results(tx, run).await?;
+    Ok(Some(next))
 }
 
 /// Audits how a Keel update run ended (spec 061 FR-019): `keel_update_result`, with the digest

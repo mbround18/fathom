@@ -3,4 +3,8 @@
 /**
  * The automation a run came from.
  */
-export type AutomationRef = { id: string, name: string, };
+export type AutomationRef = { id: string, name: string, 
+/**
+ * Whose sign-offs carried the run, by name; empty when it needed none.
+ */
+signed_by: Array<string>, };

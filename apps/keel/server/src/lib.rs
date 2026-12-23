@@ -4,6 +4,7 @@
 pub mod api;
 pub mod approvals;
 pub mod audit;
+pub mod automations;
 pub mod bindings;
 pub mod checks;
 pub mod config;

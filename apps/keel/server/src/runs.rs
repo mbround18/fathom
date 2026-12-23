@@ -1577,6 +1577,8 @@ const RUN_COLUMNS: &str = "r.id, r.workspace_id, r.binding_id, r.job_id, r.job_n
      (select jsonb_agg(jsonb_build_object('context', c.context, 'state', c.state, \
          'target_url', c.target_url) order by c.context) \
        from run_check_states c where c.run_id = r.id) as checks, \
+     (select jsonb_build_object('id', au.id, 'name', au.name, 'signed_by', r.automation_signers) \
+       from automations au where au.id = r.automation_id) as automation, \
      (select coalesce(jsonb_agg(jsonb_build_object( \
          'user', a.approver_user_id, \
          'name', case when u.id is null \
@@ -1680,6 +1682,7 @@ struct RunRow {
     parent_run_id: Option<Uuid>,
     narrowed_by: Option<Vec<String>>,
     checks: Option<Value>,
+    automation: Option<Value>,
     answers: Value,
 }
 
@@ -1718,6 +1721,7 @@ impl RunRow {
             parent_run: self.parent_run_id,
             narrowed_by: self.narrowed_by,
             checks: self.checks.and_then(|c| serde_json::from_value(c).ok()),
+            automation: self.automation.and_then(|a| serde_json::from_value(a).ok()),
         }
     }
 }

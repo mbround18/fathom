@@ -68,7 +68,7 @@ Additive except the widened `runs.trigger` check. An older image refuses to star
 
 ```text
 ListAutomations {workspace_id}                       -> Automations {workspace_id, held, automations}
-GetAutomation {automation_id}                        -> AutomationDetail {automation, turns, report?}
+GetAutomation {automation_id}                        -> Automation {automation, turns, report?}
 GetCheckReport {run_id}                              -> CheckReport
 PreviewAutomationSave {workspace_id, automation_id?, spec}  -> AutomationPlan {preview_token, plan, next_at, ...}, Preview
 PreviewAutomationAction {automation_id, action: sign_off|pause|resume|delete|run_now} -> Preview (+ AutomationPlan for sign_off)

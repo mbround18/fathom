@@ -86,6 +86,14 @@ pub fn authorize(caller: &Caller, cmd: &Cmd) -> Result<(), Refused> {
         | Cmd::ConfirmConvergeRetry { .. }
         | Cmd::CancelConverge { .. }
         | Cmd::GetConverge { .. } => Ok(()),
+        // Automatic runs (spec 073): checked in the handler, on the object's workspace.
+        Cmd::ListAutomations { .. }
+        | Cmd::GetAutomation { .. }
+        | Cmd::GetCheckReport { .. }
+        | Cmd::PreviewAutomationSave { .. }
+        | Cmd::PreviewAutomationAction { .. }
+        | Cmd::PreviewAutomationsHold { .. }
+        | Cmd::ConfirmAutomation { .. } => Ok(()),
         // Bindings and receivers (US1): each checks its capability on the object's workspace,
         // which needs the database, so the check runs in the handler.
         Cmd::ListBindings { .. }
@@ -443,6 +451,13 @@ pub async fn dispatch(app: &AppState, req: &Request<'_>, env: CmdEnvelope) -> Ve
         | Cmd::ConfirmConvergeRetry { .. }
         | Cmd::CancelConverge { .. }
         | Cmd::GetConverge { .. }) => crate::converge::handle(app, req, other).await,
+        other @ (Cmd::ListAutomations { .. }
+        | Cmd::GetAutomation { .. }
+        | Cmd::GetCheckReport { .. }
+        | Cmd::PreviewAutomationSave { .. }
+        | Cmd::PreviewAutomationAction { .. }
+        | Cmd::PreviewAutomationsHold { .. }
+        | Cmd::ConfirmAutomation { .. }) => crate::automations::handle(app, req, other).await,
         Cmd::GetVerification => passkeys::get_verification(app, req).await,
         Cmd::PasskeyBegin { purpose } => passkeys::begin(app, req, purpose).await,
         Cmd::PasskeyFinish(response) => passkeys::finish(app, req, response).await,

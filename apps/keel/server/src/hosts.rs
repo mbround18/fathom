@@ -581,15 +581,12 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
             if let Err(d) = require(app, req, "list_hosts", Capability::View, workspace).await {
                 return d;
             }
-            // Drift is not tracked yet: no host is known to have drifted.
-            if drift == Some(true) {
-                return vec![Event::Hosts { items: Vec::new() }];
-            }
             match list(
                 app,
                 workspace,
                 profile.as_ref().map(|p| p.as_str()),
                 changed_outside,
+                drift,
             )
             .await
             {
@@ -709,7 +706,8 @@ const HOST_COLUMNS: &str = "h.id, h.workspace_id, h.inventory_name, h.state, h.a
        and s.dismissed_at is null) as suggestions, \
      (select u.display_name from join_requests j join users u on u.id = j.decided_by \
        where j.host_id = h.id and j.via_preapproval and j.state = 'accepted' \
-       limit 1) as preapproved_by";
+       limit 1) as preapproved_by, \
+     h.drifted, h.drift_checked_at, h.drift_run_id";
 
 #[derive(sqlx::FromRow)]
 struct HostRow {
@@ -734,6 +732,9 @@ struct HostRow {
     last_path: Option<serde_json::Value>,
     suggestions: i64,
     preapproved_by: Option<String>,
+    drifted: Option<bool>,
+    drift_checked_at: Option<OffsetDateTime>,
+    drift_run_id: Option<Uuid>,
 }
 
 impl HostRow {
@@ -777,6 +778,14 @@ impl HostRow {
             suggestions: u16::try_from(self.suggestions).unwrap_or(u16::MAX),
             // Spec 070 US2 (T033).
             preapproved_by: self.preapproved_by.clone(),
+            drift: self
+                .drifted
+                .zip(self.drift_checked_at)
+                .map(|(drifted, at)| keel_protocol::HostDrift {
+                    drifted,
+                    checked_at: ts(at),
+                    run_id: self.drift_run_id,
+                }),
         }
     }
 }
@@ -786,18 +795,21 @@ async fn list(
     workspace: Uuid,
     profile: Option<&str>,
     changed_outside: Option<bool>,
+    drift: Option<bool>,
 ) -> Result<Vec<HostInfo>, sqlx::Error> {
     let rows: Vec<HostRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select {HOST_COLUMNS} from hosts h where h.workspace_id = $1 \
          and ($2::text is null or exists (select 1 from host_profiles hp \
            join profiles p on p.id = hp.profile_id where hp.host_id = h.id and p.name = $2)) \
          and ($4::boolean is null or h.changed_outside = $4) \
+         and ($5::boolean is null or coalesce(h.drifted, false) = $5) \
          order by h.inventory_name limit $3"
     )))
     .bind(workspace)
     .bind(profile)
     .bind(LIST_LIMIT)
     .bind(changed_outside)
+    .bind(drift)
     .fetch_all(&app.db)
     .await?;
     let listing = crate::repo_catalog::listing(&app.db, workspace).await?;

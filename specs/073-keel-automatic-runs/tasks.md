@@ -4,18 +4,18 @@
 
 ## Phase 1: Contract
 
-- [ ] T001 Pure rules, tests first: `crates/keel-core/src/automation.rs` (FR-002, FR-004 to FR-010, FR-013)
-- [ ] T002 Wire types, commands, events, audit kinds, round-trip tests, bindings: `crates/keel-protocol`
-- [ ] T003 Migration `0025_automations.sql`; `KEEL_AUTOMATIC_RUNS` (FR-019)
+- [x] T001 Pure rules, tests first: `crates/keel-core/src/automation.rs` (FR-002, FR-004 to FR-010, FR-013)
+- [x] T002 Wire types, commands, events, audit kinds, round-trip tests, bindings: `crates/keel-protocol`
+- [x] T003 Migration `0025_automations.sql`; `KEEL_AUTOMATIC_RUNS` (FR-019)
 
 ## Phase 2: Server
 
-- [ ] T004 [US1] Check results and host drift when a converge ends (FR-013, FR-015)
-- [ ] T005 [US1] `expect_commit`, `Origin` on converge creation (FR-014, FR-017)
-- [ ] T006 [US1] Save, list, get, schedule and the dry-run turn (FR-001 to FR-003)
-- [ ] T007 [US2] Sign-off, Auto turns, pauses (FR-004, FR-006, FR-008 to FR-012)
-- [ ] T008 [US3] YOLO rollouts and checks (FR-005, FR-007)
-- [ ] T009 [US4] Pause, resume, delete, run now, workspace hold, audit (FR-016, FR-018)
+- [x] T004 [US1] Check results and host drift when a converge ends (FR-013, FR-015)
+- [x] T005 [US1] `expect_commit`, `Origin` on converge creation (FR-014, FR-017)
+- [x] T006 [US1] Save, list, get, schedule and the dry-run turn (FR-001 to FR-003)
+- [x] T007 [US2] Sign-off, Auto turns, pauses (FR-004, FR-006, FR-008 to FR-012)
+- [x] T008 [US3] YOLO rollouts and checks (FR-005, FR-007)
+- [x] T009 [US4] Pause, resume, delete, run now, workspace hold, audit (FR-016, FR-018)
 
 ## Phase 3: Web
 

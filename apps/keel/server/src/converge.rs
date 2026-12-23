@@ -86,20 +86,20 @@ pub async fn handle(app: &AppState, req: &Request<'_>, cmd: Cmd) -> Vec<Event> {
 // ---- planning --------------------------------------------------------------------------------
 
 /// What a converge would do, as previewed and as made.
-struct Planned {
+pub(crate) struct Planned {
     workspace: Uuid,
     binding: Uuid,
-    commit: String,
+    pub(crate) commit: String,
     signed_mode: bool,
     check: bool,
     /// The profiles the operator kept (spec 072), sorted; `None` runs every assigned one.
-    chosen: Option<Vec<String>>,
-    revision: Uuid,
+    pub(crate) chosen: Option<Vec<String>>,
+    pub(crate) revision: Uuid,
     inventory: String,
-    hosts: Vec<HostPlan>,
-    terms: core::ApprovalTerms,
-    replaces: Vec<Uuid>,
-    blocked_by: Vec<Uuid>,
+    pub(crate) hosts: Vec<HostPlan>,
+    pub(crate) terms: core::ApprovalTerms,
+    pub(crate) replaces: Vec<Uuid>,
+    pub(crate) blocked_by: Vec<Uuid>,
     /// Signed mode: each child's early check, in [`Planned::jobs`] order (empty otherwise).
     reviews: Vec<ChildReview>,
 }
@@ -134,7 +134,7 @@ fn jobs_of<'a>(hosts: impl Iterator<Item = &'a HostPlan>) -> Vec<(String, Vec<Na
 
 impl Planned {
     /// The hosts that will run: no refusal and at least one step.
-    fn runnable(&self) -> impl Iterator<Item = &HostPlan> {
+    pub(crate) fn runnable(&self) -> impl Iterator<Item = &HostPlan> {
         self.hosts.iter().filter(|h| runnable(h))
     }
 
@@ -143,7 +143,7 @@ impl Planned {
         self.reviews.iter().any(|r| !r.groups.is_empty())
     }
 
-    fn plan(&self) -> ConvergePlan {
+    pub(crate) fn plan(&self) -> ConvergePlan {
         ConvergePlan {
             binding_id: self.binding,
             commit: self.commit.clone(),
@@ -177,7 +177,7 @@ impl Planned {
 }
 
 /// A refusal as an `OpError` code and message.
-type Refused = (&'static str, String);
+pub(crate) type Refused = (&'static str, String);
 
 /// A host: its id and inventory name.
 type Named = (Uuid, String);
@@ -208,7 +208,7 @@ fn nothing_to_run(hosts: &[HostPlan]) -> Refused {
 }
 
 /// Plans a converge of `target` at `commit` (the binding's newest when `None`).
-async fn plan(
+pub(crate) async fn plan(
     app: &AppState,
     workspace: Uuid,
     target: &ConvergeTarget,
@@ -245,6 +245,14 @@ async fn plan(
             return Ok(Err((
                 "binding_disabled",
                 "The binding is disabled.".to_owned(),
+            )));
+        }
+        if target.expect_commit.is_some() && target.expect_commit != last {
+            return Ok(Err((
+                "check_outdated",
+                "The repository has changed since this check. Check again to see what would \
+                 change now."
+                    .to_owned(),
             )));
         }
         let Some(commit) = commit.or(last) else {
@@ -611,7 +619,7 @@ async fn open_converges(
 
 // ---- previews --------------------------------------------------------------------------------
 
-fn pending<F, Fut>(f: F) -> PendingOp
+pub(crate) fn pending<F, Fut>(f: F) -> PendingOp
 where
     F: FnOnce(AppState, Caller) -> Fut + Send + 'static,
     Fut: Future<Output = Vec<Event>> + Send + 'static,
@@ -671,6 +679,7 @@ async fn preview_retry(app: &AppState, req: &Request<'_>, run: Uuid, replan: boo
         hosts: TargetSelection::Hosts { ids },
         check,
         profiles,
+        expect_commit: None,
     };
     respond(
         app,
@@ -741,9 +750,12 @@ async fn respond(
         match create(
             &app,
             &caller.actor(),
-            Some(caller.user.id),
+            &Origin {
+                user: Some(caller.user.id),
+                retry_of,
+                ..Origin::default()
+            },
             &planned,
-            retry_of,
         )
         .await
         {
@@ -778,16 +790,34 @@ async fn respond(
 
 // ---- making ----------------------------------------------------------------------------------
 
+/// What a converge was started by.
+#[derive(Default)]
+pub(crate) struct Origin {
+    pub user: Option<Uuid>,
+    pub retry_of: Option<Uuid>,
+    /// Spec 073: the automatic run, and whose sign-offs carry it.
+    pub automation: Option<(Uuid, Vec<String>)>,
+}
+
 /// Makes the converge: replaces held ones on the same hosts, then records the parent, a child
 /// run per job (each pinned), each host's steps and holds, and queues the first steps when no
 /// approval is needed.
-async fn create(
+pub(crate) async fn create(
     app: &AppState,
     actor: &Actor,
-    user: Option<Uuid>,
+    origin: &Origin,
     p: &Planned,
-    retry_of: Option<Uuid>,
 ) -> Result<Result<Uuid, Refused>, sqlx::Error> {
+    let (user, retry_of) = (origin.user, origin.retry_of);
+    let trigger = if origin.automation.is_some() {
+        "automatic"
+    } else {
+        "manual"
+    };
+    let (automation, signers) = match &origin.automation {
+        Some((id, names)) => (Some(*id), names.clone()),
+        None => (None, Vec::new()),
+    };
     let id = Uuid::now_v7();
     let jobs = p.jobs();
     let children: Vec<(Uuid, String, Vec<Named>)> = jobs
@@ -848,14 +878,15 @@ async fn create(
         .await?;
     }
     sqlx::query(
-        "insert into runs (id, workspace_id, kind, job_id, binding_id, job_name, trigger, \
+        "insert into runs (id, workspace_id, kind, job_id, binding_id, job_name, \
          requested_by, commit, inventory_revision_id, inventory_name, resolved_hosts, \
          signed_mode, check_mode, retry_of, state, queued_at, summary, params, \
-         approvals_needed, four_eyes, approval_expires_at, converge_profiles) \
-         values ($1, $2, 'converge', null, $3, 'converge', 'manual', $4, $5, $6, $7, $8, $9, \
+         approvals_needed, four_eyes, approval_expires_at, converge_profiles, \
+         trigger, automation_id, automation_signers) \
+         values ($1, $2, 'converge', null, $3, 'converge', $4, $5, $6, $7, $8, $9, \
          $10, $11, $17, case when $17 = 'queued' then now() end, $13, '{}', \
          case when $18 then $14 end, case when $18 then $15 end, \
-         case when $18 then now() + $16 * interval '1 second' end, $19)",
+         case when $18 then now() + $16 * interval '1 second' end, $19, $20, $21, $22)",
     )
     .bind(id)
     .bind(p.workspace)
@@ -879,6 +910,9 @@ async fn create(
     // `created_at` + TTL and starts when review ends (as `checks::release` reads it).
     .bind(p.terms.requires_approval)
     .bind(&p.chosen)
+    .bind(trigger)
+    .bind(automation)
+    .bind(&signers)
     .execute(&mut *tx)
     .await?;
     if status.state == RunState::WaitingChecks {
@@ -895,12 +929,12 @@ async fn create(
             "insert into runs (id, workspace_id, parent_run_id, job_id, binding_id, job_name, \
              trigger, requested_by, commit, inventory_revision_id, inventory_name, \
              resolved_hosts, signed_mode, check_mode, state, queued_at, summary, params, \
-             four_eyes) \
+             four_eyes, automation_id, automation_signers) \
              values ($1, $2, $3, (select j.id from jobs j where j.binding_id = $4 \
-               and j.name = $5 and j.removed_at_commit is null), $4, $5, 'manual', $6, $7, $8, \
+               and j.name = $5 and j.removed_at_commit is null), $4, $5, $16, $6, $7, $8, \
                $9, $10, $11, $12, case when $14 then 'needs_review' else 'queued' end, \
                case when $14 then null else now() end, $13, '{}', \
-               case when $14 then $15 end)",
+               case when $14 then $15 end, $17, $18)",
         )
         .bind(child)
         .bind(p.workspace)
@@ -917,6 +951,9 @@ async fn create(
         .bind(json!(RunSummary::default()))
         .bind(in_review)
         .bind(p.terms.four_eyes)
+        .bind(trigger)
+        .bind(automation)
+        .bind(&signers)
         .execute(&mut *tx)
         .await?;
     }
@@ -1066,10 +1103,11 @@ pub async fn on_enrolled(app: &AppState, host: Uuid) -> Result<Option<Uuid>, sql
                 hosts: TargetSelection::Hosts { ids: vec![host] },
                 check: false,
                 profiles: None,
+                expect_commit: None,
             };
             let refused = match plan(app, ws, &target, None).await? {
                 Ok(p) if p.runnable().any(|h| h.host_id == host) => {
-                    match create(app, &Actor::Enroll, None, &p, None).await? {
+                    match create(app, &Actor::Enroll, &Origin::default(), &p).await? {
                         Ok(run) => {
                             tracing::Span::current().record("run", tracing::field::display(run));
                             return Ok(Some(run));

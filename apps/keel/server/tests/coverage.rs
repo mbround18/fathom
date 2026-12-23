@@ -170,6 +170,7 @@ async fn hosts_outside_the_converge_still_run() {
             },
             check: false,
             profiles: None,
+            expect_commit: None,
         }))
         .await;
     let converge = f.confirm(token).await;

@@ -137,6 +137,7 @@ impl Fixture {
             hosts: TargetSelection::All,
             check: false,
             profiles: None,
+            expect_commit: None,
         }
     }
 

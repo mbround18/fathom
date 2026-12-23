@@ -379,6 +379,7 @@ async fn a_choice_of_profiles_narrows_the_converge_and_its_retry() {
     let only = |names: &[&str]| {
         Cmd::PreviewConverge(ConvergeTarget {
             profiles: Some(names.iter().map(|n| (*n).to_owned()).collect()),
+            expect_commit: None,
             ..f.target()
         })
     };

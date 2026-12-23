@@ -36,6 +36,8 @@ pub enum Actor {
     System,
     /// A converge Keel starts for a host that just enrolled (spec 068 US2).
     Enroll,
+    /// An automatic run taking its turn (spec 073).
+    Automation(Uuid),
     Receiver(Uuid),
     Host(Uuid),
 }
@@ -48,6 +50,7 @@ impl Actor {
             Actor::User { id, .. } => format!("user:{id}"),
             Actor::System => "system".into(),
             Actor::Enroll => "system:enroll".into(),
+            Actor::Automation(id) => format!("automation:{id}"),
             Actor::Receiver(id) => format!("receiver:{id}"),
             Actor::Host(id) => format!("host:{id}"),
         }

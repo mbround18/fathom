@@ -563,6 +563,25 @@ impl Caller {
     }
 }
 
+/// What a user may do now, for a decision that outlives their session (spec 073 sign-offs).
+/// `None` for a disabled or unknown user.
+pub(crate) async fn standing(
+    pool: &PgPool,
+    user: Uuid,
+) -> Result<Option<(InstanceRole, Vec<Grant>)>, sqlx::Error> {
+    let role: Option<String> =
+        sqlx::query_scalar("select instance_role from users where id = $1 and disabled_at is null")
+            .bind(user)
+            .fetch_optional(pool)
+            .await?;
+    let Some(role) = role else { return Ok(None) };
+    let grants = grants_of(pool, user).await?;
+    Ok(Some((
+        role_of(&role)?,
+        grants.into_iter().map(|g| g.0).collect(),
+    )))
+}
+
 async fn grants_of(pool: &PgPool, user: Uuid) -> Result<Vec<(Grant, String)>, sqlx::Error> {
     let rows: Vec<(Uuid, String, String, Vec<String>)> = sqlx::query_as(
         "select g.workspace_id, w.slug, g.role, g.profiles from grants g \

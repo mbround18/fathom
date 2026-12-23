@@ -1016,7 +1016,11 @@ impl Config {
         let relay_limits = RelayLimits::resolve(&mut r)?;
         let conv = r.pick("converge", flags.converge, "KEEL_CONVERGE");
         let converge = parse_bool("KEEL_CONVERGE", conv.as_deref().unwrap_or("false"))?;
-        let auto = r.pick("automatic_runs", flags.automatic_runs, "KEEL_AUTOMATIC_RUNS");
+        let auto = r.pick(
+            "automatic_runs",
+            flags.automatic_runs,
+            "KEEL_AUTOMATIC_RUNS",
+        );
         // Automatic runs are converges: without converge there is nothing to start.
         let automatic_runs =
             parse_bool("KEEL_AUTOMATIC_RUNS", auto.as_deref().unwrap_or("false"))? && converge;

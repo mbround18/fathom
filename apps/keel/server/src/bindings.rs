@@ -1147,10 +1147,26 @@ pub async fn preview_remove(app: &AppState, req: &Request<'_>, binding: Uuid) ->
     if let Err(e) = require(app, req, ACTION, Capability::Administer, r.workspace_id).await {
         return e;
     }
+    let automatic: Vec<String> = match sqlx::query_scalar(
+        "select name from automations where binding_id = $1 order by name",
+    )
+    .bind(binding)
+    .fetch_all(&app.db)
+    .await
+    {
+        Ok(names) => names,
+        Err(e) => return db_failed(&e),
+    };
     let summary = format!(
         "Remove the binding {} ({}): its jobs, receiver links and credential grants go with it, \
-         and its mirror is deleted.",
-        r.url, r.branch
+         and its mirror is deleted.{}",
+        r.url,
+        r.branch,
+        if automatic.is_empty() {
+            String::new()
+        } else {
+            format!(" So do its automatic runs: {}.", automatic.join(", "))
+        }
     );
     let affected = vec![format!("{}@{}", r.url, r.branch)];
     let (ws, ctx) = (r.workspace_id, channel(req));

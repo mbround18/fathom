@@ -25,6 +25,8 @@ const SESSION_SWEEP: Duration = Duration::from_secs(60);
 const APPROVAL_SWEEP: Duration = Duration::from_secs(30);
 /// How often runs in `waiting_checks` read the forge again (spec 068 US7).
 const CHECKS_POLL: Duration = Duration::from_secs(30);
+/// How often automatic runs look for a due turn or a new commit.
+const AUTOMATIONS_POLL: Duration = Duration::from_secs(15);
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -303,6 +305,11 @@ async fn serve(cfg: Config, tls: Option<tokio_rustls::TlsAcceptor>, exporting: b
     let poller = sync::spawn_poller(app.clone());
     // Runs waiting on their commit's required checks (spec 068 US7).
     let checks = keel_server::checks::spawn_poller(app.clone(), CHECKS_POLL);
+    // Automatic runs take their turns (spec 073).
+    let automations = app
+        .cfg
+        .automatic_runs
+        .then(|| keel_server::automations::spawn_poller(app.clone(), AUTOMATIONS_POLL));
     // Scheduled update checks; none at all with KEEL_UPDATE_CHECK=false (spec 061 FR-004).
     let update_checker = app.updates.spawn_checker();
     let router = serve::router(app.clone());
@@ -315,6 +322,9 @@ async fn serve(cfg: Config, tls: Option<tokio_rustls::TlsAcceptor>, exporting: b
     }
     poller.abort();
     checks.abort();
+    if let Some(t) = automations {
+        t.abort();
+    }
     sweeper.abort();
     approvals.abort();
     runners.abort();
