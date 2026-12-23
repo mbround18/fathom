@@ -26,6 +26,9 @@ const OFFLINE = 'Keel is not connected. Wait for it to reconnect, then try again
 /** The OpError code the server answers with while `KEEL_CONVERGE` is off. */
 export const FEATURE_DISABLED = 'feature_disabled'
 
+/** The code for applying a check whose commit is no longer the binding's newest (spec 073). */
+export const CHECK_OUTDATED = 'check_outdated'
+
 /** What the preview was asked for, so the Check toggle can ask again. */
 export type Asked = { kind: 'target'; target: ConvergeTarget } | { kind: 'retry'; run_id: string; replan: boolean }
 
@@ -41,6 +44,8 @@ export interface ConvergeState {
   /** A Confirm is on its way. */
   confirming: boolean
   error: string | null
+  /** The check these changes came from is behind the repository: offer to check again. */
+  outdated: boolean
   /** The server said converge is off (`KEEL_CONVERGE`); the entry points hide. */
   disabled: boolean
   /** Converge views by parent run id. */
@@ -55,6 +60,8 @@ export interface ConvergeState {
   setCheck: (check: boolean) => void
   /** Runs only `profiles` and asks for the plan again. None is ignored: one always stays. */
   setProfiles: (profiles: readonly string[]) => void
+  /** Checks the same hosts and profiles at the binding's newest commit. */
+  checkAgain: () => void
   confirm: () => void
   close: () => void
   /** Reads `run_id`'s view (for the host panel's Last converge). */
@@ -79,7 +86,7 @@ function send(cmd: ConvergeCmd): RequestId | null {
 }
 
 function ask(asked: Asked): void {
-  useConverge.setState({ asked, token: null, error: null, confirming: false })
+  useConverge.setState({ asked, token: null, error: null, outdated: false, confirming: false })
   if (asked.kind === 'target') latest = send({ type: CMD.preview, data: asked.target })
   else latest = send({ type: CMD.previewRetry, data: { run_id: asked.run_id, replan: asked.replan } })
 }
@@ -91,6 +98,7 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
   options: null,
   confirming: false,
   error: null,
+  outdated: false,
   disabled: false,
   views: {},
   watching: null,
@@ -114,6 +122,13 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
     const chosen = options.filter((p) => profiles.includes(p))
     ask({ kind: 'target', target: { ...asked.target, profiles: chosen.length === options.length ? null : chosen } })
   },
+  checkAgain: () => {
+    const asked = get().asked
+    if (asked?.kind !== 'target') return
+    const { binding_id, hosts, profiles } = asked.target
+    set({ plan: null, options: null })
+    ask({ kind: 'target', target: { binding_id, hosts, check: true, profiles: profiles ?? null } })
+  },
   confirm: () => {
     const { token, asked, confirming } = get()
     if (!token || !asked || confirming) return
@@ -122,7 +137,7 @@ export const useConverge = create<ConvergeState>()((set, get) => ({
   },
   close: () => {
     latest = null
-    set({ asked: null, plan: null, token: null, options: null, confirming: false, error: null })
+    set({ asked: null, plan: null, token: null, options: null, confirming: false, error: null, outdated: false })
   },
   fetch: (run_id) => {
     send({ type: CMD.get, data: { run_id } })
@@ -199,6 +214,7 @@ onServerEvent(({ reply_to, event }) => {
       if (ours) {
         if (event.data.code === FEATURE_DISABLED) useConverge.setState({ disabled: true, asked: null, plan: null })
         failed(event.data.message)
+        if (event.data.code === CHECK_OUTDATED) useConverge.setState({ outdated: true })
       }
       break
     case 'Denied':

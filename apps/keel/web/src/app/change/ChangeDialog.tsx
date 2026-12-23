@@ -15,14 +15,15 @@ import { Button } from '@companion/ui'
 import { CopyBlock, Dialog, PreviewDetails, RefusalText } from '@companion/ui/kit'
 
 import { describe, type Change } from './machine'
-import { useChange } from './store'
+import { useChange, type ChangeLook } from './store'
 
-function Body({ change }: { change: Change }) {
+function Body({ change, Detail }: { change: Change; Detail: ChangeLook['Detail'] }) {
   const { preview } = change
   return (
     <>
       {preview && (change.phase === 'preview' || change.phase === 'confirming') && (
         <>
+          {Detail && <Detail />}
           {preview.affected.length === 0 && <p className="text-xs text-muted-foreground">Affects nothing else.</p>}
           <PreviewDetails preview={preview} stepUp="Needs your passkey." />
           {change.note && (
@@ -53,6 +54,7 @@ function Body({ change }: { change: Change }) {
 
 export function ChangeDialog() {
   const change = useChange((s) => s.change)
+  const look = useChange((s) => s.look)
   const confirm = useChange((s) => s.confirm)
   const dismiss = useChange((s) => s.dismiss)
   // While the passkey prompt is up, this dialog steps aside so only one dialog holds focus.
@@ -62,6 +64,7 @@ export function ChangeDialog() {
     <Dialog
       open={open}
       onClose={dismiss}
+      size={look.size ?? 'md'}
       data-change-dialog={change?.phase}
       title={change?.title ?? ''}
       description={change ? describe(change) : ''}
@@ -79,13 +82,13 @@ export function ChangeDialog() {
               onClick={() => void confirm()}
             >
               {change?.preview?.step_up && <FingerprintIcon aria-hidden />}
-              Confirm
+              {look.confirmLabel ?? 'Confirm'}
             </Button>
           </>
         )
       }
     >
-      {change && <Body change={change} />}
+      {change && <Body change={change} Detail={look.Detail} />}
     </Dialog>
   )
 }

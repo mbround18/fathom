@@ -16,6 +16,7 @@
  * Replies are matched on `reply_to`; a reply for a change that was dismissed is ignored. The
  * state machine itself is `machine.ts`.
  */
+import type { ComponentType } from 'react'
 import { create } from 'zustand'
 
 import { onServerEvent, sendCmd } from '@/app/connection'
@@ -28,7 +29,20 @@ import { ENROL_FIRST, needsStepUp } from './step-up'
 
 export type { Change, ChangePhase, ChangeTone } from './machine'
 
-export interface ProposeOptions {
+/** What a page adds to the shared dialog (spec 073). */
+export interface ChangeLook {
+  /** Shown with the preview, above what it affects: a plan the preview is about. */
+  Detail?: ComponentType
+  size?: 'md' | 'lg' | 'xl'
+  /** The Confirm button's words, when "Confirm" says too little. */
+  confirmLabel?: string
+}
+
+export interface ProposeOptions extends ChangeLook {
+  /** Carries out the preview with this instead of `Confirm`, for changes with their own command. */
+  confirmWith?: (preview_id: string, step_up: PasskeyAssertion | undefined) => Cmd
+  /** Sees every event answering the `Preview*` command, for a plan sent beside the preview. */
+  onPreviewReply?: (event: Event) => void
   /** Plain words for a refusal's code, shown above the server's own text. */
   explain?: (refusal: Refusal) => string | null
   /** Sees a refusal at either step, for a page that also answers it inline (spec 068). */
@@ -40,6 +54,7 @@ export interface ProposeOptions {
 
 export interface ChangeState {
   change: Change | null
+  look: ChangeLook
   /**
    * `onResult` sees every event answering the change's `Confirm` (`Confirmed` first, then the
    * result, or a refusal), for callers that keep what the change returns (a receiver's secret,
@@ -96,12 +111,14 @@ export const useChange = create<ChangeState>()((set, get) => {
 
   return {
     change: null,
+    look: {},
 
     propose: (title, cmd, onResult, options = {}) => {
       get().dismiss()
       const gen = ++generation
       opened = { cmd, onResult, options }
       set({
+        look: options,
         change: step(null, {
           type: 'ask',
           title,
@@ -110,6 +127,7 @@ export const useChange = create<ChangeState>()((set, get) => {
         }),
       })
       const id = sendForChange(cmd, gen, (event) => {
+        options.onPreviewReply?.(event)
         if (event.type === 'Preview') apply(gen, { type: 'previewed', preview: event.data })
         else {
           const refusal = refusalOf(event)
@@ -135,11 +153,11 @@ export const useChange = create<ChangeState>()((set, get) => {
         }
       }
       apply(gen, { type: 'confirm' })
-      const cmd: Cmd = {
+      const proposed = opened
+      const cmd: Cmd = proposed?.options.confirmWith?.(preview.preview_id, stepUp ?? undefined) ?? {
         type: 'Confirm',
         data: stepUp ? { preview_id: preview.preview_id, step_up: stepUp } : { preview_id: preview.preview_id },
       }
-      const proposed = opened
       const id = sendForChange(cmd, gen, (event) => {
         proposed?.onResult?.(event)
         if (event.type === 'Confirmed') {
@@ -161,7 +179,7 @@ export const useChange = create<ChangeState>()((set, get) => {
       opened = null
       for (const id of changeIds) replies.delete(id)
       changeIds = []
-      set({ change: null })
+      set({ change: null, look: {} })
     },
   }
 })

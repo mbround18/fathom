@@ -61,4 +61,17 @@ describe('a choice of profiles', () => {
     expect(sent()).toHaveLength(1)
     expect(useConverge.getState().token).toBe('t1')
   })
+
+  it('checks the same hosts and profiles again when a report no longer matches the repository', () => {
+    useConverge.getState().preview({ ...target, profiles: ['web'], expect_commit: 'c'.repeat(40) })
+    s.serverSend({
+      reply_to: sent().at(-1)?.id,
+      event: { type: 'OpError', data: { code: 'check_outdated', message: 'The repository has moved on.' } } as unknown as Event,
+    })
+    expect(useConverge.getState()).toMatchObject({ outdated: true, token: null })
+    useConverge.getState().checkAgain()
+    const again = sent().at(-1)?.cmd?.data
+    expect(again).toMatchObject({ binding_id: 'b', hosts: target.hosts, check: true, profiles: ['web'] })
+    expect(again).not.toHaveProperty('expect_commit')
+  })
 })
