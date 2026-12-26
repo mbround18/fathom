@@ -34,7 +34,7 @@
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@companion/theme": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
     "@playwright/test": "^1.64.1",
