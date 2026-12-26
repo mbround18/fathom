@@ -35,5 +35,5 @@ web-auth = { path = ".", features = ["insecure-test-endpoints"] }
 axum = "0.8"
 tower = { version = "0.5", features = ["util"] }
 # rsa 0.9 is on digest 0.10: tests sign with its sha2 re-export, not the crate's sha2 0.11.
-rsa = { version = "0.9", features = ["sha2"] }
+rsa = { version = "0.10", features = ["sha2"] }
 tokio = { version = "1.54.1", features = ["full", "test-util"] }
